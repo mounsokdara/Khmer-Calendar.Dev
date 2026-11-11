@@ -63,6 +63,9 @@ jobs:
       - name: Bundle Visual C++ runtime
         shell: pwsh
         run: ./scripts/bundle-vcruntime.ps1 -Dir khmer_calendar\build\windows\${{ matrix.arch }}\runner\Release -Arch ${{ matrix.arch }}
+      - name: Draw update and background service icons from the app icon
+        shell: bash
+        run: bash tools/icons/generate.sh
       - name: Build updater into the package folder
         shell: pwsh
         run: |

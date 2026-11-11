@@ -52,6 +52,8 @@ jobs:
             echo "::error title=flutter build linux failed::$(tail -n 25 "$RUNNER_TEMP/build.log" | tr '\n' '|')"
             exit 1
           }
+      - name: Draw update and background service icons from the app icon
+        run: bash tools/icons/generate.sh
       - name: Build updater into the package folder
         run: |
           dart compile exe tools/updater/update.dart -o khmer_calendar/build/linux/${{ matrix.arch }}/release/bundle/update-linux-${{ matrix.arch }}
