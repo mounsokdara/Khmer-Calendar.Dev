@@ -8,7 +8,6 @@
 #include <windows.h>
 
 #include <string>
-#include <vector>
 
 #pragma comment(lib, "propsys.lib")
 
@@ -52,9 +51,8 @@ std::wstring DirOf(const std::wstring& path) {
 
 std::wstring ProgramsFolder() {
   PWSTR path = nullptr;
-  // Prefer per-user Start Menu so we don't need admin.
-  HRESULT hr =
-      SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &path);
+  // Per-user Start Menu — no admin required.
+  HRESULT hr = SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &path);
   if (FAILED(hr) || path == nullptr) return std::wstring();
   std::wstring out(path);
   CoTaskMemFree(path);
@@ -74,7 +72,8 @@ bool WriteRegSz(HKEY root, const wchar_t* subkey, const wchar_t* name,
   return st == ERROR_SUCCESS;
 }
 
-bool SetShortcutAumid(const std::wstring& lnk_path, const std::wstring& aumid) {
+bool SetShortcutAumid(const std::wstring& lnk_path, const std::wstring& aumid,
+                      const std::wstring& icon) {
   IShellLinkW* link = nullptr;
   HRESULT hr = CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
                                 IID_PPV_ARGS(&link));
@@ -87,7 +86,6 @@ bool SetShortcutAumid(const std::wstring& lnk_path, const std::wstring& aumid) {
     return false;
   }
 
-  // Load existing or create new.
   if (GetFileAttributesW(lnk_path.c_str()) != INVALID_FILE_ATTRIBUTES) {
     file->Load(lnk_path.c_str(), STGM_READWRITE);
   }
@@ -96,8 +94,10 @@ bool SetShortcutAumid(const std::wstring& lnk_path, const std::wstring& aumid) {
   link->SetPath(exe.c_str());
   link->SetWorkingDirectory(DirOf(exe).c_str());
   link->SetDescription(L"Khmer Calendar");
+  if (!icon.empty()) {
+    link->SetIconLocation(icon.c_str(), 0);
+  }
 
-  // Attach AppUserModelID so toasts attribute correctly.
   IPropertyStore* props = nullptr;
   hr = link->QueryInterface(IID_PPV_ARGS(&props));
   if (SUCCEEDED(hr) && props != nullptr) {
@@ -124,46 +124,19 @@ bool KhmerRegisterNotificationApp(const std::wstring& app_name,
                                   const std::wstring& icon_path) {
   if (aumid.empty() || app_name.empty()) return false;
 
-  // 1) Registry: HKCU\Software\Classes\AppUserModelId\<aumid>
-  std::wstring reg_path =
-      L"Software\\Classes\\AppUserModelId\\" + aumid;
+  // HKCU\Software\Classes\AppUserModelId\<aumid>
+  std::wstring reg_path = L"Software\\Classes\\AppUserModelId\\" + aumid;
   WriteRegSz(HKEY_CURRENT_USER, reg_path.c_str(), L"DisplayName", app_name);
-  if (!icon_path.empty()) {
-    WriteRegSz(HKEY_CURRENT_USER, reg_path.c_str(), L"IconUri", icon_path);
+  std::wstring icon = icon_path.empty() ? ExePath() : icon_path;
+  if (!icon.empty()) {
+    WriteRegSz(HKEY_CURRENT_USER, reg_path.c_str(), L"IconUri", icon);
   }
 
-  // 2) Start Menu shortcut with the same AUMID (required for unpackaged toasts).
   std::wstring folder = ProgramsFolder();
   if (folder.empty()) return false;
   if (folder.back() != L'\\' && folder.back() != L'/') folder.push_back(L'\\');
   std::wstring lnk = folder + app_name + L".lnk";
-
-  // Prefer app icon next to the exe if caller didn't pass one.
-  std::wstring icon = icon_path;
-  if (icon.empty()) {
-    icon = ExePath();  // .exe icon works for IconLocation
-  }
-
-  bool ok = SetShortcutAumid(lnk, aumid);
-  if (ok && !icon.empty()) {
-    // Also set classic IconLocation on the shortcut.
-    IShellLinkW* link = nullptr;
-    if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr,
-                                   CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))) &&
-        link != nullptr) {
-      IPersistFile* file = nullptr;
-      if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&file))) &&
-          file != nullptr) {
-        if (SUCCEEDED(file->Load(lnk.c_str(), STGM_READWRITE))) {
-          link->SetIconLocation(icon.c_str(), 0);
-          file->Save(lnk.c_str(), TRUE);
-        }
-        file->Release();
-      }
-      link->Release();
-    }
-  }
-  return ok;
+  return SetShortcutAumid(lnk, aumid, icon);
 }
 
 bool KhmerRunPowerShell(const std::wstring& script, std::wstring* error_out) {
@@ -172,73 +145,34 @@ bool KhmerRunPowerShell(const std::wstring& script, std::wstring* error_out) {
     return false;
   }
 
-  // Encode script as Base64 UTF-16LE for -EncodedCommand (avoids quoting hell).
-  int bytes = static_cast<int>(script.size() * sizeof(wchar_t));
-  DWORD b64_chars = 0;
-  if (!CryptBinaryToStringW(reinterpret_cast<const BYTE*>(script.c_str()), bytes,
-                            CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, nullptr,
-                            &b64_chars)) {
-    // Fallback without crypt32: write a temp .ps1 and run it.
-    wchar_t tmp[MAX_PATH] = {};
-    if (GetTempPathW(MAX_PATH, tmp) == 0) {
-      if (error_out) *error_out = L"GetTempPath failed";
-      return false;
-    }
-    std::wstring path = std::wstring(tmp) + L"khmer_ps_" +
-                        std::to_wstring(GetCurrentProcessId()) + L".ps1";
-    HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
-                           CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr);
-    if (h == INVALID_HANDLE_VALUE) {
-      if (error_out) *error_out = L"CreateFile failed";
-      return false;
-    }
-    // Write UTF-16 LE BOM + script.
-    const WORD bom = 0xFEFF;
-    DWORD written = 0;
-    WriteFile(h, &bom, sizeof(bom), &written, nullptr);
-    WriteFile(h, script.c_str(),
-              static_cast<DWORD>(script.size() * sizeof(wchar_t)), &written,
-              nullptr);
-    CloseHandle(h);
-
-    std::wstring cmd =
-        L"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden "
-        L"-File \"" +
-        path + L"\"";
-    STARTUPINFOW si = {};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-    PROCESS_INFORMATION pi = {};
-    std::wstring mutable_cmd = cmd;
-    BOOL ok = CreateProcessW(nullptr, mutable_cmd.data(), nullptr, nullptr,
-                             FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
-                             &pi);
-    if (!ok) {
-      if (error_out) *error_out = L"CreateProcess failed";
-      DeleteFileW(path.c_str());
-      return false;
-    }
-    // Wait briefly so short scripts finish; don't block forever.
-    WaitForSingleObject(pi.hProcess, 15000);
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-    DeleteFileW(path.c_str());
-    return true;
-  }
-
-  std::vector<wchar_t> b64(b64_chars);
-  if (!CryptBinaryToStringW(reinterpret_cast<const BYTE*>(script.c_str()), bytes,
-                            CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, b64.data(),
-                            &b64_chars)) {
-    if (error_out) *error_out = L"Base64 encode failed";
+  wchar_t tmp[MAX_PATH] = {};
+  if (GetTempPathW(MAX_PATH, tmp) == 0) {
+    if (error_out) *error_out = L"GetTempPath failed";
     return false;
   }
+  std::wstring path = std::wstring(tmp) + L"khmer_ps_" +
+                      std::to_wstring(GetCurrentProcessId()) + L"_" +
+                      std::to_wstring(GetTickCount64()) + L".ps1";
+
+  HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                         FILE_ATTRIBUTE_TEMPORARY, nullptr);
+  if (h == INVALID_HANDLE_VALUE) {
+    if (error_out) *error_out = L"CreateFile failed";
+    return false;
+  }
+  // UTF-16 LE BOM so PowerShell reads Khmer text correctly.
+  const WORD bom = 0xFEFF;
+  DWORD written = 0;
+  WriteFile(h, &bom, sizeof(bom), &written, nullptr);
+  WriteFile(h, script.c_str(),
+            static_cast<DWORD>(script.size() * sizeof(wchar_t)), &written,
+            nullptr);
+  CloseHandle(h);
 
   std::wstring cmd =
       L"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden "
-      L"-EncodedCommand ";
-  cmd.append(b64.data());
+      L"-File \"" +
+      path + L"\"";
 
   STARTUPINFOW si = {};
   si.cb = sizeof(si);
@@ -250,11 +184,14 @@ bool KhmerRunPowerShell(const std::wstring& script, std::wstring* error_out) {
                            CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
   if (!ok) {
     if (error_out) *error_out = L"CreateProcess failed";
+    DeleteFileW(path.c_str());
     return false;
   }
-  WaitForSingleObject(pi.hProcess, 15000);
+  // Cap wait so a stuck script cannot hang the Flutter UI thread forever.
+  WaitForSingleObject(pi.hProcess, 20000);
   CloseHandle(pi.hThread);
   CloseHandle(pi.hProcess);
+  DeleteFileW(path.c_str());
   return true;
 }
 
