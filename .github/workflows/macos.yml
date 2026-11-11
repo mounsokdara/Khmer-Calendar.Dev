@@ -84,7 +84,9 @@ jobs:
           mkdir updater-macos
           cp tools/updater/update-macos.sh updater-macos/KhmerCalendar-Updater-macos.command
           chmod +x updater-macos/KhmerCalendar-Updater-macos.command
-          (cd updater-macos && zip -q ../KhmerCalendar-Updater-macos.zip KhmerCalendar-Updater-macos.command)
+          # Same updater, also as an app with its own icon (down-arrow badge).
+          bash scripts/make-macos-updater-app.sh updater-macos
+          (cd updater-macos && zip -qry ../KhmerCalendar-Updater-macos.zip KhmerCalendar-Updater-macos.command "Khmer Calendar Updater.app")
       - uses: actions/upload-artifact@v4
         if: matrix.arch == 'universal'
         with:

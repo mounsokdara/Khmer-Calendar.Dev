@@ -29,6 +29,13 @@ In this dev repo every push to `main` runs **Release** (`release.yml`), which bu
 
 **Update without opening the app:** download the updater for your system from the release and run it: `KhmerCalendar-Updater-windows-x64.exe` (Windows), `KhmerCalendar-Updater-linux-x64` / `-arm64` (Linux, make it executable first), or `KhmerCalendar-Updater-macos.zip` (macOS, unzip, then right-click the `.command` file > Open). It finds the installed app (or asks for the folder, or use `--app-dir <folder>`), checks the installed version against the latest one (nothing is downloaded when you are already up to date; add `--force-update 1` to reinstall anyway), downloads the latest package, closes the app if it is running, updates it and starts it again. If another program is using the app files it shows which one and offers Retry, Force close, and Force as administrator when a normal force close was not enough. Windows may show "Unknown publisher" and macOS may say the developer cannot be verified because the files are not signed yet.
 
+## Icons for the updater and background service
+The update service and the background service have their own icons: the app icon with a down-arrow badge (updater) or a gear badge (background service). They are drawn by `tools/icons/make_icons.py` (`pip install pillow`, then `python3 tools/icons/make_icons.py`); the generated files are in `tools/icons/`.
+
+- **Windows:** the icon is embedded into `update-windows.exe` and `khmer-calendar-bg.exe` while the package is built (`tools/icons/set-icon-windows.ps1`, which keeps the plain exe if the check fails).
+- **macOS:** the standalone updater zip also has `Khmer Calendar Updater.app` with the icon (it runs the same updater in Terminal).
+- **Linux:** a program file cannot hold an icon, so the package has `install-linux-launchers.sh`: run `sh install-linux-launchers.sh` in the extracted folder to add both to the application menu with their icons (`--remove` undoes it).
+
 ## Privacy
 [Privacy Policy](PRIVACY.md): no accounts, ads or analytics; your data stays on your device.
 
