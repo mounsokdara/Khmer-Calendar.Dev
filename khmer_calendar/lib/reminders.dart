@@ -258,9 +258,8 @@ void _armWeb(List<ReminderShot> shots) {
 /// reminder itself when due.
 Future<void> _showDesktop(ReminderShot p) async {
   final body = p.resolveBody();
-  if (defaultTargetPlatform == TargetPlatform.windows) {
-    if (await showWindowsToast(p.title, body)) return;
-  }
+  // Prefer native plugin first (more reliable when AUMID is registered).
+  var shown = false;
   try {
     await _plugin.show(
       p.key.hashCode & 0x7fffffff,
@@ -268,8 +267,20 @@ Future<void> _showDesktop(ReminderShot p) async {
       body,
       _detailsFor(p.channel),
     );
+    shown = true;
   } catch (e) {
-    debugPrint('desktop show ${p.key}: $e');
+    debugPrint('desktop plugin show ${p.key}: $e');
+  }
+  // Also try PowerShell toast as a second path for unpackaged Windows builds.
+  if (defaultTargetPlatform == TargetPlatform.windows) {
+    try {
+      await showWindowsToast(p.title, body);
+    } catch (e) {
+      debugPrint('desktop ps toast ${p.key}: $e');
+    }
+  }
+  if (!shown) {
+    debugPrint('desktop show failed ${p.key}');
   }
 }
 
@@ -280,13 +291,17 @@ void _fireDesktopDue() {
     if (_fired.contains(p.key)) continue;
     if (p.when.isAfter(now.add(const Duration(seconds: 15)))) continue;
     // Too old (app was closed): drop instead of spamming a burst of toasts.
-    // The morning digest is the exception: show it late, but only on its own day.
+    // daily / sil / holidays: same calendar day is still OK.
+    // tasks: up to 2 hours late (matches collect catch-up).
     final sameDay = p.when.year == now.year &&
         p.when.month == now.month &&
         p.when.day == now.day;
-    final tooOld = p.channel == 'daily'
-        ? !sameDay
-        : p.when.isBefore(now.subtract(const Duration(minutes: 30)));
+    final bool tooOld;
+    if (p.channel == 'daily' || p.channel == 'sil' || p.channel == 'public' || p.channel == 'others' || p.channel == 'religious') {
+      tooOld = !sameDay;
+    } else {
+      tooOld = p.when.isBefore(now.subtract(const Duration(hours: 2)));
+    }
     if (tooOld) continue;
     _fired.add(p.key);
     // Window and background helper may both be running: only one shows it.
@@ -376,6 +391,13 @@ Future<void> syncReminders(AppStore store) async {
   _reminderSig = sig;
   if (!androidNativeAlarms) await ensureNotifyLists();
   final shots = _collect(store);
+  debugPrint(
+      'syncReminders: ${shots.length} shots '
+      '(daily=${shots.where((s) => s.channel == 'daily').length} '
+      'sil=${shots.where((s) => s.channel == 'sil').length} '
+      'tasks=${shots.where((s) => s.channel == 'tasks').length} '
+      'public=${shots.where((s) => s.channel == 'public').length} '
+      'others=${shots.where((s) => s.channel == 'others' || s.channel == 'religious').length})');
   if (kIsWeb) {
     _armWeb(shots);
     return;
