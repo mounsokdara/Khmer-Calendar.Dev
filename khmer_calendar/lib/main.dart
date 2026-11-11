@@ -28,6 +28,7 @@ import 'screens/widget_pick.dart';
 import 'store.dart';
 import 'widgets/stroke_text.dart';
 import 'theme.dart';
+import 'windows_native.dart';
 
 final store = AppStore();
 
@@ -49,6 +50,10 @@ Future<void> main(List<String> args) async {
   IntlHelper.localeName =
       WidgetsBinding.instance.platformDispatcher.locale.languageCode;
   await Future.wait([NetStatus.start(), Haptics.instance.init()]);
+  // Register AUMID + Start Menu shortcut early so toasts look correct.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    unawaited(setupWindowsToastIdentity());
+  }
   runApp(KhmerCalendarApp(store: store));
   store.hydrate().then((_) => applyStoredPermissions(store));
 }
@@ -56,26 +61,42 @@ Future<void> main(List<String> args) async {
 /// Headless path used at login / boot. Keeps the process alive so scheduled
 /// notifications stay registered. Native code holds a hidden window (Windows /
 /// Linux) or an accessory NSApp (macOS).
+///
+/// Re-hydrates SharedPreferences every loop so tasks / settings / events edited
+/// in the UI process are picked up by the background process.
 Future<void> _runBackgroundService() async {
   await NetStatus.start();
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    await setupWindowsToastIdentity();
+  }
   await store.hydrate();
   await applyStoredPermissions(store);
   if (store.notifyOn) {
     await initReminderEngine();
     await syncReminders(store);
   }
-  // Keep the isolate alive. Re-sync periodically in case settings changed.
+
+  // Keep the isolate alive. Re-load data + re-sync so UI edits reach the
+  // background process without restarting it.
   while (true) {
-    await Future<void>.delayed(const Duration(minutes: 15));
+    await Future<void>.delayed(const Duration(minutes: 2));
     try {
+      // Fresh read from disk (UI process may have persisted new events/flags).
+      await store.hydrate();
       if (store.notifyOn) {
+        await initReminderEngine();
         await syncReminders(store);
+      } else {
+        await cancelAllReminders();
       }
     } catch (e) {
       debugPrint('background sync: $e');
     }
   }
 }
+
+// ignore: depend_on_referenced_packages
+void unawaited(Future<void> f) {}
 
 class KhmerCalendarApp extends StatefulWidget {
   const KhmerCalendarApp({super.key, required this.store});
