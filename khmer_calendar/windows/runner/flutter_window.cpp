@@ -54,12 +54,16 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   if (background_) {
-    // Hidden tool-style window: no taskbar entry, never shown.
+    // Hidden tool-style window: no taskbar entry, never shown, not activatable.
     HWND hwnd = GetHandle();
     if (hwnd != nullptr) {
       LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
       SetWindowLongPtr(hwnd, GWL_EXSTYLE,
-                       ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+                       ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+                           WS_EX_NOINHERITLAYOUT);
+      // Move completely off-screen and hide.
+      SetWindowPos(hwnd, nullptr, -32000, -32000, 1, 1,
+                   SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW);
       ShowWindow(hwnd, SW_HIDE);
     }
   } else {
@@ -85,11 +89,26 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
-  // Background service must stay alive. Ignore close requests so the hidden
-  // window (and the Dart while(true) reminder loop) keep running.
-  if (background_ && (message == WM_CLOSE || message == WM_QUIT)) {
-    if (message == WM_CLOSE) {
-      return 0;
+  // Background service must stay alive at all costs.
+  // Swallow every message that would normally close or destroy the window.
+  if (background_) {
+    switch (message) {
+      case WM_CLOSE:
+      case WM_QUIT:
+      case WM_QUERYENDSESSION:
+      case WM_ENDSESSION:
+      case WM_DESTROY:
+        // Never let the OS or shell kill the background process via the window.
+        return 0;
+      case WM_SYSCOMMAND:
+        // Block SC_CLOSE from the system menu / task manager "End task" on the
+        // window itself (Task Manager process kill still works, of course).
+        if ((wparam & 0xFFF0) == SC_CLOSE) {
+          return 0;
+        }
+        break;
+      default:
+        break;
     }
   }
 
