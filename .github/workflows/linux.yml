@@ -41,6 +41,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+      - run: node tools/gen-assets.mjs khmer_calendar
       - run: flutter pub get
         working-directory: khmer_calendar
       - name: Build linux

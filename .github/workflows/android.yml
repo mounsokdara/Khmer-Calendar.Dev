@@ -60,6 +60,7 @@ jobs:
             sleep 10
           done
           test -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/$NDK"
+      - run: node tools/gen-assets.mjs khmer_calendar
       - run: flutter pub get
         working-directory: khmer_calendar
       # --split-debug-info strips debug symbols from libapp.so; symbols are kept as an artifact.
