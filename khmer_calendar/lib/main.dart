@@ -66,15 +66,26 @@ Future<void> main(List<String> args) async {
 /// Re-hydrates SharedPreferences every loop so tasks / settings / events edited
 /// in the UI process are picked up by the background process.
 Future<void> _runBackgroundService() async {
-  await NetStatus.start();
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
-    await setupWindowsToastIdentity();
+  // A failure in any startup step must never end the service.
+  Future<void> guarded(String what, Future<void> Function() fn) async {
+    try {
+      await fn();
+    } catch (e) {
+      debugPrint('background $what: $e');
+    }
   }
-  await store.hydrate();
-  await applyStoredPermissions(store);
+
+  await guarded('net', NetStatus.start);
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    await guarded('toast identity', () async {
+      await setupWindowsToastIdentity();
+    });
+  }
+  await guarded('hydrate', store.hydrate);
+  await guarded('permissions', () => applyStoredPermissions(store));
   if (store.notifyOn) {
-    await initReminderEngine();
-    await syncReminders(store);
+    await guarded('engine', initReminderEngine);
+    await guarded('sync', () => syncReminders(store));
   }
 
   // Keep the isolate alive. Re-load data + re-sync so UI edits reach the

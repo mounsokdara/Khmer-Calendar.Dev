@@ -11,8 +11,8 @@ bool KhmerRegisterNotificationApp(
     const std::wstring& aumid,
     const std::wstring& icon_path);
 
-// Runs a PowerShell script (hidden). Returns true if the process started
-// successfully. |script| is the full script body (not a file path).
+// Runs a PowerShell script (hidden, non-blocking). Returns true if the process
+// started successfully. |script| is the full script body (not a file path).
 // Output is discarded; use only for side-effect scripts (notify setup, etc.).
 bool KhmerRunPowerShell(const std::wstring& script, std::wstring* error_out);
 

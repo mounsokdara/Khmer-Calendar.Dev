@@ -15,7 +15,7 @@ import 'dart:io';
 
 const _lockName = 'khmer-calendar-bg.lock';
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   final appDir =
       _parseAppDir(args) ?? File(Platform.resolvedExecutable).parent.path;
   final log = File(
@@ -36,15 +36,16 @@ void main(List<String> args) {
   _say(log, 'starting headless: $mainExe --autostart');
 
   try {
-    final mode = Platform.isWindows
-        ? ProcessStartMode.detached
-        : ProcessStartMode.detached;
-    Process.start(
+    // Must be awaited: Process.start is asynchronous, and exiting right after
+    // calling it can end this launcher before the headless app is created.
+    final started = await Process.start(
       mainExe,
       const ['--autostart'],
       workingDirectory: appDir,
-      mode: mode,
+      mode: ProcessStartMode.detached,
     );
+    _say(log, 'headless started pid=${started.pid}');
+    await Future<void>.delayed(const Duration(milliseconds: 800));
   } catch (e) {
     _say(log, 'failed to start main app: $e');
     exit(1);

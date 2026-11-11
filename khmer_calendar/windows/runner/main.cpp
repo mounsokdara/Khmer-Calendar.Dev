@@ -67,6 +67,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const bool background = HasAutostartArg(command_line_arguments);
 
   if (background) {
+#ifdef PROCESS_POWER_THROTTLING_CURRENT_VERSION
+    // Windows 11 efficiency mode throttles hidden processes and delays timers;
+    // opt out so reminders fire on time.
+    PROCESS_POWER_THROTTLING_STATE throttle = {};
+    throttle.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+    throttle.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+    throttle.StateMask = 0;
+    ::SetProcessInformation(::GetCurrentProcess(), ProcessPowerThrottling,
+                            &throttle, sizeof(throttle));
+#endif
     if (!AcquireBackgroundMutex()) {
       // Already running as background service — do not start a second copy.
       ::CoUninitialize();
