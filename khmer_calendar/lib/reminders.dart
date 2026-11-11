@@ -280,7 +280,14 @@ void _fireDesktopDue() {
     if (_fired.contains(p.key)) continue;
     if (p.when.isAfter(now.add(const Duration(seconds: 15)))) continue;
     // Too old (app was closed): drop instead of spamming a burst of toasts.
-    if (p.when.isBefore(now.subtract(const Duration(minutes: 30)))) continue;
+    // The morning digest is the exception: show it late, but only on its own day.
+    final sameDay = p.when.year == now.year &&
+        p.when.month == now.month &&
+        p.when.day == now.day;
+    final tooOld = p.channel == 'daily'
+        ? !sameDay
+        : p.when.isBefore(now.subtract(const Duration(minutes: 30)));
+    if (tooOld) continue;
     _fired.add(p.key);
     // Window and background helper may both be running: only one shows it.
     if (!claimReminder(p.key)) continue;

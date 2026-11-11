@@ -78,18 +78,33 @@ class DailyReminder extends ReminderKind {
 
   @override
   List<ReminderShot> collect(AppStore store, DateTime now) {
-    var when = DateTime(now.year, now.month, now.day, 7);
+    final today7 = DateTime(now.year, now.month, now.day, 7);
+    var when = today7;
     if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
     final lang = store.lang;
-    return [
-      ReminderShot(
-        'daily-${isoOf(when)}',
+    final out = <ReminderShot>[];
+    // Windows / Linux: if the PC was off or asleep at 7:00, still show today's
+    // digest once when the app comes back (like Android's morning notification).
+    final catchUp = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux);
+    if (catchUp && !today7.isAfter(now)) {
+      out.add(ReminderShot(
+        'daily-${isoOf(today7)}',
         t(lang, 'notifyTodayTitle'),
-        dayNotifyBody(when, store),
-        when,
+        dayNotifyBody(today7, store),
+        today7,
         channel: 'daily',
-      ),
-    ];
+      ));
+    }
+    out.add(ReminderShot(
+      'daily-${isoOf(when)}',
+      t(lang, 'notifyTodayTitle'),
+      dayNotifyBody(when, store),
+      when,
+      channel: 'daily',
+    ));
+    return out;
   }
 }
 
