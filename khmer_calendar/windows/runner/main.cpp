@@ -79,13 +79,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   window.SetBackgroundMode(background);
   Win32Window::Point origin(10, 10);
+  // Background: tiny size so the Flutter engine has an HWND but the process
+  // stays invisible.
   Win32Window::Size size(background ? 1 : 1280, background ? 1 : 720);
   if (!window.Create(L"Khmer Calendar", origin, size)) {
     ReleaseBackgroundMutex();
     ::CoUninitialize();
     return EXIT_FAILURE;
   }
-  // Background service must not quit when the hidden window is destroyed by the OS.
+  // Background service must not quit when the hidden window is destroyed.
   window.SetQuitOnClose(!background);
 
   ::MSG msg;
@@ -94,6 +96,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
+  // Only release the mutex when we truly exit. In background mode the message
+  // loop should only end on process termination / explicit disable.
   ReleaseBackgroundMutex();
   ::CoUninitialize();
   return EXIT_SUCCESS;
