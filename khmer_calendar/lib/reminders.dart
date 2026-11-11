@@ -9,7 +9,10 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'notify_stub.dart' if (dart.library.html) 'notify_web.dart' as webnotify;
 import 'notify/kinds.dart';
+import 'reminder_claim_stub.dart'
+    if (dart.library.io) 'reminder_claim_io.dart';
 import 'store.dart';
+import 'windows_native.dart';
 
 final _plugin = FlutterLocalNotificationsPlugin();
 var _ready = false;
@@ -250,29 +253,38 @@ void _armWeb(List<ReminderShot> shots) {
   _fireWebDue();
 }
 
-/// Desktop fallback: while the process is alive (UI or --autostart), fire due
-/// reminders with show() so Windows/Linux still notify even if the OS scheduler
-/// drops unpackaged toasts.
+/// Windows / Linux: the plugin cannot schedule future notifications there, so
+/// while a process is alive (window or --autostart helper) it shows each
+/// reminder itself when due.
+Future<void> _showDesktop(ReminderShot p) async {
+  final body = p.resolveBody();
+  if (defaultTargetPlatform == TargetPlatform.windows) {
+    if (await showWindowsToast(p.title, body)) return;
+  }
+  try {
+    await _plugin.show(
+      p.key.hashCode & 0x7fffffff,
+      p.title,
+      body,
+      _detailsFor(p.channel),
+    );
+  } catch (e) {
+    debugPrint('desktop show ${p.key}: $e');
+  }
+}
+
 void _fireDesktopDue() {
   if (!_ready || kIsWeb) return;
   final now = DateTime.now();
-  final todayStart = DateTime(now.year, now.month, now.day);
   for (final p in _desktopShots) {
     if (_fired.contains(p.key)) continue;
     if (p.when.isAfter(now.add(const Duration(seconds: 15)))) continue;
-    if (p.when.isBefore(todayStart.subtract(const Duration(hours: 1)))) continue;
+    // Too old (app was closed): drop instead of spamming a burst of toasts.
+    if (p.when.isBefore(now.subtract(const Duration(minutes: 30)))) continue;
     _fired.add(p.key);
-    final body = p.resolveBody();
-    unawaited(_plugin
-        .show(
-          p.key.hashCode & 0x7fffffff,
-          p.title,
-          body,
-          _detailsFor(p.channel),
-        )
-        .catchError((Object e) {
-      debugPrint('desktop show ${p.key}: $e');
-    }));
+    // Window and background helper may both be running: only one shows it.
+    if (!claimReminder(p.key)) continue;
+    unawaited(_showDesktop(p));
   }
 }
 
@@ -317,8 +329,15 @@ Future<void> _scheduleNative(ReminderShot shot, int id, bool exact) async {
   }
 }
 
+// Changes at midnight so reminders that only queue the next occurrence
+// (the daily 7:00 one) are collected again every day.
+String _dayKey() {
+  final n = DateTime.now();
+  return '${n.year}-${n.month}-${n.day}';
+}
+
 String _reminderSignature(AppStore store) =>
-    '${store.notifyOn}|${store.notifyDaily}|${store.notifySil}|${store.notifyPublic}|${store.notifyOthers}|${store.notifyTasks}|${store.notifyTomorrow}|${store.tomorrowTasks}|${store.tomorrowHolidays}|${store.tomorrowLunar}|${store.backgroundOn}|${store.lang}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.reminderDate}:${e.reminderTime}:${e.done}').join(',')}';
+    '${_dayKey()}|${store.notifyOn}|${store.notifyDaily}|${store.notifySil}|${store.notifyPublic}|${store.notifyOthers}|${store.notifyTasks}|${store.notifyTomorrow}|${store.tomorrowTasks}|${store.tomorrowHolidays}|${store.tomorrowLunar}|${store.backgroundOn}|${store.lang}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.reminderDate}:${e.reminderTime}:${e.done}').join(',')}';
 
 List<ReminderShot> _pluginPending(List<ReminderShot> shots) {
   final now = DateTime.now();
@@ -333,8 +352,7 @@ List<ReminderShot> _pluginPending(List<ReminderShot> shots) {
 bool get _isDesktop =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux ||
-        defaultTargetPlatform == TargetPlatform.macOS);
+        defaultTargetPlatform == TargetPlatform.linux);
 
 Future<void> syncReminders(AppStore store) async {
   if (!_ready) {
@@ -358,9 +376,11 @@ Future<void> syncReminders(AppStore store) async {
   try {
     await _plugin.cancelAll();
   } catch (_) {}
-  var id = 1;
-  for (final shot in _pluginPending(shots)) {
-    await _scheduleNative(shot, id++, store.backgroundOn);
+  if (!_isDesktop) {
+    var id = 1;
+    for (final shot in _pluginPending(shots)) {
+      await _scheduleNative(shot, id++, store.backgroundOn);
+    }
   }
   // Keep a local timer on desktop so reminders still fire while the process
   // is alive (windowed or --autostart), which is more reliable on unpackaged

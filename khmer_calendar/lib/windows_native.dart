@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -32,8 +34,8 @@ Future<bool> registerWindowsNotifyApp({
   }
 }
 
-/// Runs a PowerShell script hidden. Returns true if the process started and
-/// finished within the native timeout (~20s).
+/// Runs a PowerShell script hidden without blocking the app. Returns true if
+/// the PowerShell process was started.
 Future<bool> runWindowsPowerShell(String script) async {
   if (!_isWindows) return false;
   if (script.trim().isEmpty) return false;
@@ -53,3 +55,37 @@ Future<bool> runWindowsPowerShell(String script) async {
 /// Example helper matching the common "custom toast app" PowerShell pattern,
 /// but using HKCU (no admin) and the app's real AUMID.
 Future<bool> setupWindowsToastIdentity() => registerWindowsNotifyApp();
+
+const _toastScript = r'''
+$ErrorActionPreference = 'Stop'
+try {
+  [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
+  [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null
+  $title = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__TITLE__'))
+  $body = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__BODY__'))
+  $aumid = '__AUMID__'
+  if (-not (Test-Path "HKCU:\Software\Classes\AppUserModelId\$aumid")) {
+    $aumid = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+  }
+  $xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
+  $texts = $xml.GetElementsByTagName('text')
+  $texts.Item(0).AppendChild($xml.CreateTextNode($title)) > $null
+  $texts.Item(1).AppendChild($xml.CreateTextNode($body)) > $null
+  $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
+  [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($aumid).Show($toast)
+} catch {
+  try { Add-Content -Path (Join-Path $env:TEMP 'khmer_calendar_toast.log') -Value ("{0} {1}" -f (Get-Date -Format o), $_) } catch {}
+}
+''';
+
+/// Shows a toast through a hidden PowerShell (works for unpackaged apps).
+/// Returns true if PowerShell was started; false means the caller should fall
+/// back to the plugin.
+Future<bool> showWindowsToast(String title, String body) {
+  String b64(String v) => base64Encode(utf8.encode(v));
+  final script = _toastScript
+      .replaceFirst('__TITLE__', b64(title))
+      .replaceFirst('__BODY__', b64(body))
+      .replaceFirst('__AUMID__', kWindowsAumid);
+  return runWindowsPowerShell(script);
+}

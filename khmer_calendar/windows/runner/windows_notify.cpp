@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include <string>
+#include <thread>
 
 #pragma comment(lib, "propsys.lib")
 
@@ -187,11 +188,18 @@ bool KhmerRunPowerShell(const std::wstring& script, std::wstring* error_out) {
     DeleteFileW(path.c_str());
     return false;
   }
-  // Cap wait so a stuck script cannot hang the Flutter UI thread forever.
-  WaitForSingleObject(pi.hProcess, 20000);
+  // Do not block the platform thread (PowerShell takes a while to start):
+  // wait on a worker thread, then clean up the temp script.
   CloseHandle(pi.hThread);
-  CloseHandle(pi.hProcess);
-  DeleteFileW(path.c_str());
+  HANDLE proc = pi.hProcess;
+  std::wstring script_path = path;
+  std::thread([proc, script_path]() {
+    if (WaitForSingleObject(proc, 30000) == WAIT_TIMEOUT) {
+      TerminateProcess(proc, 1);
+    }
+    CloseHandle(proc);
+    DeleteFileW(script_path.c_str());
+  }).detach();
   return true;
 }
 

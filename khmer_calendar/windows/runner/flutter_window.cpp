@@ -158,10 +158,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               LPARAM const lparam) noexcept {
   if (background_) {
     switch (message) {
+      case WM_QUERYENDSESSION:
+        // Never block Windows logoff / shutdown.
+        return TRUE;
+      case WM_ENDSESSION:
+        break;
       case WM_CLOSE:
       case WM_QUIT:
-      case WM_QUERYENDSESSION:
-      case WM_ENDSESSION:
       case WM_DESTROY:
         return 0;
       case WM_SYSCOMMAND:
