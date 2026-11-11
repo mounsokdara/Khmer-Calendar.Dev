@@ -48,6 +48,18 @@ jobs:
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo "ANDROID_KEYSTORE_BASE64 secret is missing"; exit 1; }
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/khmer-release.keystore"
+      # The NDK download from Google sometimes arrives corrupted ("Error reading Zip content"); retry it before Gradle needs it.
+      - name: Install NDK (with retry)
+        run: |
+          NDK=28.2.13676358
+          SDKM="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          for i in 1 2 3; do
+            yes | "$SDKM" --install "ndk;$NDK" && break
+            echo "NDK install failed (attempt $i), cleaning up and retrying"
+            rm -rf "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/$NDK"
+            sleep 10
+          done
+          test -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/$NDK"
       - run: flutter pub get
         working-directory: khmer_calendar
       # --split-debug-info strips debug symbols from libapp.so; symbols are kept as an artifact.
