@@ -35,13 +35,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  assets:
-    - assets/config/
-    - assets/fonts/
-    - assets/icons/
-    - assets/os/
-    - assets/sounds/
-    - assets/zodiac/
   fonts:
     - family: KantumruyPro
       fonts:
