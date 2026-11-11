@@ -29,6 +29,7 @@ class FlutterWindow : public Win32Window {
 
  private:
   void RegisterAutostartChannel();
+  void RegisterWindowsChannel();
 
   // The project to run.
   flutter::DartProject project_;
@@ -37,6 +38,8 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       autostart_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      windows_channel_;
 
   bool background_ = false;
 };
