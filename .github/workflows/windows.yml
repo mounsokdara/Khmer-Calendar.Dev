@@ -39,6 +39,7 @@ jobs:
           git clone --depth 1 --branch 3.47.4 https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
           "$env:RUNNER_TEMP\flutter\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
+      - run: node tools/gen-assets.mjs khmer_calendar
       - run: flutter pub get
         working-directory: khmer_calendar
       - name: Build windows
