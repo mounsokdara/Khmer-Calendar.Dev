@@ -59,6 +59,14 @@ jobs:
         run: |
           dart compile exe tools/background/bg_service.dart -o khmer_calendar/build/linux/${{ matrix.arch }}/release/bundle/khmer-calendar-bg
           chmod +x khmer_calendar/build/linux/${{ matrix.arch }}/release/bundle/khmer-calendar-bg
+      - name: Add icons and launcher installer to the package folder
+        run: |
+          B=khmer_calendar/build/linux/${{ matrix.arch }}/release/bundle
+          mkdir -p "$B/icons"
+          cp tools/icons/update.png "$B/icons/khmer-calendar-update.png"
+          cp tools/icons/bg.png "$B/icons/khmer-calendar-bg.png"
+          cp tools/icons/install-linux-launchers.sh "$B/install-linux-launchers.sh"
+          chmod +x "$B/install-linux-launchers.sh"
       - name: Standalone updater copy (separate release asset)
         run: cp khmer_calendar/build/linux/${{ matrix.arch }}/release/bundle/update-linux-${{ matrix.arch }} KhmerCalendar-Updater-linux-${{ matrix.arch }}
       - name: Pack linux
