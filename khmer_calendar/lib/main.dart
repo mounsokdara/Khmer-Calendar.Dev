@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
@@ -94,9 +95,6 @@ Future<void> _runBackgroundService() async {
     }
   }
 }
-
-// ignore: depend_on_referenced_packages
-void unawaited(Future<void> f) {}
 
 class KhmerCalendarApp extends StatefulWidget {
   const KhmerCalendarApp({super.key, required this.store});
