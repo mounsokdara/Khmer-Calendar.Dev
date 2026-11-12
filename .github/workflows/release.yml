@@ -14,8 +14,13 @@ on:
         required: false
         default: ""
 
+# Do NOT cancel in-progress runs. Android builds take 10–15+ min;
+# cancel-in-progress: true was killing them with exit 143 when a new
+# push arrived. New pushes will still be queued (same concurrency group).
 concurrency:
   group: release
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
