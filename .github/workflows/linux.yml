@@ -70,15 +70,9 @@ jobs:
           cp tools/icons/bg.png "$B/icons/khmer-calendar-bg.png"
           cp tools/icons/install-linux-launchers.sh "$B/install-linux-launchers.sh"
           chmod +x "$B/install-linux-launchers.sh"
-      - name: Standalone updater copy (separate release asset)
-        run: cp khmer_calendar/build/linux/${{ matrix.arch }}/release/bundle/update-linux-${{ matrix.arch }} KhmerCalendar-Updater-linux-${{ matrix.arch }}
       - name: Pack linux
         run: tar -C khmer_calendar/build/linux/${{ matrix.arch }}/release/bundle -czf KhmerCalendar-linux-${{ matrix.arch }}.tar.gz .
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.arch }}
           path: KhmerCalendar-linux-${{ matrix.arch }}.tar.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: updater-linux-${{ matrix.arch }}
-          path: KhmerCalendar-Updater-linux-${{ matrix.arch }}
