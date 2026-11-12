@@ -1,5 +1,3 @@
-# Windows: build, sign, bundle VC++ runtime, pack zip (includes update-windows.exe
-# and khmer-calendar-bg.exe). The updater is only bundled, never a separate release asset.
 name: Windows
 
 on:

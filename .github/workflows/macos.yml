@@ -1,5 +1,3 @@
-# macOS: build once, then pack signed .dmg files. Each volume has the .app
-# (with khmer-calendar-bg helper) and update-macos.sh. No standalone updater asset.
 name: macOS
 
 on:

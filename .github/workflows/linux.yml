@@ -1,5 +1,3 @@
-# Linux: build release bundle with updater + background helper, pack tar.gz,
-# and publish a standalone updater binary.
 name: Linux
 
 on:
