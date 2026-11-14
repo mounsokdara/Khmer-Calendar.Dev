@@ -1,4 +1,4 @@
-name: Private Repo Auto Rebuild Payment Failed
+name: Private Repo Auto Rebuild Payment Failed Handle
 on:
   push:
     branches: [main]
