@@ -13,19 +13,15 @@ void syncWebThemeColor(ColorScheme scheme) {
       m.setAttribute('content', hex);
       web.document.head?.append(m);
     }
-    // Gaps under the Flutter canvas (e.g. browser chrome / overscroll) use body background.
-    final body = web.document.body;
-    if (body != null) {
-      body.style.setProperty('background', hex);
+    // package:web: style lives on HTMLElement, not Element.
+    void paint(web.Element? el) {
+      if (el == null) return;
+      (el as web.HTMLElement).style.setProperty('background', hex);
     }
-    final root = web.document.documentElement;
-    if (root != null) {
-      root.style.setProperty('background', hex);
-    }
-    final boot = web.document.getElementById('boot');
-    if (boot != null) {
-      (boot as web.HTMLElement).style.setProperty('background', hex);
-    }
+
+    paint(web.document.body);
+    paint(web.document.documentElement);
+    paint(web.document.getElementById('boot'));
   } catch (_) {}
 }
 
