@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 export 'sheet_kit.dart' show SectionLabel;
 
 class SegmentedGroup extends StatelessWidget {
@@ -16,8 +18,6 @@ class SegmentedGroup extends StatelessWidget {
   static const _gap = 7.0;
   static const _big = 26.0;
   static const _small = 6.0;
-  static const _maxWidth = 560.0;
-
   static BorderRadius radiusFor(int index, int count) {
     if (count <= 1) return BorderRadius.circular(_big);
     if (index == 0) {
@@ -45,7 +45,7 @@ class SegmentedGroup extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _maxWidth),
+        constraints: listBoxConstraints(),
         child: Padding(
           padding: padding,
           child: Column(

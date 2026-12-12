@@ -422,7 +422,16 @@ const publicHolidayFill = Color(0xFFC62828);
 const otherHolidayFill = religiousColor;
 
 const wideBreak = 840.0;
-const contentMaxWidth = 1280.0;
+const contentMaxWidth = 960.0;
+/// Narrower cap for settings / segmented lists / form columns.
+const listMaxWidth = 560.0;
+
+BoxConstraints contentBoxConstraints({double? maxWidth}) =>
+    BoxConstraints(maxWidth: maxWidth ?? contentMaxWidth);
+
+BoxConstraints listBoxConstraints({double? maxWidth}) =>
+    BoxConstraints(maxWidth: maxWidth ?? listMaxWidth);
+
 const mediumBreak = 720.0;
 const xlBreak = 1180.0;
 
