@@ -160,6 +160,7 @@ class _CalendarPageState extends State<CalendarPage> {
 
         return PinchZoom(
           onStart: _zoom.start,
+          onWheelStart: (focal) => _zoom.start(focal, smooth: true),
           onUpdate: _zoom.update,
           onEnd: _zoom.end,
           child: Column(

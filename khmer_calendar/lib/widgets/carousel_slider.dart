@@ -71,6 +71,15 @@ class _CarouselSliderState extends State<CarouselSlider> {
     widget.onIndexChanged?.call(i);
   }
 
+  /// Ctrl / Cmd + wheel changes the calendar view, so it must not page the months.
+  bool get _zoomHeld {
+    final keys = HardwareKeyboard.instance.logicalKeysPressed;
+    return keys.contains(LogicalKeyboardKey.controlLeft) ||
+        keys.contains(LogicalKeyboardKey.controlRight) ||
+        keys.contains(LogicalKeyboardKey.metaLeft) ||
+        keys.contains(LogicalKeyboardKey.metaRight);
+  }
+
   bool get _altHeld {
     final keys = HardwareKeyboard.instance.logicalKeysPressed;
     return keys.contains(LogicalKeyboardKey.altLeft) ||
@@ -134,6 +143,7 @@ class _CarouselSliderState extends State<CarouselSlider> {
 
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
+    if (_zoomHeld) return;
     if (!_controller.hasClients || _paging) return;
 
     final dx = event.scrollDelta.dx;
