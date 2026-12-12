@@ -4,7 +4,6 @@ import '../../i18n.dart';
 import '../../store.dart';
 import '../../widgets/overlay_page.dart';
 import '../../widgets/scheme_chips.dart';
-import '../../widgets/segmented_list.dart' show SectionLabel;
 import '../../widgets/sheet_kit.dart';
 
 class ThemePage extends StatelessWidget {
