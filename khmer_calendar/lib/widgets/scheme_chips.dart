@@ -6,6 +6,7 @@ import '../i18n.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'dialog_actions.dart';
+import 'overlay_page.dart';
 import 'segmented_list.dart';
 
 const colorPresets = [
@@ -84,53 +85,87 @@ class _SchemeChipScrollerState extends State<SchemeChipScroller> {
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
+    final lang = store.lang;
     final enabled = store.materialYou && !store.dynamicColor;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionLabel(store.lang == Lang.km ? 'ពណ៌ Material You' : 'Material You Color'),
-        Semantics(
-          label: t(store.lang, 'schemeAria'),
-          child: SizedBox(
-            height: 76,
-            child: Listener(
-              onPointerSignal: _onPointerSignal,
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(
-                  dragDevices: {
-                    PointerDeviceKind.touch,
-                    PointerDeviceKind.mouse,
-                    PointerDeviceKind.stylus,
-                    PointerDeviceKind.trackpad,
-                  },
-                ),
-                child: ListView.separated(
-                  controller: _ctrl,
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: schemes.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (ctx, i) {
-                    final s = schemes[i];
-                    final selected = store.colorScheme == s.id;
-                    return Opacity(
-                      opacity: store.dynamicColor || enabled ? 1 : 0.38,
-                      child: Tooltip(
-                        message: s.label,
-                        child: _SchemeChipButton(
-                          chip: s,
-                          selected: selected,
-                          onTap: enabled ? () => store.setColorScheme(s.id) : null,
+    final cs = Theme.of(context).colorScheme;
+    final title = lang == Lang.km ? 'ពណ៌ Material You' : 'Material You Color';
+    final subtitle = lang == Lang.km
+        ? 'ជ្រើសរើសគ្រោងពណ៌សម្រាប់រចនាបថ Material You'
+        : 'Pick a color scheme for the Material You theme';
+    return ContentWidth(
+      maxWidth: listMaxWidth,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: cs.primary,
+                          fontWeight: FontWeight.w700,
                         ),
-                      ),
-                    );
-                  },
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            Semantics(
+              label: t(lang, 'schemeAria'),
+              child: SizedBox(
+                height: 76,
+                child: Listener(
+                  onPointerSignal: _onPointerSignal,
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context).copyWith(
+                      dragDevices: {
+                        PointerDeviceKind.touch,
+                        PointerDeviceKind.mouse,
+                        PointerDeviceKind.stylus,
+                        PointerDeviceKind.trackpad,
+                      },
+                    ),
+                    child: ListView.separated(
+                      controller: _ctrl,
+                      // Safe zone: chips stay inset from card edges while scrolling.
+                      padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: schemes.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (ctx, i) {
+                        final s = schemes[i];
+                        final selected = store.colorScheme == s.id;
+                        return Opacity(
+                          opacity: store.dynamicColor || enabled ? 1 : 0.38,
+                          child: Tooltip(
+                            message: s.label,
+                            child: _SchemeChipButton(
+                              chip: s,
+                              selected: selected,
+                              onTap: enabled ? () => store.setColorScheme(s.id) : null,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
