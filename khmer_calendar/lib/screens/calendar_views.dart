@@ -55,6 +55,10 @@ class YearsGridState extends State<YearsGrid> {
   static const _yearTitleH = 46.0;
   static const _monthTitleH = 20.0;
 
+  /// Widest the years grid gets: 4 columns of ~182px, so each mini month stays about square (1:1)
+  /// instead of turning into a wide, short strip on big screens.
+  static const maxWidth = 2 * _pad + 3 * _gap + 4 * 182.0;
+
   ScrollController? _c;
   double _extent = 0;
   int _lastTop = -1;
@@ -68,7 +72,8 @@ class YearsGridState extends State<YearsGrid> {
   /// view's own coordinates. [offset] is the scroll offset; null means the list is scrolled to
   /// the top of [month]'s year. The grid morph resizes exactly this rectangle into the month grid.
   static Rect miniGridRect(Size size, DateTime month, double? offset) {
-    final w = size.width;
+    final w = size.width > maxWidth ? maxWidth : size.width;
+    final sideX = (size.width - w) / 2;
     final cols = w >= 700 ? 4 : 3;
     final cellW = (w - 2 * _pad - (cols - 1) * _gap) / cols;
     final rowH = (cellW / 7).clamp(11.0, 26.0).toDouble();
@@ -76,7 +81,7 @@ class YearsGridState extends State<YearsGrid> {
     final ext = _yearTitleH + (12 ~/ cols) * (monthH + _vGap) + 8;
     final yearTop = (month.year - calendarStartYear).clamp(0, _yearCount - 1).toInt() * ext;
     final i = month.month - 1;
-    final x = _pad + (i % cols) * (cellW + _gap);
+    final x = sideX + _pad + (i % cols) * (cellW + _gap);
     final y = yearTop - (offset ?? yearTop) + _yearTitleH + (i ~/ cols) * (monthH + _vGap) + _monthTitleH + 3;
     return Rect.fromLTWH(x, y, cellW, 6 * rowH);
   }
@@ -135,8 +140,9 @@ class YearsGridState extends State<YearsGrid> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final w = box.maxWidth;
-        if (w <= 0) return const SizedBox.shrink();
+        if (box.maxWidth <= 0) return const SizedBox.shrink();
+        final w = box.maxWidth > maxWidth ? maxWidth : box.maxWidth;
+        final sideX = (box.maxWidth - w) / 2;
         final ext = _extentFor(w);
         if (_c == null) {
           _extent = ext;
@@ -157,6 +163,7 @@ class YearsGridState extends State<YearsGrid> {
         final today = DateTime.now();
         return ListView.builder(
           controller: _c,
+          padding: EdgeInsets.symmetric(horizontal: sideX),
           itemExtent: ext,
           itemCount: _yearCount,
           itemBuilder: (context, i) {
