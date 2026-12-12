@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../i18n.dart';
 import '../../store.dart';
 import '../../widgets/overlay_page.dart';
-import '../../widgets/segmented_list.dart';
 import '../../widgets/sheets/language_sheet.dart';
 import '../../widgets/sheets/week_start_sheet.dart';
 import 'sounds_page.dart';
@@ -24,61 +23,57 @@ class SettingsPage extends StatelessWidget {
         return OverlayScaffold(
           title: t(lang, 'settingsTitle'),
           body: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             children: [
-              SegmentedGroup(
-                children: [
-                  SegmentedTile(
-                    leading: const Icon(Icons.palette),
-                    title: t(lang, 'themePageTitle'),
-                    subtitle: t(lang, 'themePageSub'),
-                    onTap: () => context.push('/settings/theme'),
-                  ),
-                  SegmentedTile(
-                    leading: const Icon(Icons.notifications_outlined),
-                    title: t(lang, 'notifyPageTitle'),
-                    subtitle: t(lang, 'notifyPageSub'),
-                    onTap: () => context.push('/settings/notifications'),
-                  ),
-                  SegmentedTile(
-                    leading: const Icon(Icons.volume_up_outlined),
-                    title: soundsAndVibrationTitle(lang),
-                    subtitle: soundsAndVibrationSub(lang),
-                    onTap: () => context.push('/settings/sounds'),
-                  ),
-                  SegmentedTile(
-                    leading: const Icon(Icons.translate),
-                    title: t(lang, 'language'),
-                    subtitle: store.langPref == 'auto' ? t(lang, 'langAuto') : (store.langPref == 'km' ? 'ខ្មែរ' : 'English'),
-                    onTap: () => showLanguageSheet(context, store),
-                  ),
-                  SegmentedTile(
-                    leading: const Icon(Icons.view_week),
-                    title: t(lang, 'weekStartsOn'),
-                    subtitle: days[store.weekStartsOn],
-                    onTap: () => showWeekStartSheet(context, store),
-                  ),
-                  SegmentedTile(
-                    leading: const Icon(Icons.verified_user),
-                    title: t(lang, 'privacyTitle'),
-                    subtitle: t(lang, 'privacySub'),
-                    onTap: () => context.push('/settings/privacy'),
-                  ),
-                  SegmentedTile(
-                    leading: const Icon(Icons.delete_sweep),
-                    title: t(lang, 'clearTitle'),
-                    subtitle: t(lang, 'clearSub'),
-                    onTap: () => context.push('/settings/clear'),
-                  ),
-                  if (kIsWeb)
-                    SegmentedTile(
-                      leading: const Icon(Icons.install_mobile),
-                      title: t(lang, 'installerTitle'),
-                      subtitle: t(lang, 'installerSub'),
-                      onTap: () => context.push('/download'),
-                    ),
-                ],
+              ListTile(
+                leading: const Icon(Icons.palette),
+                title: Text(t(lang, 'themePageTitle')),
+                subtitle: Text(t(lang, 'themePageSub')),
+                onTap: () => context.push('/settings/theme'),
               ),
+              ListTile(
+                leading: const Icon(Icons.notifications_outlined),
+                title: Text(t(lang, 'notifyPageTitle')),
+                subtitle: Text(t(lang, 'notifyPageSub')),
+                onTap: () => context.push('/settings/notifications'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.volume_up_outlined),
+                title: Text(soundsAndVibrationTitle(lang)),
+                subtitle: Text(soundsAndVibrationSub(lang)),
+                onTap: () => context.push('/settings/sounds'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.translate),
+                title: Text(t(lang, 'language')),
+                subtitle: Text(store.langPref == 'auto' ? t(lang, 'langAuto') : (store.langPref == 'km' ? 'ខ្មែរ' : 'English')),
+                onTap: () => showLanguageSheet(context, store),
+              ),
+              ListTile(
+                leading: const Icon(Icons.view_week),
+                title: Text(t(lang, 'weekStartsOn')),
+                subtitle: Text(days[store.weekStartsOn]),
+                onTap: () => showWeekStartSheet(context, store),
+              ),
+              ListTile(
+                leading: const Icon(Icons.verified_user),
+                title: Text(t(lang, 'privacyTitle')),
+                subtitle: Text(t(lang, 'privacySub')),
+                onTap: () => context.push('/settings/privacy'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_sweep),
+                title: Text(t(lang, 'clearTitle')),
+                subtitle: Text(t(lang, 'clearSub')),
+                onTap: () => context.push('/settings/clear'),
+              ),
+              if (kIsWeb)
+                ListTile(
+                  leading: const Icon(Icons.install_mobile),
+                  title: Text(t(lang, 'installerTitle')),
+                  subtitle: Text(t(lang, 'installerSub')),
+                  onTap: () => context.push('/download'),
+                ),
             ],
           ),
         );

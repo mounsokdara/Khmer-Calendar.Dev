@@ -184,7 +184,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
           Expanded(child: _monthBlock(cursor, fill: true, full: false, reveal: reveal)),
           VerticalDivider(width: 1, color: Theme.of(context).colorScheme.outlineVariant),
           SizedBox(
-            width: MediaQuery.sizeOf(context).width >= xlBreak ? 400 : 360,
+            width: MediaQuery.sizeOf(context).width >= xlBreak ? 440 : 380,
             child: SingleChildScrollView(child: _sideWidget()),
           ),
         ],
@@ -249,7 +249,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
 
   ({Rect grid, double sideW, bool wide}) _monthLayout(Size s) {
     if (s.width >= wideBreak) {
-      final sideW = s.width >= xlBreak ? 400.0 : 360.0;
+      final sideW = s.width >= xlBreak ? 440.0 : 380.0;
       final bw = s.width - sideW - 1;
       return (grid: Rect.fromLTWH(8, _gridTop, bw - 16, s.height - _gridTop), sideW: sideW, wide: true);
     }
@@ -400,7 +400,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       () => SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: _sideWidget()),
     );
     if (wide) {
-      final sideW = s.width >= xlBreak ? 400.0 : 360.0;
+      final sideW = s.width >= xlBreak ? 440.0 : 380.0;
       final cs = Theme.of(context).colorScheme;
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,

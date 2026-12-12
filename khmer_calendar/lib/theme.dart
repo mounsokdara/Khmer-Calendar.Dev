@@ -422,7 +422,7 @@ const publicHolidayFill = Color(0xFFC62828);
 const otherHolidayFill = religiousColor;
 
 const wideBreak = 840.0;
-const contentMaxWidth = 720.0;
+const contentMaxWidth = 1280.0;
 const mediumBreak = 720.0;
 const xlBreak = 1180.0;
 
