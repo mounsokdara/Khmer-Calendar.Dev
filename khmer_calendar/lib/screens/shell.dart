@@ -107,14 +107,7 @@ class _ShellBodyState extends State<_ShellBody> {
                 ),
               ),
               const VerticalDivider(width: 1),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: contentMaxWidth),
-                    child: host,
-                  ),
-                ),
-              ),
+              Expanded(child: host),
             ],
           ),
         ),
@@ -125,14 +118,7 @@ class _ShellBodyState extends State<_ShellBody> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemBarStyle(theme, theme.colorScheme.surfaceContainer),
       child: Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: contentMaxWidth),
-            child: host,
-          ),
-        ),
-      ),
+      body: SafeArea(child: host),
       bottomNavigationBar: NavigationBar(
         selectedIndex: idx,
         onDestinationSelected: go,

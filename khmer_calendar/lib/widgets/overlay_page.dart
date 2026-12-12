@@ -27,8 +27,6 @@ class OverlayScaffold extends StatelessWidget {
   final Widget body;
   final List<Widget>? actions;
 
-  static const _maxContentWidth = 680.0;
-
   void _back(BuildContext context) {
     if (context.canPop()) {
       context.pop();
@@ -56,14 +54,7 @@ class OverlayScaffold extends StatelessWidget {
       ),
       body: SafeArea(
         top: false,
-        child: SlideSnackBarHost(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-              child: body,
-            ),
-          ),
-        ),
+        child: SlideSnackBarHost(child: body),
       ),
     );
   }
