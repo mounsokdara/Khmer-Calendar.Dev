@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme.dart';
+
 import '../../calendar/chhankitek.dart';
 import '../../calendar/observances.dart';
 import '../../dates.dart';
@@ -59,7 +61,7 @@ class _DateCalcPageState extends State<DateCalcPage> {
         return OverlayScaffold(
           title: t(lang, 'calcTitle'),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: listMaxWidth, base: const EdgeInsets.all(16)),
         children: [
           Text(t(lang, 'calcSub')),
           Card(

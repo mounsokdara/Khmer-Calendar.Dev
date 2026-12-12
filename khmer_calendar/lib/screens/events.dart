@@ -207,7 +207,7 @@ class _EventsBodyState extends State<_EventsBody> {
                   ],
                 )
               : ListView(
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: listMaxWidth, base: const EdgeInsets.only(bottom: 16)),
                   children: [
                     _taskGroup(context, t(lang, 'overdue'), overdue, true),
                     _taskGroup(context, t(lang, 'currentTasks'), current, false),

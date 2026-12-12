@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../../theme.dart';
+
 import '../../i18n.dart';
 import '../../net.dart';
 import '../../store.dart';
@@ -26,7 +28,7 @@ class DownloadPage extends StatelessWidget {
             valueListenable: NetStatus.online,
             builder: (context, online, _) {
               return ListView(
-                padding: const EdgeInsets.all(16),
+                padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: listMaxWidth, base: const EdgeInsets.all(16)),
                 children: [
                   Text(t(lang, 'downloadSub')),
                   const SizedBox(height: 12),

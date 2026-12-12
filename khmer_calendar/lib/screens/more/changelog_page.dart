@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../i18n.dart';
@@ -84,7 +86,7 @@ class _ChangelogPageState extends State<ChangelogPage> {
             onRefresh: () => _load(refresh: true),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: contentMaxWidth, base: const EdgeInsets.fromLTRB(16, 8, 16, 32)),
               children: [
                 if (feed != null && (feed.failed || feed.fromCache))
                   Padding(

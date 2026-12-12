@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../home_screen.dart';
+import '../../theme.dart';
 import '../../i18n.dart';
 import '../../custom_components/slide_snackbar.dart';
 import '../../location.dart';
@@ -194,7 +195,10 @@ class _GetStartedPageState extends State<GetStartedPage> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       body: SafeArea(
-        child: Padding(
+        child: Center(
+         child: ConstrainedBox(
+          constraints: listBoxConstraints(),
+          child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -303,6 +307,8 @@ class _GetStartedPageState extends State<GetStartedPage> {
               ],
             ],
           ),
+        ),
+        ),
         ),
       ),
     );

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme.dart';
+
 import '../../i18n.dart';
 import '../../store.dart';
 import '../../widgets/overlay_page.dart';
@@ -19,7 +21,7 @@ class PrivacyPolicyPage extends StatelessWidget {
         return OverlayScaffold(
           title: km ? 'គោលការណ៍ឯកជនភាព' : 'Privacy policy',
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: contentMaxWidth, base: const EdgeInsets.fromLTRB(20, 16, 20, 32)),
             children: [
               for (final s in sections) ...[
                 Text(s.$1, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),

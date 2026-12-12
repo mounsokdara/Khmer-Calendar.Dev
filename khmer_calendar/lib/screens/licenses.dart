@@ -143,7 +143,7 @@ class _OssLicensePageState extends State<OssLicensePage> {
               final packages = snap.data;
               final names = packages == null ? const <String>[] : (packages.keys.toList()..sort());
               return ListView(
-                padding: const EdgeInsets.only(bottom: 32),
+                padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: listMaxWidth, base: const EdgeInsets.only(bottom: 32)),
                 children: [
                   _label(context, t(lang, 'creditsApp')),
                   SegmentedGroup(
@@ -238,7 +238,7 @@ class AppMitLicensePage extends StatelessWidget {
         return OverlayScaffold(
           title: t(lang, 'mitLicense'),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: contentMaxWidth, base: const EdgeInsets.fromLTRB(20, 8, 20, 32)),
             children: [
               Text(t(lang, 'creditsApp'), style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
@@ -281,7 +281,7 @@ class PackageLicensePage extends StatelessWidget {
                 return Center(child: Text(t(lang, 'creditsLoadFail')));
               }
               return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: contentMaxWidth, base: const EdgeInsets.fromLTRB(20, 8, 20, 32)),
                 children: [
                   Text(
                     licenseCountLabel(lang, entries.length),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 
 class SheetHeader extends StatelessWidget {
   const SheetHeader({super.key, required this.title, this.subtitle, this.icon, this.trailing});
@@ -135,19 +137,24 @@ class PageIntro extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 0, 28, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 20, color: cs.primary),
-            const SizedBox(width: 10),
-          ],
-          Expanded(
-            child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+    return Center(
+      child: ConstrainedBox(
+        constraints: listBoxConstraints(),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 0, 28, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 20, color: cs.primary),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -161,16 +168,21 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 16, 16, 8),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: color ?? cs.primary,
-                fontWeight: FontWeight.w700,
-              ),
+    return Center(
+      child: ConstrainedBox(
+        constraints: listBoxConstraints(),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 16, 16, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: color ?? cs.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
         ),
       ),
     );

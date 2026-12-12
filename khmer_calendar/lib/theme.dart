@@ -432,6 +432,17 @@ BoxConstraints contentBoxConstraints({double? maxWidth}) =>
 BoxConstraints listBoxConstraints({double? maxWidth}) =>
     BoxConstraints(maxWidth: maxWidth ?? listMaxWidth);
 
+/// Side padding that centers a full-width scroll view's content under [maxWidth],
+/// so the scrollable area keeps the whole width and only the content is capped.
+EdgeInsets centeredPagePadding(
+  double width, {
+  double maxWidth = contentMaxWidth,
+  EdgeInsets base = EdgeInsets.zero,
+}) {
+  final extra = ((width - maxWidth) / 2).clamp(0.0, double.infinity).toDouble();
+  return base.copyWith(left: base.left + extra, right: base.right + extra);
+}
+
 const mediumBreak = 720.0;
 const xlBreak = 1180.0;
 

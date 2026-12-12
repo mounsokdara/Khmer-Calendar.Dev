@@ -170,7 +170,7 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
       body: !loaded
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: listMaxWidth, base: const EdgeInsets.fromLTRB(16, 8, 16, 24)),
               children: [
                 _label(tr('wcPreview')),
                 _Preview(store: widget.store, cfg: cfg, items: items),
