@@ -12,6 +12,7 @@
 - Max width on wide screens: settings, week, day, years, tasks, licenses, changelog and weather.
 - Years grid: month cells stay close to square.
 - Weather list: 1 or 2 columns, centered.
+- Today and tomorrow notifications: weekday title, the events with their type, a Sil day line and the date. Nothing is sent on empty days.
 - Segmented groups only where a real section needs one.
 - Web: theme color and splash follow the app surface.
 

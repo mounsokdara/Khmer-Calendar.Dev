@@ -54,22 +54,69 @@ String calendarDetail(DateTime day, Lang lang) {
   return '$lunar\n$greg';
 }
 
-String dayNotifyBody(DateTime day, AppStore store) {
+class DayDigest {
+  const DayDigest(this.title, this.body);
+  final String title;
+  final String body;
+}
+
+/// Lunar part of the date line, e.g. "15 waxing Kadek".
+String _lunarShort(DateTime day, Lang lang) {
+  final info = lunarOf(day);
+  if (lang != Lang.en) return '${info.moonDayKhmer}${info.moonStatus} ខែ${info.khmerMonth}';
+  final full = lunarLabel(isoOf(day), lang).split(' · ').first;
+  final space = full.indexOf(' ');
+  return space < 0 ? full : full.substring(space + 1);
+}
+
+/// Text for the "today" and "tomorrow" notifications.
+/// Title is the weekday. Body lists the events, a Sil day line and the date.
+/// Returns null when the day has nothing to report.
+DayDigest? dayDigest(
+  AppStore store,
+  DateTime day, {
+  required bool tomorrow,
+  bool holidays = true,
+  bool tasks = true,
+  bool lunar = true,
+}) {
   final lang = store.lang;
   final iso = isoOf(day);
-  final info = lunarOf(day);
-  final lines = <String>[calendarDetail(day, lang)];
-  if (info.isSilDay && store.notifySil) {
-    lines.add('${t(lang, 'silDay')} (${silPhaseLabel(info, lang)})');
+  final names = <String>[];
+  var soleClock = '';
+  if (holidays) {
+    for (final h in holidayObservancesOn(iso)) {
+      names.add('${obsTitle(h, lang)} (${holidayTypeLabel(h.holidayType ?? HolidayType.traditional, lang)})');
+    }
   }
-  for (final h in holidayObservancesOn(iso)) {
-    lines.add('${holidayTypeLabel(h.holidayType ?? HolidayType.traditional, lang)}: ${obsTitle(h, lang)}');
+  if (tasks) {
+    for (final e in store.events) {
+      if (e.done == true || e.date.isEmpty) continue;
+      final start = fromIso(e.date);
+      var end = fromIso(e.endDate ?? e.date);
+      if (end.isBefore(start)) end = start;
+      if (day.isBefore(start) || day.isAfter(end)) continue;
+      names.add('${e.title} (${t(lang, 'task')})');
+      soleClock = e.allDay == true ? '' : (e.startTime ?? '');
+    }
   }
-  final tasks = store.events.where((e) => e.date == iso && e.done != true).toList();
-  if (tasks.isNotEmpty) {
-    lines.add('${t(lang, 'tasks')}: ${tasks.map((e) => e.title).join(', ')}');
+  final sil = store.notifySil && lunarOf(day).isSilDay;
+  if (names.isEmpty && !sil) return null;
+
+  final which = tomorrow ? 'Tomorrow' : 'Today';
+  final lines = <String>[];
+  if (names.isNotEmpty) {
+    final and = t(lang, 'digestAnd');
+    final list = names.length <= 2
+        ? names.join(and)
+        : '${names.take(2).join(', ')}$and${names.length - 2} ${t(lang, 'digestMore')}';
+    final clock = names.length == 1 && soleClock.isNotEmpty ? ' ${t(lang, 'digestAt')} ${formatTime12(soleClock)}' : '';
+    lines.add('${t(lang, 'digest$which${names.length == 1 ? '1' : 'N'}')}$list$clock');
   }
-  return lines.join('\n');
+  if (sil) lines.add(t(lang, 'digestSil${names.isNotEmpty ? 'Also' : ''}$which'));
+  final date = gregorianLabel(day, lang);
+  lines.add('${t(lang, 'digestDate$which')}${lunar ? '$date, ${_lunarShort(day, lang)}' : date}');
+  return DayDigest(weekdaysFull(lang)[day.weekday % 7], lines.join('\n'));
 }
 
 class DailyReminder extends ReminderKind {
@@ -86,26 +133,19 @@ class DailyReminder extends ReminderKind {
     final today7 = DateTime(now.year, now.month, now.day, 7);
     var when = today7;
     if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
-    final lang = store.lang;
     final out = <ReminderShot>[];
     // Windows / Linux: if the PC was off or asleep at 7:00, still show today's
     // digest once when the app comes back (like Android's morning notification).
     if (_desktopCatchUp && !today7.isAfter(now)) {
-      out.add(ReminderShot(
-        'daily-${isoOf(today7)}',
-        t(lang, 'notifyTodayTitle'),
-        dayNotifyBody(today7, store),
-        today7,
-        channel: 'daily',
-      ));
+      final d = dayDigest(store, today7, tomorrow: false);
+      if (d != null) {
+        out.add(ReminderShot('daily-${isoOf(today7)}', d.title, d.body, today7, channel: 'daily'));
+      }
     }
-    out.add(ReminderShot(
-      'daily-${isoOf(when)}',
-      t(lang, 'notifyTodayTitle'),
-      dayNotifyBody(when, store),
-      when,
-      channel: 'daily',
-    ));
+    final d = dayDigest(store, when, tomorrow: false);
+    if (d != null) {
+      out.add(ReminderShot('daily-${isoOf(when)}', d.title, d.body, when, channel: 'daily'));
+    }
     return out;
   }
 }
@@ -263,49 +303,35 @@ class TomorrowReminder extends ReminderKind {
 
   @override
   List<ReminderShot> collect(AppStore store, DateTime now) {
-    final lang = store.lang;
     final out = <ReminderShot>[];
     final first = DateTime(now.year, now.month, now.day);
+    DayDigest? digestOf(DateTime target) => dayDigest(
+          store,
+          target,
+          tomorrow: true,
+          holidays: store.tomorrowHolidays,
+          tasks: store.tomorrowTasks,
+          lunar: store.tomorrowLunar,
+        );
     for (var i = 0; i <= _days; i++) {
       final target = addDays(first, i + 1);
       final when = DateTime(target.year, target.month, target.day - 1, _hour);
       if (!when.isAfter(now)) continue;
-      final iso = isoOf(target);
-      final lines = _tomorrowLines(store, target, iso, lang);
-      if (lines.isEmpty) continue;
+      final d = digestOf(target);
+      if (d == null) continue;
       out.add(
         ReminderShot(
-          'tomorrow-$iso',
-          t(lang, 'notifyTomorrowTitle'),
-          '',
+          'tomorrow-${isoOf(target)}',
+          d.title,
+          d.body,
           when,
           channel: 'tasks',
-          bodyOf: () => [if (store.tomorrowLunar) calendarDetail(target, lang), ..._tomorrowLines(store, target, iso, lang)].join('\n'),
+          bodyOf: () => digestOf(target)?.body ?? d.body,
         ),
       );
     }
     return out;
   }
-}
-
-List<String> _tomorrowLines(AppStore store, DateTime day, String iso, Lang lang) {
-  final lines = <String>[];
-  if (store.tomorrowHolidays) {
-    for (final h in holidayObservancesOn(iso)) {
-      lines.add('${holidayTypeLabel(h.holidayType ?? HolidayType.traditional, lang)}: ${obsTitle(h, lang)}');
-    }
-  }
-  if (!store.tomorrowTasks) return lines;
-  for (final e in store.events) {
-    if (e.done == true || e.date.isEmpty) continue;
-    final start = fromIso(e.date);
-    var end = fromIso(e.endDate ?? e.date);
-    if (end.isBefore(start)) end = start;
-    if (day.isBefore(start) || day.isAfter(end)) continue;
-    final clock = e.allDay == true ? '' : (e.startTime ?? '');
-    lines.add(clock.isEmpty ? e.title : '$clock ${e.title}');
-  }
-  return lines;
 }
 
 ReminderShot? _taskShot(
