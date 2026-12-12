@@ -2,7 +2,7 @@
 **Khmer Calendar V1.0.5.1:**
 
 ## Added:
-- New Day view type in the grid menu: a full time line with hours and minutes, your timed tasks placed by their start and end time (side by side when they overlap), a live now line with the current time on today, all day items on top, swipe left or right for the next or previous day
+- New Day view type in the grid menu: a full time line with hours and minutes, your timed tasks placed by their start and end time (side by side when they overlap), a live now line with the current time on today, all day items on top, and the days are one continuous vertical scroll (scroll down for the next day, up for the previous one)
 - iPhone and iPad: Add to Home Screen support in Safari. Create shortcut now shows the exact Share > Add to Home Screen steps, and the app opens full screen with its own icon
 - Hold Ctrl (Cmd on Mac) + mouse wheel: change the calendar grid (years, month, full month, week) like a pinch. Wheel up zooms in, wheel down zooms out
 
@@ -12,3 +12,6 @@
 
 # Important:
 ⚠️ If you have an older APK build (e.g., 1.0.4, 1.0.5), please uninstall the app and reinstall the latest APK build to update the app.
+
+## Fixed:
+- Android build no longer fails when Maven Central answers 429 (too many requests): the build retries on network errors only

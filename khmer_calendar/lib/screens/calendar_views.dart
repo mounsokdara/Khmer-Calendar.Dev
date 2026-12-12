@@ -872,7 +872,7 @@ class _ObsChip extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Day: one day in full, with its hours and minutes. The most zoomed-in grid.
+// Day: days in one vertical scroll, each with its hours and minutes. The most zoomed-in grid.
 // ---------------------------------------------------------------------------
 
 /// A timed task placed on the day's time line.
@@ -902,6 +902,9 @@ String _hhmm(int minutes) {
   return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 }
 
+/// Days are one continuous vertical scroll: scroll down for the next day, up for the previous
+/// one. Every day is a block of the same height (its header, its all day items and its 24 hours),
+/// so the scroll offset <-> day maths stays O(1) over the whole calendar range, like the weeks.
 class DayView extends StatefulWidget {
   const DayView({super.key, required this.store, required this.onOpenObs});
 
@@ -916,80 +919,79 @@ class _DayViewState extends State<DayView> {
   static const _hourH = 60.0;
   static const _labelW = 58.0;
   static const _topPad = 10.0;
+  static const _headH = 72.0;
+  static const _allDayH = 30.0;
+  static const _lineH = 24 * _hourH + _topPad * 2;
+  static const _blockH = _headH + _allDayH + _lineH;
 
-  final _scroll = ScrollController();
-  String _iso = '';
+  static final _epoch = DateTime.utc(calendarStartYear, 1, 1);
+  static final _count = DateTime.utc(calendarEndYear, 12, 31).difference(_epoch).inDays + 1;
+
+  late final ScrollController _c;
+  late int _reported; // day index the store cursor currently points at because of us
   Timer? _tick;
+
+  AppStore get store => widget.store;
+
+  static int _indexOf(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(_epoch).inDays;
+
+  static DateTime _dayAt(int i) => addDays(DateTime(calendarStartYear, 1, 1), i);
+
+  int _cursorIndex() => _indexOf(fromIso(store.cursor)).clamp(0, _count - 1).toInt();
 
   @override
   void initState() {
     super.initState();
+    _reported = _cursorIndex();
+    _c = ScrollController(initialScrollOffset: _offsetFor(_reported))..addListener(_onScroll);
     // Keeps the "now" line on the right minute.
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted && widget.store.cursor == todayIso()) setState(() {});
+      if (mounted) setState(() {});
     });
   }
 
   @override
   void dispose() {
     _tick?.cancel();
-    _scroll.dispose();
+    _c.dispose();
     super.dispose();
   }
 
-  /// Puts the time line on [focus] (minutes since midnight) a bit below the top.
-  void _scrollTo(int focus) {
+  /// Where to scroll to show day [i]: its start, moved down to the hour that matters (now on
+  /// today, else the first timed task, else 8:00) when that hour is far down.
+  double _offsetFor(int i) {
+    final day = _dayAt(i);
+    final iso = isoOf(day);
+    int focus;
+    if (iso == todayIso()) {
+      final now = DateTime.now();
+      focus = now.hour * 60 + now.minute;
+    } else {
+      final slots = _dayData(day).slots;
+      focus = slots.isEmpty ? 8 * 60 : slots.first.start;
+    }
+    final inside = ((focus / 60) - 1.5) * _hourH + _topPad;
+    return i * _blockH + (inside > 0 ? inside : 0);
+  }
+
+  void _onScroll() {
+    if (!_c.hasClients) return;
+    final top = ((_c.offset + _c.position.viewportDimension * 0.35) / _blockH).floor().clamp(0, _count - 1).toInt();
+    if (top == _reported) return;
+    _reported = top;
+    store.setCursor(isoOf(_dayAt(top)));
+  }
+
+  void _jumpTo(int i) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      final target = ((focus / 60) - 1.5) * _hourH;
-      _scroll.jumpTo(target.clamp(0.0, _scroll.position.maxScrollExtent).toDouble());
+      if (!mounted || !_c.hasClients) return;
+      _c.jumpTo(_offsetFor(i).clamp(0.0, _c.position.maxScrollExtent).toDouble());
     });
   }
 
-  /// Side by side columns for tasks that overlap in time.
-  List<_Slot> _layout(List<_Slot> slots) {
-    slots.sort((a, b) => a.start != b.start ? a.start.compareTo(b.start) : a.end.compareTo(b.end));
-    var cluster = <_Slot>[];
-    var colEnds = <int>[];
-    var clusterEnd = 0;
-    void close() {
-      for (final x in cluster) {
-        x.cols = colEnds.length;
-      }
-      cluster = [];
-      colEnds = [];
-    }
-
-    for (final x in slots) {
-      if (cluster.isNotEmpty && x.start >= clusterEnd) close();
-      var col = colEnds.indexWhere((e) => e <= x.start);
-      if (col < 0) {
-        colEnds.add(x.end);
-        col = colEnds.length - 1;
-      } else {
-        colEnds[col] = x.end;
-      }
-      x.col = col;
-      clusterEnd = cluster.isEmpty ? x.end : (x.end > clusterEnd ? x.end : clusterEnd);
-      cluster.add(x);
-    }
-    close();
-    return slots;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final store = widget.store;
-    final cs = Theme.of(context).colorScheme;
-    final lang = store.lang;
-    final iso = store.cursor;
-    final day = fromIso(iso);
-    final lunar = lunarOf(day);
-    final toneId = dayTone(iso, true);
-    final tone = dayToneColor(context, toneId);
-    final isToday = iso == todayIso();
-    final todayStyle = isToday ? todayColors(context, toneId) : null;
-
+  /// All day items and timed tasks of [day].
+  ({List<Observance> allDay, List<_Slot> slots}) _dayData(DateTime day) {
+    final iso = isoOf(day);
     var items = <Observance>[];
     try {
       items = monthObservances(DateTime(day.year, day.month, 1), store.events)
@@ -1018,29 +1020,149 @@ class _DayViewState extends State<DayView> {
       }
     }
     _layout(slots);
+    return (allDay: allDay, slots: slots);
+  }
 
-    final lunarText = lang == Lang.en ? lunarLabel(iso, lang) : lunar.lunarDateText;
-    final gregText = lang == Lang.en ? gregorianLabel(day, lang) : lunar.gregorianDateText;
-
-    if (_iso != iso) {
-      _iso = iso;
-      final now = DateTime.now();
-      _scrollTo(isToday ? now.hour * 60 + now.minute : (slots.isNotEmpty ? slots.first.start : 8 * 60));
+  /// Side by side columns for tasks that overlap in time.
+  void _layout(List<_Slot> slots) {
+    slots.sort((a, b) => a.start != b.start ? a.start.compareTo(b.start) : a.end.compareTo(b.end));
+    var cluster = <_Slot>[];
+    var colEnds = <int>[];
+    var clusterEnd = 0;
+    void close() {
+      for (final x in cluster) {
+        x.cols = colEnds.length;
+      }
+      cluster = [];
+      colEnds = [];
     }
 
+    for (final x in slots) {
+      if (cluster.isNotEmpty && x.start >= clusterEnd) close();
+      var col = colEnds.indexWhere((e) => e <= x.start);
+      if (col < 0) {
+        colEnds.add(x.end);
+        col = colEnds.length - 1;
+      } else {
+        colEnds[col] = x.end;
+      }
+      x.col = col;
+      clusterEnd = cluster.isEmpty ? x.end : (x.end > clusterEnd ? x.end : clusterEnd);
+      cluster.add(x);
+    }
+    close();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The cursor moved for another reason (Today button, date picker, a morph): follow it.
+    final want = _cursorIndex();
+    if (want != _reported) {
+      _reported = want;
+      _jumpTo(want);
+    }
+    return LayoutBuilder(
+      builder: (context, box) => ListView.builder(
+        controller: _c,
+        itemExtent: _blockH,
+        itemCount: _count,
+        itemBuilder: (context, i) => _block(context, i, box.maxWidth),
+      ),
+    );
+  }
+
+  Widget _block(BuildContext context, int i, double width) {
+    final cs = Theme.of(context).colorScheme;
+    final lang = store.lang;
+    final day = _dayAt(i);
+    final iso = isoOf(day);
+    final lunar = lunarOf(day);
+    final toneId = dayTone(iso, true);
+    final tone = dayToneColor(context, toneId);
+    final isToday = iso == todayIso();
+    final todayStyle = isToday ? todayColors(context, toneId) : null;
+    final data = _dayData(day);
+    final allDay = data.allDay;
+    final slots = data.slots;
+    final lunarText = lang == Lang.en ? lunarLabel(iso, lang) : lunar.lunarDateText;
+    final gregText = lang == Lang.en ? gregorianLabel(day, lang) : lunar.gregorianDateText;
     final line = cs.outlineVariant;
     final red = dayToneColor(context, 'sunday');
     final timeStyle = TextStyle(fontSize: 11, color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]);
+    final laneX = _labelW + 8;
+    final laneW = width - laneX - 8;
+    final now = DateTime.now();
+    final nowMin = now.hour * 60 + now.minute;
+    final more = allDay.length - 2;
 
-    Widget timeline(double width) {
-      final laneX = _labelW + 8;
-      final laneW = width - laneX - 8;
-      final now = DateTime.now();
-      final nowMin = now.hour * 60 + now.minute;
-      return SingleChildScrollView(
-        controller: _scroll,
-        child: SizedBox(
-          height: 24 * _hourH + _topPad * 2,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(height: 1, thickness: 1, color: line),
+        SizedBox(
+          height: _headH - 1,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: todayStyle != null ? BoxDecoration(color: todayStyle.fill, shape: BoxShape.circle) : null,
+                  child: Text(
+                    '${day.day}',
+                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.w600, color: todayStyle?.onFill ?? tone),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(weekdaysFull(lang)[day.weekday % 7], style: Theme.of(context).textTheme.titleMedium),
+                      Text(gregText, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                      Text(lunarText, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+                if (lunar.isSilDay) const SilMark(size: 20),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(
+          height: _allDayH,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: allDay.isEmpty
+                ? (slots.isEmpty
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(t(lang, 'noEventsDay'), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
+                      )
+                    : const SizedBox.shrink())
+                : Row(
+                    children: [
+                      for (var k = 0; k < allDay.length && k < 2; k++) ...[
+                        if (k > 0) const SizedBox(width: 6),
+                        Flexible(child: _ObsChip(item: allDay[k], lang: lang, onTap: () => widget.onOpenObs(allDay[k]))),
+                      ],
+                      if (more > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Text(
+                            lang == Lang.en ? '+$more' : '+${khmerNum(more)}',
+                            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+        ),
+        SizedBox(
+          height: _lineH,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -1098,68 +1220,7 @@ class _DayViewState extends State<DayView> {
             ],
           ),
         ),
-      );
-    }
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragEnd: (d) {
-        final v = d.primaryVelocity ?? 0;
-        if (v.abs() < 250) return;
-        store.goToDate(isoOf(addDays(day, v < 0 ? 1 : -1)));
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  alignment: Alignment.center,
-                  decoration: todayStyle != null ? BoxDecoration(color: todayStyle.fill, shape: BoxShape.circle) : null,
-                  child: Text(
-                    '${day.day}',
-                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: todayStyle?.onFill ?? tone),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(weekdaysFull(lang)[day.weekday % 7], style: Theme.of(context).textTheme.titleLarge),
-                      const SizedBox(height: 2),
-                      Text(gregText, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
-                      Text(lunarText, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, height: 1.35)),
-                    ],
-                  ),
-                ),
-                if (lunar.isSilDay) const SilMark(size: 20),
-              ],
-            ),
-          ),
-          if (allDay.isNotEmpty)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 132),
-              child: ListView(
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                children: [for (final o in allDay) ObsRow(item: o, lang: lang, onTap: () => widget.onOpenObs(o))],
-              ),
-            )
-          else if (slots.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Text(t(lang, 'noEventsDay'), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
-            ),
-          Divider(height: 1, color: cs.outlineVariant),
-          Expanded(child: LayoutBuilder(builder: (context, box) => timeline(box.maxWidth))),
-        ],
-      ),
+      ],
     );
   }
 }

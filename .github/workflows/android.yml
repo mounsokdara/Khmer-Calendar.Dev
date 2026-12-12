@@ -58,7 +58,23 @@ jobs:
         working-directory: khmer_calendar
       # --split-debug-info strips debug symbols from libapp.so; symbols are kept as an artifact.
       # No --build-number: the version code is the one in pubspec.yaml (from version.txt), the same for every package.
-      - run: flutter build apk --${{ matrix.mode }} ${{ matrix.split && '--split-per-abi' || '' }} --target-platform ${{ matrix.target }} --dart-define=BUILD_TYPE=${{ matrix.btype }} ${{ matrix.mode == 'release' && '--split-debug-info=build/symbols' || '' }}
+      # Maven Central / the Gradle plugin portal sometimes answer 429 (too many requests) or time out when
+      # Gradle downloads its artifacts. Only that kind of failure is retried, with a growing pause;
+      # a real compile error fails at once.
+      - name: Build APK (retry on network errors)
+        run: |
+          set -o pipefail
+          for i in 1 2 3 4; do
+            if flutter build apk --${{ matrix.mode }} ${{ matrix.split && '--split-per-abi' || '' }} --target-platform ${{ matrix.target }} --dart-define=BUILD_TYPE=${{ matrix.btype }} ${{ matrix.mode == 'release' && '--split-debug-info=build/symbols' || '' }} 2>&1 | tee "$RUNNER_TEMP/apk-build.log"; then
+              exit 0
+            fi
+            if ! grep -qE "Received status code 429|Could not GET|Could not resolve|Gradle threw an error while downloading artifacts|Read timed out|Connection reset|Premature end of Content-Length" "$RUNNER_TEMP/apk-build.log"; then
+              exit 1
+            fi
+            echo "::warning::Gradle could not download its artifacts (attempt $i of 4), retrying in $((i * 45))s"
+            sleep $((i * 45))
+          done
+          exit 1
         working-directory: khmer_calendar
         env:
           ANDROID_KEYSTORE: ${{ runner.temp }}/khmer-release.keystore
