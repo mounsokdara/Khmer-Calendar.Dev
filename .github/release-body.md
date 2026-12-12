@@ -6,7 +6,7 @@
 - Hold Ctrl (Cmd on Mac) + mouse wheel: change the calendar grid (years, month, full month, week) like a pinch. Wheel up zooms in, wheel down zooms out
 
 ## Improvements:
-- Smooth glide transition between grids (menu, tap and Ctrl + wheel) instead of the zoom scale fade. Pinching with fingers still follows your fingers
+- Smooth parallel transition between grids (menu, tap and Ctrl + wheel): the old and new grid scale at the same time like grid cards, with no dip. Pinching with fingers still follows your fingers
 - Ctrl + wheel no longer scrolls the page or changes months while you switch grids
 
 # Important:

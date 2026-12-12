@@ -18,8 +18,8 @@ class ZoomController {
   /// `null` when no pinch is active. Lets UI such as the view menu follow the pinch live.
   final ValueNotifier<int?> liveStep = ValueNotifier<int?>(null);
 
-  /// A pinch began at [focal] (global position). With [smooth] the views glide and cross-fade
-  /// without scaling (used for the mouse wheel); otherwise they scale with the fingers.
+  /// A pinch began at [focal] (global position). With [smooth] the views follow an eased curve
+  /// instead of the raw fingers (used for the mouse wheel).
   void start(Offset focal, {bool smooth = false}) => _s?._start(focal, smooth: smooth);
 
   /// Cumulative pinch scale since [start]: 1 = unchanged, >1 spread, <1 pinched.
@@ -29,7 +29,7 @@ class ZoomController {
   void end() => _s?._end();
 }
 
-/// Switches between calendar views: a finger pinch zooms live, everything else glides smoothly.
+/// Switches between calendar views: both grids scale in parallel, like the cards of a grid.
 ///
 /// * **Live (pinch):** while [ZoomController] reports a pinch, the views around the current
 ///   one (from [peek]) follow the fingers in real time. The pinch is continuous: it is not
@@ -38,9 +38,10 @@ class ZoomController {
 ///   snaps to the nearest level ([onCommit]); releasing before 30% of a level springs back.
 ///   Past the last level in either direction the view stretches against heavy resistance
 ///   ([onLimit] fires once when the stop is reached) and eases back smoothly on release.
-/// * **Smooth (menu / tap / Ctrl + wheel):** when [viewKey] changes with no pinch, the views
-///   glide and cross-fade, with no scaling, as a short eased transition. The Ctrl + wheel
-///   gesture drives the same glide live.
+/// * **Smooth (menu / tap / Ctrl + wheel):** when [viewKey] changes with no pinch, the old and
+///   the new grid scale at the same time (in parallel, same factor as the pinch) on an eased
+///   curve, the new one fading in over the old one so the view never dips. The Ctrl + wheel
+///   gesture drives the same motion live.
 ///
 /// Both views sit in their own [RepaintBoundary], so a frame is only GPU layer transforms.
 class ZoomSwitcher extends StatefulWidget {
@@ -87,8 +88,6 @@ class ZoomSwitcher extends StatefulWidget {
 
 class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMixin {
   static const _duration = Duration(milliseconds: 300);
-  /// How far (as a fraction of the height) the views slide while they cross-fade.
-  static const _glide = 0.035;
 
   /// Pinch ratio that equals one level; the layers' scale follows the fingers exactly.
   static const _fullPinch = 1.6;
@@ -310,34 +309,24 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     });
   }
 
-  /// Smooth glide for the timed transition: no scaling, an eased cross-fade, and a small slide
-  /// in the direction of the change.
-  ({double slide, double opacity}) _timedValues({required bool incoming, required bool zoomIn, required double v}) {
-    final t = Curves.easeInOutCubic.transform(v);
-    final dir = zoomIn ? 1.0 : -1.0;
-    if (incoming) return (slide: (1 - t) * _glide * dir, opacity: t);
-    return (slide: -t * _glide * dir, opacity: 1 - t);
+  /// Both grids scale in parallel: the old one grows (zoom in) or shrinks (zoom out) while the
+  /// new one scales into place, with the same factor per level as the live pinch.
+  ({double scale, double opacity}) _timedValues({required bool incoming, required bool zoomIn, required double v}) {
+    final e = Curves.easeInOutCubic.transform(v);
+    final k = _fullPinch;
+    if (incoming) {
+      return (scale: math.pow(k, zoomIn ? e - 1 : 1 - e).toDouble(), opacity: e);
+    }
+    return (scale: math.pow(k, zoomIn ? e : -e).toDouble(), opacity: 1 - e * e);
   }
 
-  Widget _layer(
-    Key key,
-    Widget child,
-    double scale,
-    double opacity, {
-    required bool ignore,
-    double slide = 0,
-  }) {
-    // The same wrappers are always in the tree, so a view keeps its state (scroll position,
-    // page) while it moves between the live, smooth and still layouts.
+  Widget _layer(Key key, Widget child, double scale, double opacity, {required bool ignore}) {
     return IgnorePointer(
       key: key,
       ignoring: ignore,
       child: Opacity(
         opacity: opacity,
-        child: FractionalTranslation(
-          translation: Offset(0, slide),
-          child: Transform.scale(scale: scale, alignment: _focus, child: child),
-        ),
+        child: Transform.scale(scale: scale, alignment: _focus, child: child),
       ),
     );
   }
@@ -346,44 +335,32 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
   /// same scale factor so they stay in proportion while the fingers move. Past the first or
   /// last level only that level is drawn, stretched but fully opaque.
   ///
-  /// In smooth mode (mouse wheel) nothing scales: the two levels cross-fade on an eased curve
-  /// while sliding a little, and past the ends the level only drifts a little.
+  /// In smooth mode (mouse wheel) the two levels still scale in parallel, but on an eased curve
+  /// and with the new one fading in over the old one, so the view does not dip.
   List<Widget> _liveLayers(double z) {
     const k = _fullPinch;
-    final smooth = _smooth;
-    Widget layer(int step, double scale, double opacity, {double slide = 0}) {
+    Widget layer(int step, double scale, double opacity) {
       final peeked = step == 0 ? null : _peekAt(step);
       final child = step == 0 ? widget.child : peeked?.child;
       if (child == null) return SizedBox.shrink(key: ValueKey('empty$step'));
       final key = step == 0 ? widget.viewKey : peeked!.key;
       final single = opacity >= 1 && scale == 1;
-      return _layer(
-        ValueKey(key),
-        RepaintBoundary(child: child),
-        scale,
-        opacity,
-        ignore: !(single && step == 0),
-        slide: slide,
-      );
+      return _layer(ValueKey(key), RepaintBoundary(child: child), scale, opacity, ignore: !(single && step == 0));
     }
 
     final lo = widget.levelsOut == 0 ? 0 : -widget.levelsOut;
     final hi = widget.levelsIn;
-    if (z >= hi) {
-      return [smooth ? layer(hi, 1, 1, slide: -(z - hi) * _glide * 2) : layer(hi, math.pow(k, z - hi).toDouble(), 1)];
-    }
-    if (z <= lo) {
-      return [smooth ? layer(lo, 1, 1, slide: (lo - z) * _glide * 2) : layer(lo, math.pow(k, z - lo).toDouble(), 1)];
-    }
+    if (z >= hi) return [layer(hi, math.pow(k, z - hi).toDouble(), 1)];
+    if (z <= lo) return [layer(lo, math.pow(k, z - lo).toDouble(), 1)];
     final r = z.roundToDouble();
     if ((z - r).abs() < _snapEps) return [layer(r.toInt(), 1, 1)];
     final s = z.floor();
     final t = z - s;
-    if (smooth) {
+    if (_smooth) {
       final e = Curves.easeInOutCubic.transform(t);
       return [
-        layer(s, 1, 1 - e, slide: -e * _glide),
-        layer(s + 1, 1, e, slide: (1 - e) * _glide),
+        layer(s, math.pow(k, e).toDouble(), 1 - e * e),
+        layer(s + 1, math.pow(k, e - 1).toDouble(), e),
       ];
     }
     return [
@@ -405,10 +382,10 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
           final layers = <Widget>[];
           if (out != null) {
             final o = _timedValues(incoming: false, zoomIn: _zoomIn, v: v);
-            layers.add(_layer(ValueKey(_outKey), out, 1, o.opacity, ignore: true, slide: o.slide));
+            layers.add(_layer(ValueKey(_outKey), out, o.scale, o.opacity, ignore: true));
           }
           final i = _timedValues(incoming: true, zoomIn: _zoomIn, v: v);
-          layers.add(_layer(ValueKey(widget.viewKey), current, 1, i.opacity, ignore: false, slide: i.slide));
+          layers.add(_layer(ValueKey(widget.viewKey), current, i.scale, i.opacity, ignore: false));
           return Stack(fit: StackFit.expand, children: layers);
         },
       ),
