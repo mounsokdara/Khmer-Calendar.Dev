@@ -8,7 +8,6 @@ import '../../sounds.dart';
 import '../../store.dart';
 import '../../widgets/dialog_actions.dart';
 import '../../widgets/overlay_page.dart';
-import '../../widgets/segmented_list.dart';
 
 String soundsAndVibrationTitle(Lang lang) => hapticsSupported
     ? (lang == Lang.km ? 'សំឡេង និងរំញ័រ' : 'Sounds & Vibration')
@@ -176,22 +175,29 @@ class SoundsPage extends StatelessWidget {
         return OverlayScaffold(
           title: soundsAndVibrationTitle(lang),
           body: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             children: [
-              SegmentedGroup(
-                children: [
-                  FutureBuilder<String>(
-                    future: wheelSoundLabel(store),
-                    builder: (context, snapshot) => SegmentedTile(
-                      leading: const Icon(Icons.swap_vert),
-                      title: t(lang, 'wheelPickerSound'),
-                      subtitle: snapshot.data ?? store.wheelSound,
-                      onTap: () => showWheelSoundDialog(context, store),
+              ContentWidth(
+                child: Column(
+                  children: [
+                    FutureBuilder<String>(
+                      future: wheelSoundLabel(store),
+                      builder: (context, snapshot) => ListTile(
+                        leading: const Icon(Icons.swap_vert),
+                        title: Text(t(lang, 'wheelPickerSound')),
+                        subtitle: Text(snapshot.data ?? store.wheelSound),
+                        onTap: () => showWheelSoundDialog(context, store),
+                      ),
                     ),
-                  ),
-                  if (hapticsSupported)
-                    SegmentedTile(leading: const Icon(Icons.vibration), title: hapticsTitle(lang), subtitle: hapticsModeLabel(lang, Haptics.instance.mode), onTap: () => showHapticsDialog(context, store)),
-                ],
+                    if (hapticsSupported)
+                      ListTile(
+                        leading: const Icon(Icons.vibration),
+                        title: Text(hapticsTitle(lang)),
+                        subtitle: Text(hapticsModeLabel(lang, Haptics.instance.mode)),
+                        onTap: () => showHapticsDialog(context, store),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
