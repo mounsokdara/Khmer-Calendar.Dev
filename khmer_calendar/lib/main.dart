@@ -26,6 +26,7 @@ import 'screens/splash.dart';
 import 'screens/today.dart';
 import 'screens/weather_page.dart';
 import 'screens/widget_pick.dart';
+import 'screens/widget_config.dart';
 import 'store.dart';
 import 'widgets/stroke_text.dart';
 import 'theme.dart';
@@ -125,7 +126,8 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
     widget.store.addListener(_onStore);
     StrokeText.enabled = widget.store.textStroke;
     final launchRoute = PlatformDispatcher.instance.defaultRouteName;
-    final floatingPick = launchRoute.startsWith('/widget-pick');
+    final floatingPick = launchRoute.startsWith('/widget-pick') ||
+        launchRoute.startsWith('/widget-config');
     if (!floatingPick &&
         launchRoute.startsWith('/') &&
         launchRoute != '/' &&
@@ -136,7 +138,10 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
       refreshListenable: widget.store.routerTick,
       initialLocation: floatingPick ? launchRoute : '/splash',
       redirect: (ctx, state) {
-        if (state.uri.path == '/widget-pick') return null;
+        if (state.uri.path == '/widget-pick' ||
+            state.uri.path == '/widget-config') {
+          return null;
+        }
         if (!widget.store.hydrated) return '/splash';
         if (!widget.store.setupDone && state.uri.path != '/get-started') {
           return '/get-started';
@@ -202,6 +207,14 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
                 DateTime.now().year,
             month: int.tryParse(state.uri.queryParameters['m'] ?? '') ??
                 DateTime.now().month,
+          ),
+        ),
+        GoRoute(
+          path: '/widget-config',
+          builder: (_, state) => WidgetConfigPage(
+            store: widget.store,
+            widgetId:
+                int.tryParse(state.uri.queryParameters['id'] ?? '') ?? 0,
           ),
         ),
         GoRoute(

@@ -181,6 +181,38 @@ Future<void> _syncHomeWidgetOnce(AppStore store) async {
   } catch (_) {}
 }
 
+/// Day fields the widgets show (lunar, weekday, eras, holiday...). Also used by the widget config preview.
+Map<String, String> widgetDayFields(DateTime d, Lang lang, List<CalendarEvent> events) =>
+    _dayNotifyFields(d, lang, events);
+
+/// Upcoming holidays, sil days and tasks for the Today widget's event list (next [days] days).
+/// k is public, other, sil or task. tm is the task start time (HH:mm) or empty.
+List<Map<String, String>> widgetTodayItems(AppStore store, {int days = 14}) {
+  final now = DateTime.now();
+  final out = <Map<String, String>>[];
+  for (var i = 0; i < days; i++) {
+    final iso = isoOf(DateTime(now.year, now.month, now.day + i));
+    for (final o in observancesOn(iso, store.events)) {
+      final String k;
+      if (o.kind == Kind.sil) {
+        k = 'sil';
+      } else if (o.kind == Kind.event) {
+        k = 'task';
+      } else {
+        k = o.holidayType == HolidayType.public ? 'public' : 'other';
+      }
+      var tm = '';
+      if (k == 'task') {
+        for (final e in store.events) {
+          if (e.id == o.eventId && e.allDay != true) tm = e.startTime ?? '';
+        }
+      }
+      out.add({'d': iso, 'k': k, 't': obsTitle(o, store.lang), 'tm': tm});
+    }
+  }
+  return out;
+}
+
 Map<String, String> _dayNotifyFields(DateTime d, Lang lang, List<CalendarEvent> events) {
   final di = isoOf(d);
   final lu = lunarOf(d);
@@ -364,6 +396,7 @@ Future<Map<String, dynamic>> _buildWidgetDisplay(AppStore store) async {
         ? '${now.day} ${monthsEn[now.month - 1]} ${now.year} CE'
         : '${lunar.gregorianDayText} ${lunar.gregorianMonthText} គ.ស ${lunar.gregorianYearText}',
     'title': t(lang, 'appName'),
+    'today_items': jsonEncode(widgetTodayItems(store)),
     'month_info': _monthInfoJson(lang, years),
     'days': data.daysJson,
     'marks': jsonEncode(marks),

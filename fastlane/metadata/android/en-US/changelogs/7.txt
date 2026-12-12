@@ -4,3 +4,5 @@ Khmer Calendar 1.0.5.1
 - Grid switching is a real morph now: the grid you see resizes into the next one, no fade
 - New Day view type with hours and minutes, timed tasks on a time line and a live now line
 - Faster, smoother grid morphs
+- Today widget setup screen: choose clock, weather, date (គ.ស and ព.ស) and events (holiday, other holidays, Sil day, task), drag to reorder, opacity, text size and alignment
+- Today widget stays correct after midnight

@@ -6,9 +6,11 @@
     android:minHeight="110dp"
     android:minResizeWidth="110dp"
     android:minResizeHeight="80dp"
-    android:previewLayout="@layout/khmer_today_widget"
+    android:configure="com.mounsokdara.khmercalendar.TodayConfigActivity"
+    android:previewLayout="@layout/khmer_today_preview"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

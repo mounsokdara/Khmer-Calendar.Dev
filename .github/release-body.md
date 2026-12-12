@@ -4,6 +4,7 @@
 ## Added:
 - New Day view type in the grid menu: a full time line with hours and minutes, your timed tasks placed by their start and end time (side by side when they overlap), a live now line with the current time on today, all day items on top, and the days are one continuous vertical scroll (scroll down for the next day, up for the previous one)
 - iPhone and iPad: Add to Home Screen support in Safari. Create shortcut now shows the exact Share > Add to Home Screen steps, and the app opens full screen with its own icon
+- Android Today widget setup screen: when you add the widget (or reconfigure it on Android 12+) you get a full settings screen with a live preview. Tick what to show: real-time clock (12/24 hour, seconds, AM/PM), current weather (pick the city, high/low, condition), calendar date (Christian Era គ.ស, Buddhist Era ព.ស, weekday, lunar date, holiday name, big day number) and events (Holiday, other holidays, Sil day, Task, max items, days ahead, show time). Drag the handles to reorder the parts, plus background opacity, text size, alignment, title on/off and what a tap opens. Each widget keeps its own settings
 - Hold Ctrl (Cmd on Mac) + mouse wheel: change the calendar grid (years, month, full month, week) like a pinch. Wheel up zooms in, wheel down zooms out
 
 ## Improvements:
@@ -14,4 +15,5 @@
 ⚠️ If you have an older APK build (e.g., 1.0.4, 1.0.5), please uninstall the app and reinstall the latest APK build to update the app.
 
 ## Fixed:
+- Android Today widget no longer goes blank after midnight: the date, lunar date and holiday are read from the saved days, so they stay correct even before the app opens
 - Android build no longer fails when Maven Central answers 429 (too many requests): the build retries on network errors only

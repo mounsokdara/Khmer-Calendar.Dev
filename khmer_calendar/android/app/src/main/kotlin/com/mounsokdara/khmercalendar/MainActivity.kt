@@ -72,6 +72,30 @@ open class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "getTodayConfig" -> {
+                    val id = call.argument<Int>("id") ?: AppWidgetManager.INVALID_APPWIDGET_ID
+                    result.success(TodayConfig.load(this, id).toString())
+                }
+                "saveTodayConfig" -> {
+                    val id = call.argument<Int>("id") ?: AppWidgetManager.INVALID_APPWIDGET_ID
+                    val json = call.argument<String>("json") ?: "{}"
+                    worker.execute {
+                        try {
+                            if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                                TodayConfig.save(this, id, json)
+                                TodayWidgetProvider.refreshOne(this, id)
+                            }
+                        } catch (_: Throwable) {
+                        }
+                        runOnUiThread {
+                            try { result.success(true) } catch (_: Throwable) {}
+                            if (this is TodayConfigActivity && id != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                                setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+                                finish()
+                            }
+                        }
+                    }
+                }
                 "pinWidget" -> result.success(pinWidget(call.argument<String>("kind")))
                 "setWidgetMonth" -> {
                     val id = call.argument<Int>("id") ?: AppWidgetManager.INVALID_APPWIDGET_ID
@@ -179,7 +203,7 @@ open class MainActivity : FlutterActivity() {
         val map = args as? Map<*, *> ?: return
         val ed = getSharedPreferences(WidgetStore.PREFS, Context.MODE_PRIVATE).edit()
         fun putStr(key: String) { (map[key] as? String)?.let { ed.putString(key, it) } }
-        listOf("iso", "day", "weekday", "lunar", "holiday", "title", "days", "marks", "names", "lang", "wx_city", "wx_city_en", "wx_temp", "wx_high", "wx_low", "wx_label", "wx_label_en", "wx_list", "sil_days", "public_hols", "religious_hols", "notify_items", "gregorian", "hkind", "month_info", "wp_light", "wp_dark", "wp_mode").forEach { putStr(it) }
+        listOf("iso", "day", "weekday", "lunar", "holiday", "title", "days", "marks", "names", "lang", "wx_city", "wx_city_en", "wx_temp", "wx_high", "wx_low", "wx_label", "wx_label_en", "wx_list", "sil_days", "today_items", "public_hols", "religious_hols", "notify_items", "gregorian", "hkind", "month_info", "wp_light", "wp_dark", "wp_mode").forEach { putStr(it) }
         (map["weekStartsOn"] as? Number)?.let { ed.putInt("weekStartsOn", it.toInt()) }
         (map["wx_index"] as? Number)?.let { ed.putInt("wx_index", it.toInt()) }
         (map["notifyOn"] as? Boolean)?.let { ed.putBoolean("notifyOn", it) }
