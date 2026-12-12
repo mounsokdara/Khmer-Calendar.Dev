@@ -101,17 +101,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         final today = todayIso();
         final view = store.calView;
 
-        if (view != _lastView) {
-          if (_lastView.isNotEmpty && (view == 'month' || view == 'monthFull')) {
-            _revealPending = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) return;
-              _revealPending = false;
-              _reveal.forward(from: 0);
-            });
-          }
-          _lastView = view;
-        }
+        _lastView = view;
 
         final viewIndex = calViewIds.indexOf(view);
         String? peekKey(int steps) {
@@ -290,6 +280,33 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       ),
     );
 
+    // The month's own grid, not the plain mini numbers: the same days, colours, today circle,
+    // selection box, lunar labels and dots, drawn into the exact rectangle the years view puts the
+    // mini month in. Going to the years, the details shrink away and the numbers settle at the
+    // mini size; going to the month, the details and the days around the month grow back.
+    final ws = store.weekStartsOn;
+    final cells = _memo<List<_MorphCell>>(context, 'ymCells', () {
+      final today = todayIso();
+      return [
+        for (final day in monthGrid(month, ws))
+          _MorphCell.of(context, day, inMonth: sameMonth(day, month), today: today, selected: store.selected, events: store.events),
+      ];
+    });
+    final gridRect = Rect.fromCenter(center: c, width: src.width * sx, height: src.height * sy);
+    final grid = Positioned.fromRect(
+      rect: gridRect,
+      child: CustomPaint(
+        painter: _MorphGridPainter(
+          cells: cells,
+          t: t,
+          details: _after(t, 0.45),
+          miniPx: (src.height / 6 * 0.62).clamp(8.0, 13.0).toDouble(),
+          bg: bg,
+          primary: cs.primary,
+        ),
+      ),
+    );
+
     final topW = lay.wide ? s.width - lay.sideW - 1 : s.width;
     final topContent = _memo<Widget>(
       context,
@@ -358,7 +375,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     return Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.hardEdge,
-      children: [Positioned.fill(child: years), top, if (side != null) side],
+      children: [Positioned.fill(child: years), grid, top, if (side != null) side],
     );
   }
 
@@ -1219,4 +1236,154 @@ class _DayMorphData {
   final List<Widget> rows;
   final Widget day;
   final Widget head;
+}
+
+/// One day of the month grid, with everything the morph needs to draw it without a widget.
+class _MorphCell {
+  const _MorphCell({
+    required this.day,
+    required this.inMonth,
+    required this.color,
+    required this.isToday,
+    required this.selected,
+    required this.mark,
+    required this.fill,
+    required this.detail,
+    required this.moon,
+    required this.label,
+  });
+
+  factory _MorphCell.of(
+    BuildContext context,
+    DateTime d, {
+    required bool inMonth,
+    required String today,
+    required String selected,
+    required List<CalendarEvent> events,
+  }) {
+    final iso = isoOf(d);
+    final cs = Theme.of(context).colorScheme;
+    final tone = dayTone(iso, inMonth);
+    final isToday = iso == today;
+    final style = isToday ? todayColors(context, tone) : null;
+    final lunar = lunarOf(d);
+    return _MorphCell(
+      day: d.day,
+      inMonth: inMonth,
+      color: style?.onFill ?? dayToneColor(context, tone),
+      isToday: isToday,
+      selected: iso == selected,
+      mark: hasDayMark(iso, events),
+      fill: style?.fill ?? Colors.transparent,
+      detail: style?.onFill.withValues(alpha: 0.78) ?? cs.onSurfaceVariant,
+      moon: lunar.moonDayKhmer,
+      label: lunar.khmerMonth,
+    );
+  }
+
+  final int day;
+  final bool inMonth;
+  final Color color;
+  final bool isToday;
+  final bool selected;
+  final bool mark;
+  final Color fill;
+  final Color detail;
+  final String moon;
+  final String label;
+}
+
+/// Draws the month grid for the years <-> month morph in the rectangle it is given: 7 columns,
+/// 6 rows. [t] is 0 at the mini month and 1 at the full month grid.
+class _MorphGridPainter extends CustomPainter {
+  const _MorphGridPainter({
+    required this.cells,
+    required this.t,
+    required this.details,
+    required this.miniPx,
+    required this.bg,
+    required this.primary,
+  });
+
+  final List<_MorphCell> cells;
+  final double t;
+  final double details;
+  final double miniPx;
+  final Color bg;
+  final Color primary;
+
+  // Laid out once at a fixed size and scaled on the canvas, so a frame never lays out text.
+  static final _texts = <(String, int, double, bool), TextPainter>{};
+
+  static TextPainter _text(String text, Color color, double size, bool bold) {
+    if (_texts.length > 400) _texts.clear();
+    return _texts[(text, color.toARGB32(), size, bold)] ??= TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: size,
+          height: 1.0,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+  }
+
+  static double _lerp(double a, double b, double t) => a + (b - a) * t;
+
+  void _drawAt(Canvas canvas, TextPainter tp, Offset at, double scale) {
+    if (scale < 0.02) return;
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    canvas.scale(scale);
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    canvas.restore();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cw = size.width / 7;
+    final ch = size.height / 6;
+    canvas.drawRect(Offset.zero & size, Paint()..color = bg);
+    final numScale = _lerp(miniPx, 16, t) / 16;
+    final fill = Paint();
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = primary;
+    for (var i = 0; i < cells.length && i < 42; i++) {
+      final c = cells[i];
+      final center = Offset((i % 7 + 0.5) * cw, (i ~/ 7 + 0.5) * ch);
+      if (c.isToday) {
+        final sq = math.min(cw, ch);
+        final rect = Rect.lerp(
+          Rect.fromCenter(center: center, width: sq, height: sq),
+          Rect.fromCenter(center: center, width: cw - 2, height: ch - 2),
+          t,
+        )!;
+        fill.color = c.fill;
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(_lerp(sq / 2, 10, t))), fill);
+      } else if (c.selected && details > 0.01) {
+        final rect = Rect.fromCenter(center: center, width: (cw - 2) * details, height: (ch - 2) * details);
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(10)), stroke);
+      }
+      // Days of the month stay on screen the whole time; the days around it grow in.
+      final own = c.inMonth ? 1.0 : details;
+      final numY = _lerp(center.dy, (i ~/ 7) * ch + 27, t);
+      _drawAt(canvas, _text('${c.day}', c.color, 16, c.isToday), Offset(center.dx, numY), numScale * own);
+      if (details > 0.01) {
+        _drawAt(canvas, _text(c.moon, c.detail, 10, false), Offset(center.dx, (i ~/ 7) * ch + 11.5), details * own);
+        final labelY = math.min((i ~/ 7) * ch + 42, (i ~/ 7 + 1) * ch - 6);
+        _drawAt(canvas, _text(c.label, c.detail, 8, false), Offset(center.dx, labelY), details * own);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MorphGridPainter o) =>
+      o.t != t || o.details != details || o.miniPx != miniPx || o.bg != bg || o.primary != primary || !identical(o.cells, cells);
 }
