@@ -1122,16 +1122,7 @@ class _DayViewState extends State<DayView> {
                   elevation: _stickyY > -_stickyH + 0.5 ? 3 : 0,
                   color: Theme.of(context).colorScheme.surface,
                   // Same UI as the day header inside the list (not a remake).
-                  child: InkWell(
-                    onTap: () {
-                      // Open the Day tab for this date (do not scroll the list).
-                      final iso = isoOf(_dayAt(_stickyIndex));
-                      store.goToDate(iso);
-                      store.setLastTab(TabId.today);
-                      context.go('/day');
-                    },
-                    child: _dayHead(context, _stickyIndex),
-                  ),
+                  child: _dayHead(context, _stickyIndex),
                 ),
               ),
             ),
@@ -1142,6 +1133,7 @@ class _DayViewState extends State<DayView> {
   }
 
   /// Day header + all-day row — shared by list blocks and the sticky overlay.
+  /// Tapping anywhere on the head opens the Day tab for that date.
   Widget _dayHead(BuildContext context, int i) {
     final cs = Theme.of(context).colorScheme;
     final lang = store.lang;
@@ -1160,7 +1152,17 @@ class _DayViewState extends State<DayView> {
     final line = cs.outlineVariant;
     final more = allDay.length - 2;
 
-    return Column(
+    void openDay() {
+      store.goToDate(iso);
+      store.setLastTab(TabId.today);
+      context.go('/day');
+    }
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: openDay,
+        child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1228,6 +1230,8 @@ class _DayViewState extends State<DayView> {
           ),
         ),
       ],
+        ),
+      ),
     );
   }
 
