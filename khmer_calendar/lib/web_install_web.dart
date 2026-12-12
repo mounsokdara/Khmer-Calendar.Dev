@@ -3,6 +3,9 @@ import 'dart:js_interop';
 @JS('__khmerInstall.isStandalone')
 external JSBoolean _isStandalone();
 
+@JS('__khmerInstall.isIos')
+external JSBoolean _isIos();
+
 @JS('__khmerInstall.hasPrompt')
 external JSBoolean _hasPrompt();
 
@@ -12,6 +15,14 @@ external JSPromise<JSBoolean> _promptInstall();
 bool browserIsStandalone() {
   try {
     return _isStandalone().toDart;
+  } catch (_) {
+    return false;
+  }
+}
+
+bool browserIsIos() {
+  try {
+    return _isIos().toDart;
   } catch (_) {
     return false;
   }

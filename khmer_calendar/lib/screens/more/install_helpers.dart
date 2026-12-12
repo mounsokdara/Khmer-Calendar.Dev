@@ -26,6 +26,11 @@ Future<void> openBrowserInstall(BuildContext context, {required AppStore store, 
     }
     return;
   }
+  if (browserIsIos()) {
+    if (!context.mounted) return;
+    await _showIosInstall(context, store: store, lang: lang);
+    return;
+  }
   final ok = await promptBrowserInstall();
   if (ok) {
     store.setInstalled(true);
@@ -63,6 +68,59 @@ Future<void> openBrowserInstall(BuildContext context, {required AppStore store, 
           },
           style: dialogBtnStyle(),
           child: dlgLabel(t(lang, 'shortcutAdd')),
+        ),
+      ]),
+    ),
+  );
+}
+
+/// iPhone / iPad have no install prompt: the only way is Share > Add to Home Screen in Safari.
+Future<void> _showIosInstall(BuildContext context, {required AppStore store, required Lang lang}) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 400),
+      title: Text(t(lang, 'shortcutIosTitle')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t(lang, 'shortcutIosStep1')),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Text(t(lang, 'shortcutIosStep2'))),
+              const SizedBox(width: 8),
+              const Icon(Icons.ios_share, size: 22),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Text(t(lang, 'shortcutIosStep3'))),
+              const SizedBox(width: 8),
+              const Icon(Icons.add_box_outlined, size: 22),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(t(lang, 'shortcutIosStep4')),
+        ],
+      ),
+      actions: equalDialogActions([
+        OutlinedButton(
+          onPressed: () => Navigator.pop(ctx),
+          style: dialogBtnStyle(),
+          child: dlgLabel(t(lang, 'cancel')),
+        ),
+        FilledButton(
+          onPressed: () {
+            store.setInstalled(true);
+            Navigator.pop(ctx);
+          },
+          style: dialogBtnStyle(),
+          child: dlgLabel(t(lang, 'done')),
         ),
       ]),
     ),

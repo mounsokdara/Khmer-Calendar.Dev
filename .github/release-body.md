@@ -1,21 +1,13 @@
 ## Changes log:
-**Khmer Calendar V1.0.5:**
+**Khmer Calendar V1.0.6:**
 
 ## Added:
-- Direct in-app download and install for updates (no browser required when a build is ready)
-- More sounds
-- Mouse / trackpad: horizontal scroll changes months
-- Vertical wheel changes months when the page cannot scroll further
-- Hold Alt + scroll: change months and block vertical page scroll
-- Desktop update helpers for Windows, Linux and macOS (uploaded with each release)
-- Changelog inside the app (About > Changelog): shows the release notes, works offline with a saved copy
+- iPhone and iPad: Add to Home Screen support in Safari. Create shortcut now shows the exact Share > Add to Home Screen steps, and the app opens full screen with its own icon
+- Hold Ctrl (Cmd on Mac) + mouse wheel: change the calendar grid (years, month, full month, week) like a pinch. Wheel up zooms in, wheel down zooms out
 
-## Bug fixes:
-- Fixed Notification Dosent work on PC (Not Confirmed yet: Mac, Linux)
-- Fixed Background Dosent work on PC (Not Confirmed yet: Mac, Linux)
 ## Improvements:
-- Month navigation with mouse and trackpad feels more natural on desktop
-- Clear Data is now more helpful
-- About page redesigned: same layout as my other projects (hero card, quick actions, author card, version and legal tiles)
+- Smooth glide transition between grids (menu, tap and Ctrl + wheel) instead of the zoom scale fade. Pinching with fingers still follows your fingers
+- Ctrl + wheel no longer scrolls the page or changes months while you switch grids
+
 # Important:
 ⚠️ If you have an older APK build (e.g., 1.0.4, 1.0.5), please uninstall the app and reinstall the latest APK build to update the app.
