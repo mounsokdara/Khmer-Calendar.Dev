@@ -4,6 +4,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'web_theme_color.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -355,6 +356,7 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
                   : ThemeMode.system,
           routerConfig: router,
           builder: (context, child) {
+            syncWebThemeColor(Theme.of(context).colorScheme);
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: systemBarStyle(
                   Theme.of(context), Theme.of(context).colorScheme.surface),

@@ -24,6 +24,7 @@ class MorePage extends StatelessWidget {
           children: [
             Text(t(lang, 'moreTitle'), style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 12),
+            // One grouped section for related destinations; avoid one-tile SegmentedGroups.
             SegmentedGroup(
               padding: EdgeInsets.zero,
               children: [
@@ -45,27 +46,14 @@ class MorePage extends StatelessWidget {
                   subtitle: t(lang, 'aboutSub'),
                   onTap: () => context.push('/about'),
                 ),
-              ],
-            ),
-            if (kIsWeb) ...[
-              const SizedBox(height: 16),
-              SegmentedGroup(
-                padding: EdgeInsets.zero,
-                children: [
+                if (kIsWeb)
                   SegmentedTile(
                     leading: const Icon(Icons.install_mobile),
                     title: t(lang, 'installerTitle'),
                     subtitle: t(lang, 'installerSub'),
                     onTap: () => context.push('/download'),
                   ),
-                ],
-              ),
-            ],
-            if (canPinHomeWidget) ...[
-              const SizedBox(height: 16),
-              SegmentedGroup(
-                padding: EdgeInsets.zero,
-                children: [
+                if (canPinHomeWidget)
                   SegmentedTile(
                     leading: const Icon(Icons.widgets_outlined),
                     title: t(lang, 'homeWidget'),
@@ -73,9 +61,8 @@ class MorePage extends StatelessWidget {
                     trailing: const Icon(Icons.add),
                     onTap: () => _pickWidget(context, store),
                   ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ],
         );
       },

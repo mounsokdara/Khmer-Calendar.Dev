@@ -107,7 +107,14 @@ class _ShellBodyState extends State<_ShellBody> {
                 ),
               ),
               const VerticalDivider(width: 1),
-              Expanded(child: host),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: contentMaxWidth),
+                    child: host,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -119,7 +126,12 @@ class _ShellBodyState extends State<_ShellBody> {
       value: systemBarStyle(theme, theme.colorScheme.surfaceContainer),
       child: Scaffold(
       body: SafeArea(
-        child: host,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: contentMaxWidth),
+            child: host,
+          ),
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: idx,

@@ -1099,18 +1099,40 @@ class _DayViewState extends State<DayView> {
             itemCount: _count,
             itemBuilder: (context, i) => _block(context, i, box.maxWidth),
           ),
-          if (_showSticky)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: Material(
-                elevation: 2,
-                color: Theme.of(context).colorScheme.surface,
-                // Same UI as the day header inside the list (not a remake).
-                child: _dayHead(context, _stickyIndex),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !_showSticky,
+              child: AnimatedSlide(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                offset: _showSticky ? Offset.zero : const Offset(0, -0.15),
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 180),
+                  opacity: _showSticky ? 1 : 0,
+                  child: Material(
+                    elevation: _showSticky ? 3 : 0,
+                    color: Theme.of(context).colorScheme.surface,
+                    // Same UI as the day header inside the list (not a remake).
+                    child: InkWell(
+                      onTap: () {
+                        // Jump to the start of this day (show full head in list).
+                        if (!_c.hasClients) return;
+                        _c.animateTo(
+                          _stickyIndex * _blockH,
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                        );
+                      },
+                      child: _dayHead(context, _stickyIndex),
+                    ),
+                  ),
+                ),
               ),
             ),
+          ),
         ],
       ),
     );
