@@ -1,11 +1,30 @@
 import 'package:flutter/material.dart';
-
-import '../custom_components/slide_snackbar.dart';
 import 'package:go_router/go_router.dart';
 
+import '../custom_components/slide_snackbar.dart';
 import '../i18n.dart';
 import '../store.dart';
+import '../theme.dart';
 import 'sheet_kit.dart';
+
+/// Centers [child] and caps width with [contentMaxWidth] (theme).
+/// Put inside a full-width scroll view so side gutters still receive scrolls.
+class ContentWidth extends StatelessWidget {
+  const ContentWidth({super.key, required this.child, this.maxWidth});
+  final Widget child;
+  final double? maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth ?? contentMaxWidth),
+        child: child,
+      ),
+    );
+  }
+}
 
 class WatchStore extends StatelessWidget {
   const WatchStore({super.key, required this.store, required this.builder});
@@ -66,8 +85,6 @@ class LangRadios extends StatelessWidget {
   final Lang uiLang;
   final VoidCallback? onPicked;
 
-  static const _maxWidth = 680.0;
-
   @override
   Widget build(BuildContext context) {
     final opts = [
@@ -75,24 +92,21 @@ class LangRadios extends StatelessWidget {
       ('km', 'ខ្មែរ', 'Khmer'),
       ('en', 'English', 'English'),
     ];
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _maxWidth),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final o in opts)
-              SheetOption(
-                title: o.$2,
-                subtitle: o.$3,
-                selected: store.langPref == o.$1,
-                onTap: () {
-                  store.setLang(o.$1);
-                  onPicked?.call();
-                },
-              ),
-          ],
-        ),
+    return ContentWidth(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final o in opts)
+            SheetOption(
+              title: o.$2,
+              subtitle: o.$3,
+              selected: store.langPref == o.$1,
+              onTap: () {
+                store.setLang(o.$1);
+                onPicked?.call();
+              },
+            ),
+        ],
       ),
     );
   }

@@ -22,6 +22,10 @@ class MorePage extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
+            ContentWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
             Text(t(lang, 'moreTitle'), style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 12),
             // One grouped section for related destinations; avoid one-tile SegmentedGroups.
@@ -62,6 +66,9 @@ class MorePage extends StatelessWidget {
                     onTap: () => _pickWidget(context, store),
                   ),
               ],
+            ),
+                ],
+              ),
             ),
           ],
         );

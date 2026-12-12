@@ -21,16 +21,18 @@ class ToolsPage extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Material(
-                color: cs.surfaceContainer,
-                borderRadius: BorderRadius.circular(16),
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  leading: const Icon(Icons.calculate),
-                  title: Text(t(lang, 'calcTitle')),
-                  subtitle: Text(t(lang, 'calcSub')),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/tools/datecalculator'),
+              ContentWidth(
+                child: Material(
+                  color: cs.surfaceContainer,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: const Icon(Icons.calculate),
+                    title: Text(t(lang, 'calcTitle')),
+                    subtitle: Text(t(lang, 'calcSub')),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/tools/datecalculator'),
+                  ),
                 ),
               ),
             ],
