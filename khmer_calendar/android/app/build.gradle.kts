@@ -5,6 +5,15 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// version.txt (repo root) is the single source of the version name and code. It is read here so a
+// four part name like 1.0.5.1 works in every build, although pubspec.yaml can only hold three parts.
+val versionTxt: Map<String, String> = rootProject.projectDir.resolve("../../version.txt")
+    .takeIf { it.exists() }
+    ?.readLines()
+    ?.mapNotNull { line -> line.trim().split("=", limit = 2).takeIf { it.size == 2 }?.let { it[0].trim() to it[1].trim() } }
+    ?.toMap()
+    ?: emptyMap()
+
 android {
     namespace = "com.mounsokdara.khmercalendar"
     compileSdk = flutter.compileSdkVersion
@@ -20,8 +29,8 @@ android {
         applicationId = "com.mounsokdara.khmercalendar"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        versionCode = versionTxt["versionCode"]?.toIntOrNull() ?: flutter.versionCode
+        versionName = versionTxt["versionName"]?.takeIf { it.isNotEmpty() } ?: flutter.versionName
     }
 
     packaging {
@@ -67,7 +76,7 @@ android {
 
 // Version code: the same number for every package. It always comes from version.txt (via pubspec.yaml),
 // whatever the CPU build type, and never from a CI run number.
-// Version name: <versionName>_<BuildType>, e.g. 1.0.5_Arm64 (Arm32, Arm64, X64, Arm32_64, X86_X64, X86, Universal).
+// Version name: <versionName>_<BuildType>, e.g. 1.0.5.1_Arm64 (Arm32, Arm64, X64, Arm32_64, X86_X64, X86, Universal).
 val abiNames = mapOf("armeabi-v7a" to "Arm32", "arm64-v8a" to "Arm64", "x86_64" to "X64", "x86" to "X86")
 val targetPlatformNames = mapOf(
     setOf("android-arm") to "Arm32",

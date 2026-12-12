@@ -23,6 +23,33 @@ add_executable(${BINARY_NAME} WIN32
 apply_standard_settings(${BINARY_NAME})
 
 # Add preprocessor definitions for the build version.
+# version.txt (repo root) is the single source of the version, so a four part name like 1.0.5.1
+# works in the exe although pubspec.yaml can only hold three parts. A three part name uses the
+# version code as the fourth number.
+set(khmer_version_file "${CMAKE_CURRENT_SOURCE_DIR}/../../../version.txt")
+if(EXISTS "${khmer_version_file}")
+  file(STRINGS "${khmer_version_file}" khmer_name_line REGEX "^versionName=")
+  file(STRINGS "${khmer_version_file}" khmer_code_line REGEX "^versionCode=")
+  string(REGEX REPLACE "^versionName=([0-9.]+).*" "\\1" khmer_name "${khmer_name_line}")
+  string(REGEX REPLACE "^versionCode=([0-9]+).*" "\\1" khmer_code "${khmer_code_line}")
+  string(REPLACE "." ";" khmer_parts "${khmer_name}")
+  list(LENGTH khmer_parts khmer_count)
+  if(khmer_count GREATER 2)
+    list(GET khmer_parts 0 khmer_major)
+    list(GET khmer_parts 1 khmer_minor)
+    list(GET khmer_parts 2 khmer_patch)
+    if(khmer_count GREATER 3)
+      list(GET khmer_parts 3 khmer_build)
+    else()
+      set(khmer_build "${khmer_code}")
+    endif()
+    set(FLUTTER_VERSION "${khmer_name}")
+    set(FLUTTER_VERSION_MAJOR "${khmer_major}")
+    set(FLUTTER_VERSION_MINOR "${khmer_minor}")
+    set(FLUTTER_VERSION_PATCH "${khmer_patch}")
+    set(FLUTTER_VERSION_BUILD "${khmer_build}")
+  endif()
+endif()
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MAJOR=${FLUTTER_VERSION_MAJOR}")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MINOR=${FLUTTER_VERSION_MINOR}")
