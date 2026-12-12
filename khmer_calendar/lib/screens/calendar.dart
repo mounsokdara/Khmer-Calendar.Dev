@@ -81,6 +81,12 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     store.setCalView(_returnView);
   }
 
+  void _openDay(DateTime day) {
+    store.goToDate(isoOf(day));
+    store.setLastTab(TabId.today);
+    context.go('/day');
+  }
+
   void _openObs(Observance item) {
     store.goToDate(item.date);
     if (item.kind == Kind.event && item.eventId != null) {
@@ -154,8 +160,8 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
           onTopYear: (y) => _topYear.value = y,
           onPickMonth: _pickMonth,
         ),
-      'week' => WeekPager(store: store, onOpenObs: _openObs),
-      'day' => DayView(store: store, onOpenObs: _openObs),
+      'week' => WeekPager(store: store, onOpenObs: _openObs, onOpenDay: _openDay),
+      'day' => DayView(store: store, onOpenObs: _openObs, onOpenDay: _openDay),
       _ => _monthBody(v, reveal),
     };
   }
@@ -509,7 +515,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                     ),
                   ),
         ],
-        dayRows: buildWeekDayRows(store, weekStart, _openObs),
+        dayRows: buildWeekDayRows(store, weekStart, _openObs, _openDay),
         head: RepaintBoundary(
           child: ColoredBox(
             color: bg,
@@ -588,9 +594,9 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       return _DayMorphData(
         start: start,
         star: ((cursor.weekday % 7) - ws + 7) % 7,
-        rows: [for (final r in buildWeekDayRows(store, start, _openObs)) RepaintBoundary(child: r)],
+        rows: [for (final r in buildWeekDayRows(store, start, _openObs, _openDay)) RepaintBoundary(child: r)],
         day: RepaintBoundary(
-          child: SizedBox(width: s.width, height: s.height, child: DayView(store: store, onOpenObs: _openObs)),
+          child: SizedBox(width: s.width, height: s.height, child: DayView(store: store, onOpenObs: _openObs, onOpenDay: _openDay)),
         ),
         head: WeekHead(start: start, lang: lang, isThisWeek: weekStartOf(DateTime.now(), ws) == start),
       );
@@ -868,6 +874,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
           interactive: true,
           expand: expand,
           reveal: reveal,
+          onOpenDay: _openDay,
         );
       },
       onIndexChanged: (i) {
@@ -993,6 +1000,7 @@ class _MonthGrid extends StatelessWidget {
     required this.interactive,
     required this.expand,
     required this.reveal,
+    required this.onOpenDay,
   });
   final DateTime month;
   final AppStore store;
@@ -1003,6 +1011,7 @@ class _MonthGrid extends StatelessWidget {
 
   /// 0..1: how much of the cell details has grown in after a switch into this grid.
   final double reveal;
+  final ValueChanged<DateTime> onOpenDay;
 
   @override
   Widget build(BuildContext context) {
@@ -1028,6 +1037,7 @@ class _MonthGrid extends StatelessWidget {
         expand: expand,
         reveal: reveal,
         chips: expand >= 0.5 ? chips.where((c) => c.date == iso).take(3).toList() : const [],
+        onOpenDay: onOpenDay,
       );
     }
 
@@ -1057,6 +1067,7 @@ class _DayCell extends StatelessWidget {
     required this.expand,
     required this.reveal,
     required this.chips,
+    required this.onOpenDay,
   });
   final DateTime day;
   final bool inMonth;
@@ -1067,6 +1078,7 @@ class _DayCell extends StatelessWidget {
   final double expand;
   final double reveal;
   final List<Observance> chips;
+  final ValueChanged<DateTime> onOpenDay;
 
   @override
   Widget build(BuildContext context) {
@@ -1086,13 +1098,7 @@ class _DayCell extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        onTap: !interactive
-            ? null
-            : () {
-                store.goToDate(iso);
-                store.setLastTab(TabId.today);
-                context.go('/day');
-              },
+        onTap: !interactive ? null : () => onOpenDay(day),
         child: Padding(
           padding: const EdgeInsets.all(1),
           child: DecoratedBox(

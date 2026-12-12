@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../calendar/chhankitek.dart';
 import '../calendar/observances.dart';
@@ -489,10 +488,11 @@ const double weekDayH = 112;
 const double weekBlockH = weekHeadH + 7 * weekDayH;
 
 class WeekPager extends StatefulWidget {
-  const WeekPager({super.key, required this.store, required this.onOpenObs});
+  const WeekPager({super.key, required this.store, required this.onOpenObs, required this.onOpenDay});
 
   final AppStore store;
   final ValueChanged<Observance> onOpenObs;
+  final ValueChanged<DateTime> onOpenDay;
 
   @override
   State<WeekPager> createState() => _WeekPagerState();
@@ -562,6 +562,7 @@ class _WeekPagerState extends State<WeekPager> {
         start: weekFromIndex(i, ws),
         store: store,
         onOpenObs: widget.onOpenObs,
+        onOpenDay: widget.onOpenDay,
       ),
     );
   }
@@ -628,7 +629,7 @@ class WeekHead extends StatelessWidget {
 }
 
 /// The 7 day rows of the week starting [start], each [weekDayH] high, as the weeks view draws them.
-List<Widget> buildWeekDayRows(AppStore store, DateTime start, ValueChanged<Observance> onOpenObs) {
+List<Widget> buildWeekDayRows(AppStore store, DateTime start, ValueChanged<Observance> onOpenObs, ValueChanged<DateTime> onOpenDay) {
   final heads = weekdaysStarting(store.lang, store.weekStartsOn);
   var items = <Observance>[];
   try {
@@ -647,16 +648,18 @@ List<Widget> buildWeekDayRows(AppStore store, DateTime start, ValueChanged<Obser
         minHeight: weekDayH - 6,
         store: store,
         onOpenObs: onOpenObs,
+        onOpenDay: onOpenDay,
       ),
   ];
 }
 
 class _WeekPage extends StatelessWidget {
-  const _WeekPage({required this.start, required this.store, required this.onOpenObs});
+  const _WeekPage({required this.start, required this.store, required this.onOpenObs, required this.onOpenDay});
 
   final DateTime start;
   final AppStore store;
   final ValueChanged<Observance> onOpenObs;
+  final ValueChanged<DateTime> onOpenDay;
 
   @override
   Widget build(BuildContext context) {
@@ -687,6 +690,7 @@ class _WeekPage extends StatelessWidget {
                 minHeight: weekDayH - 6,
                 store: store,
                 onOpenObs: onOpenObs,
+                onOpenDay: onOpenDay,
               ),
             ),
         ],
@@ -703,6 +707,7 @@ class WeekDayRow extends StatelessWidget {
     required this.minHeight,
     required this.store,
     required this.onOpenObs,
+    required this.onOpenDay,
   });
 
   final DateTime day;
@@ -711,6 +716,7 @@ class WeekDayRow extends StatelessWidget {
   final double minHeight;
   final AppStore store;
   final ValueChanged<Observance> onOpenObs;
+  final ValueChanged<DateTime> onOpenDay;
 
   @override
   Widget build(BuildContext context) {
@@ -733,11 +739,7 @@ class WeekDayRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () {
-            store.goToDate(iso);
-            store.setLastTab(TabId.today);
-            context.go('/day');
-          },
+          onTap: () => onOpenDay(day),
           child: Container(
             height: minHeight,
             padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
@@ -906,10 +908,11 @@ String _hhmm(int minutes) {
 /// one. Every day is a block of the same height (its header, its all day items and its 24 hours),
 /// so the scroll offset <-> day maths stays O(1) over the whole calendar range, like the weeks.
 class DayView extends StatefulWidget {
-  const DayView({super.key, required this.store, required this.onOpenObs});
+  const DayView({super.key, required this.store, required this.onOpenObs, required this.onOpenDay});
 
   final AppStore store;
   final ValueChanged<Observance> onOpenObs;
+  final ValueChanged<DateTime> onOpenDay;
 
   @override
   State<DayView> createState() => _DayViewState();
@@ -1152,16 +1155,10 @@ class _DayViewState extends State<DayView> {
     final line = cs.outlineVariant;
     final more = allDay.length - 2;
 
-    void openDay() {
-      store.goToDate(iso);
-      store.setLastTab(TabId.today);
-      context.go('/day');
-    }
-
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: openDay,
+        onTap: () => widget.onOpenDay(day),
         child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
