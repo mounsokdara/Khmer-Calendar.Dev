@@ -39,11 +39,14 @@ read_state() {
 
 apply_from_txt() {
   read_txt
-  [[ "$TXT_NAME" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "versionName must look like 1.2.3" >&2; exit 1; }
+  [[ "$TXT_NAME" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || { echo "versionName must look like 1.2.3 or 1.2.3.1" >&2; exit 1; }
+  # Flutter / pub only accept three parts (1.2.3), so pubspec.yaml gets the first three; a fourth
+  # part (1.2.3.1 = small update) is kept in version.txt and theme.dart.
+  PUB_TXT_NAME=$(printf '%s' "$TXT_NAME" | cut -d. -f1-3)
   [[ "$TXT_CODE" =~ ^[0-9]+$ ]] || { echo "versionCode must be a number" >&2; exit 1; }
 
   if grep -qE '^version:[[:space:]]*[0-9]' "$PUBSPEC"; then
-    sed -i.bak "s/^version:[[:space:]]*[0-9][0-9.]*+[0-9]*/version: $TXT_NAME+$TXT_CODE/" "$PUBSPEC"
+    sed -i.bak "s/^version:[[:space:]]*[0-9][0-9.]*+[0-9]*/version: $PUB_TXT_NAME+$TXT_CODE/" "$PUBSPEC"
     rm -f "$PUBSPEC.bak"
   else
     echo "no version: line in $PUBSPEC" >&2; exit 1
@@ -70,7 +73,7 @@ check() {
   echo "version.txt  : $TXT_NAME+$TXT_CODE"
   echo "pubspec.yaml : $PUB_NAME+$PUB_CODE"
   echo "theme.dart   : $APP_NAME+$APP_CODE"
-  if [ "$PUB_NAME" != "$TXT_NAME" ] || [ "$PUB_CODE" != "$TXT_CODE" ] ||
+  if [ "$PUB_NAME" != "$(printf '%s' "$TXT_NAME" | cut -d. -f1-3)" ] || [ "$PUB_CODE" != "$TXT_CODE" ] ||
      [ "$APP_NAME" != "$TXT_NAME" ] || [ "$APP_CODE" != "$TXT_CODE" ]; then
     echo "MISMATCH: edit version.txt then run scripts/set-version.sh --apply" >&2
     return 1
@@ -142,7 +145,7 @@ esac
 
 NAME="$1"
 CODE="${2:?usage: set-version.sh <versionName> <versionCode> [--tag] [--tag-push]}"
-[[ "$NAME" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "versionName must look like 1.2.3" >&2; exit 1; }
+[[ "$NAME" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || { echo "versionName must look like 1.2.3 or 1.2.3.1" >&2; exit 1; }
 [[ "$CODE" =~ ^[0-9]+$ ]] || { echo "versionCode must be a number" >&2; exit 1; }
 
 printf 'versionName=%s\nversionCode=%s\n' "$NAME" "$CODE" > version.txt

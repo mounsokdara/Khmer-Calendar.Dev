@@ -1,5 +1,5 @@
 ## Changes log:
-**Khmer Calendar V1.0.6:**
+**Khmer Calendar V1.0.5.1:**
 
 ## Added:
 - iPhone and iPad: Add to Home Screen support in Safari. Create shortcut now shows the exact Share > Add to Home Screen steps, and the app opens full screen with its own icon
