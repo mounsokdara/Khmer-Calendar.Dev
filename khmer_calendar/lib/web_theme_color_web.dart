@@ -15,7 +15,8 @@ void syncWebThemeColor(ColorScheme scheme) {
     }
     final boot = web.document.getElementById('boot');
     if (boot != null) {
-      boot.style.setProperty('background', hex);
+      // Element has no style in package:web; HTMLElement does.
+      (boot as web.HTMLElement).style.setProperty('background', hex);
     }
   } catch (_) {}
 }
