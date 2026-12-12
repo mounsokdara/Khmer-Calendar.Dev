@@ -469,7 +469,10 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final gy = _wdH + 4;
     final cw = (s.width - 16) / 7;
     final ch = (s.height - gy) / 6;
-    final rowW = s.width - 16;
+    // Same capped, centered column the settled week view uses (ContentWidth), so the morph does not jump.
+    final weekW = s.width > contentMaxWidth ? contentMaxWidth : s.width;
+    final weekX = (s.width - weekW) / 2 + 8;
+    final rowW = weekW - 16;
     final d = _memo<_WeekMorphData>(context, 'fw${s.width}x${s.height}', () {
       final cursor = fromIso(store.cursor);
       final month = DateTime(cursor.year, cursor.month, 1);
@@ -534,7 +537,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       if (r == d.star) {
         for (var c = 0; c < 7; c++) {
           final cell = Rect.fromLTWH(8 + c * cw, gy + r * ch, cw, ch);
-          final row = Rect.fromLTWH(8, weekHeadH + c * weekDayH, rowW, weekDayH);
+          final row = Rect.fromLTWH(weekX, weekHeadH + c * weekDayH, rowW, weekDayH);
           tiles.add(
             Positioned.fromRect(
               rect: Rect.lerp(cell, row, t)!,
@@ -577,7 +580,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       children: [
         ...tiles,
         Positioned(left: 0, right: 0, top: -t * gy, height: _wdH, child: d.weekdays),
-        Positioned(left: 8, right: 8, top: -(1 - t) * weekHeadH, height: weekHeadH, child: d.head),
+        Positioned(left: weekX, right: weekX, top: -(1 - t) * weekHeadH, height: weekHeadH, child: d.head),
       ],
     );
   }
@@ -588,7 +591,10 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final ws = store.weekStartsOn;
     final lang = store.lang;
     final bg = Theme.of(context).scaffoldBackgroundColor;
-    final rowW = s.width - 16;
+    // Same capped, centered column the settled week view uses (ContentWidth), so the morph does not jump.
+    final weekW = s.width > contentMaxWidth ? contentMaxWidth : s.width;
+    final weekX = (s.width - weekW) / 2 + 8;
+    final rowW = weekW - 16;
     final d = _memo<_DayMorphData>(context, 'wd${s.width}x${s.height}', () {
       final cursor = fromIso(store.cursor);
       final start = weekStartOf(cursor, ws);
@@ -608,7 +614,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
 
     final tiles = <Widget>[];
     for (var i = 0; i < 7; i++) {
-      final row = Rect.fromLTWH(8, weekHeadH + i * weekDayH, rowW, weekDayH);
+      final row = Rect.fromLTWH(weekX, weekHeadH + i * weekDayH, rowW, weekDayH);
       if (i == d.star) continue;
       final dy = i < d.star ? -t * row.bottom : t * (s.height - row.top);
       tiles.add(
@@ -621,13 +627,13 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         ),
       );
     }
-    final row = Rect.fromLTWH(8, weekHeadH + d.star * weekDayH, rowW, weekDayH);
+    final row = Rect.fromLTWH(weekX, weekHeadH + d.star * weekDayH, rowW, weekDayH);
     return Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.hardEdge,
       children: [
         ...tiles,
-        Positioned(left: 8, right: 8, top: -t * weekHeadH, height: weekHeadH, child: d.head),
+        Positioned(left: weekX, right: weekX, top: -t * weekHeadH, height: weekHeadH, child: d.head),
         Positioned.fromRect(
           rect: Rect.lerp(row, full, t)!,
           child: ColoredBox(
