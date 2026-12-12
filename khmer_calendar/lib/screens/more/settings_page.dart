@@ -26,6 +26,7 @@ class SettingsPage extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.symmetric(vertical: 16),
             children: [
+              // Settings list: SegmentedGroup (do not flatten to ListTile).
               SegmentedGroup(
                 children: [
                   SegmentedTile(
