@@ -7,9 +7,9 @@ import '../../location.dart';
 import '../../permissions.dart';
 import '../../reminders.dart';
 import '../../store.dart';
+import '../../theme.dart';
 import '../../custom_components/slide_snackbar.dart';
 import '../../widgets/overlay_page.dart';
-import '../../widgets/segmented_list.dart';
 import '../../widgets/sheet_kit.dart';
 
 class PrivacyPage extends StatefulWidget {
@@ -43,12 +43,14 @@ class _PrivacyPageState extends State<PrivacyPage> {
             children: [
               PageIntro(text: t(lang, 'privacyIntro'), icon: Icons.verified_user_outlined),
               SectionLabel(t(lang, 'permSectionAlerts')),
-              SegmentedGroup(
-                children: [
-                  SegmentedSwitch(
-                    icon: Icons.notifications,
-                    title: t(lang, 'permNotify'),
-                    subtitle: t(lang, 'permNotifySub'),
+              ContentWidth(
+                maxWidth: listMaxWidth,
+                child: Column(
+                  children: [
+                  SwitchListTile(
+                    secondary: Icon(Icons.notifications),
+                    title: Text(t(lang, 'permNotify')),
+                    subtitle: Text(t(lang, 'permNotifySub')),
                     value: store.notifyOn,
                     onChanged: (v) async {
                       if (!v) {
@@ -65,15 +67,18 @@ class _PrivacyPageState extends State<PrivacyPage> {
                       if (context.mounted) showPermSnack(context, lang, 'notify', store.notifyOn);
                     },
                   ),
-                ],
+                  ],
+                ),
               ),
               SectionLabel(t(lang, 'permSectionSystem')),
-              SegmentedGroup(
-                children: [
-                  SegmentedSwitch(
-                    icon: Icons.sync,
-                    title: t(lang, 'permBackground'),
-                    subtitle: t(lang, 'permBackgroundSub'),
+              ContentWidth(
+                maxWidth: listMaxWidth,
+                child: Column(
+                  children: [
+                  SwitchListTile(
+                    secondary: Icon(Icons.sync),
+                    title: Text(t(lang, 'permBackground')),
+                    subtitle: Text(t(lang, 'permBackgroundSub')),
                     value: store.backgroundOn,
                     onChanged: (v) async {
                       if (!v) {
@@ -94,10 +99,10 @@ class _PrivacyPageState extends State<PrivacyPage> {
                       if (context.mounted) showPermSnack(context, lang, 'background', store.backgroundOn);
                     },
                   ),
-                  SegmentedSwitch(
-                    icon: Icons.rocket_launch,
-                    title: t(lang, 'autoLaunch'),
-                    subtitle: t(lang, 'autoLaunchSub'),
+                  SwitchListTile(
+                    secondary: Icon(Icons.rocket_launch),
+                    title: Text(t(lang, 'autoLaunch')),
+                    subtitle: Text(t(lang, 'autoLaunchSub')),
                     value: store.autoLaunchOn,
                     onChanged: (v) async {
                       if (!v) {
@@ -118,15 +123,18 @@ class _PrivacyPageState extends State<PrivacyPage> {
                       if (context.mounted) showPermSnack(context, lang, 'auto', store.autoLaunchOn);
                     },
                   ),
-                ],
+                  ],
+                ),
               ),
               SectionLabel(t(lang, 'permSectionLocation')),
-              SegmentedGroup(
-                children: [
-                  SegmentedSwitch(
-                    icon: Icons.location_on,
-                    title: t(lang, 'permLocation'),
-                    subtitle: t(lang, 'permLocationSub'),
+              ContentWidth(
+                maxWidth: listMaxWidth,
+                child: Column(
+                  children: [
+                  SwitchListTile(
+                    secondary: Icon(Icons.location_on),
+                    title: Text(t(lang, 'permLocation')),
+                    subtitle: Text(t(lang, 'permLocationSub')),
                     value: store.locationOn,
                     onChanged: (v) async {
                       if (!v) {
@@ -141,7 +149,8 @@ class _PrivacyPageState extends State<PrivacyPage> {
                       if (context.mounted) showGpsSnack(context, store.lang, store.locationOn ? r : GpsResult.denied);
                     },
                   ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../i18n.dart';
 import '../../store.dart';
-import '../../theme.dart';
 import '../../widgets/overlay_page.dart';
 import '../../widgets/segmented_list.dart';
 import '../../widgets/sheets/language_sheet.dart';
@@ -36,6 +35,36 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => context.push('/settings/theme'),
                   ),
                   SegmentedTile(
+                    leading: const Icon(Icons.notifications_outlined),
+                    title: t(lang, 'notifyPageTitle'),
+                    subtitle: t(lang, 'notifyPageSub'),
+                    onTap: () => context.push('/settings/notifications'),
+                  ),
+                  SegmentedTile(
+                    leading: const Icon(Icons.volume_up_outlined),
+                    title: soundsAndVibrationTitle(lang),
+                    subtitle: soundsAndVibrationSub(lang),
+                    onTap: () => context.push('/settings/sounds'),
+                  ),
+                  SegmentedTile(
+                    leading: const Icon(Icons.translate),
+                    title: t(lang, 'language'),
+                    subtitle: store.langPref == 'auto' ? t(lang, 'langAuto') : (store.langPref == 'km' ? 'ខ្មែរ' : 'English'),
+                    onTap: () => showLanguageSheet(context, store),
+                  ),
+                  SegmentedTile(
+                    leading: const Icon(Icons.view_week),
+                    title: t(lang, 'weekStartsOn'),
+                    subtitle: days[store.weekStartsOn],
+                    onTap: () => showWeekStartSheet(context, store),
+                  ),
+                  SegmentedTile(
+                    leading: const Icon(Icons.verified_user),
+                    title: t(lang, 'privacyTitle'),
+                    subtitle: t(lang, 'privacySub'),
+                    onTap: () => context.push('/settings/privacy'),
+                  ),
+                  SegmentedTile(
                     leading: const Icon(Icons.delete_sweep),
                     title: t(lang, 'clearTitle'),
                     subtitle: t(lang, 'clearSub'),
@@ -49,44 +78,6 @@ class SettingsPage extends StatelessWidget {
                       onTap: () => context.push('/download'),
                     ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              ContentWidth(
-                maxWidth: listMaxWidth,
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.notifications_outlined),
-                      title: Text(t(lang, 'notifyPageTitle')),
-                      subtitle: Text(t(lang, 'notifyPageSub')),
-                      onTap: () => context.push('/settings/notifications'),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.volume_up_outlined),
-                      title: Text(soundsAndVibrationTitle(lang)),
-                      subtitle: Text(soundsAndVibrationSub(lang)),
-                      onTap: () => context.push('/settings/sounds'),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.translate),
-                      title: Text(t(lang, 'language')),
-                      subtitle: Text(store.langPref == 'auto' ? t(lang, 'langAuto') : (store.langPref == 'km' ? 'ខ្មែរ' : 'English')),
-                      onTap: () => showLanguageSheet(context, store),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.view_week),
-                      title: Text(t(lang, 'weekStartsOn')),
-                      subtitle: Text(days[store.weekStartsOn]),
-                      onTap: () => showWeekStartSheet(context, store),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.verified_user),
-                      title: Text(t(lang, 'privacyTitle')),
-                      subtitle: Text(t(lang, 'privacySub')),
-                      onTap: () => context.push('/settings/privacy'),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),
