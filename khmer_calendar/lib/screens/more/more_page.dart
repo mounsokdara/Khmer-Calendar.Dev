@@ -112,10 +112,13 @@ Future<void> _pickWidget(BuildContext context, AppStore store) async {
     ),
   );
   if (kind == null || !context.mounted) return;
+  // Push latest data so a newly pinned widget shows correct content immediately.
   await syncHomeWidget(store);
   if (kind == 'weather') await syncWeatherWidget(store);
   final ok = await pinHomeWidget(kind);
   if (!context.mounted) return;
+  // ok=true means the system accepted the pin request (or opened the picker).
+  // The launcher may still show its own confirmation sheet.
   SlideSnackBar.show(
     context,
     message: t(lang, ok ? 'homeWidgetPinned' : 'homeWidgetHow'),

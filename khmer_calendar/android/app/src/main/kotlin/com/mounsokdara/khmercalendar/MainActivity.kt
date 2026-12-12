@@ -1,6 +1,7 @@
 package com.mounsokdara.khmercalendar
 
 import android.app.AlarmManager
+import android.app.PendingIntent
 import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -225,11 +226,60 @@ open class MainActivity : FlutterActivity() {
     }
 
     private fun pinWidget(kind: String?): Boolean {
-        if (Build.VERSION.SDK_INT < 26) return false
-        val mgr = getSystemService(AppWidgetManager::class.java) ?: return false
-        if (!mgr.isRequestPinAppWidgetSupported) return false
-        val cls = when (kind) { "month" -> MonthWidgetProvider::class.java; "weather" -> WeatherWidgetProvider::class.java; else -> TodayWidgetProvider::class.java }
-        return try { mgr.requestPinAppWidget(ComponentName(this, cls), null, null); true } catch (_: Exception) { false }
+        if (Build.VERSION.SDK_INT < 26) return openWidgetPicker(kind)
+        val mgr = getSystemService(AppWidgetManager::class.java) ?: return openWidgetPicker(kind)
+        val cls = when (kind) {
+            "month" -> MonthWidgetProvider::class.java
+            "weather" -> WeatherWidgetProvider::class.java
+            else -> TodayWidgetProvider::class.java
+        }
+        val cn = ComponentName(this, cls)
+        if (mgr.isRequestPinAppWidgetSupported) {
+            return try {
+                // Success callback so the launcher can confirm the pin; extras keep the kind for us.
+                val success = PendingIntent.getBroadcast(
+                    this,
+                    kind.hashCode() and 0xffff,
+                    Intent(this, cls).setAction("com.mounsokdara.khmercalendar.WIDGET_PINNED")
+                        .putExtra("kind", kind ?: "today"),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                mgr.requestPinAppWidget(cn, null, success)
+                true
+            } catch (_: Exception) {
+                openWidgetPicker(kind)
+            }
+        }
+        return openWidgetPicker(kind)
+    }
+
+    /** Fallback when requestPinAppWidget is unsupported: open the system widget picker filtered to this app when possible. */
+    private fun openWidgetPicker(kind: String?): Boolean {
+        return try {
+            // Prefer the modern pin flow result; otherwise send the user to the widget host list.
+            val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                // Some launchers honor package filter; ignore if not.
+                putExtra("appWidgetProvider", ComponentName(
+                    this@MainActivity,
+                    when (kind) {
+                        "month" -> MonthWidgetProvider::class.java
+                        "weather" -> WeatherWidgetProvider::class.java
+                        else -> TodayWidgetProvider::class.java
+                    }
+                ))
+            }
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            try {
+                // Last resort: open home so the user can long-press and add the widget.
+                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     @Deprecated("Deprecated in Java")

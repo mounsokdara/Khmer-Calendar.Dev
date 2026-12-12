@@ -939,10 +939,14 @@ class _DayViewState extends State<DayView> {
 
   int _cursorIndex() => _indexOf(fromIso(store.cursor)).clamp(0, _count - 1).toInt();
 
+  int _stickyIndex = 0;
+  bool _showSticky = false;
+
   @override
   void initState() {
     super.initState();
     _reported = _cursorIndex();
+    _stickyIndex = _reported;
     _c = ScrollController(initialScrollOffset: _offsetFor(_reported))..addListener(_onScroll);
     // Keeps the "now" line on the right minute.
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -976,7 +980,18 @@ class _DayViewState extends State<DayView> {
 
   void _onScroll() {
     if (!_c.hasClients) return;
-    final top = ((_c.offset + _c.position.viewportDimension * 0.35) / _blockH).floor().clamp(0, _count - 1).toInt();
+    final offset = _c.offset;
+    // Sticky header: the day whose block top has scrolled past the top of the viewport.
+    final sticky = (offset / _blockH).floor().clamp(0, _count - 1).toInt();
+    final inBlock = offset - sticky * _blockH;
+    final showSticky = inBlock > 0;
+    if (sticky != _stickyIndex || showSticky != _showSticky) {
+      setState(() {
+        _stickyIndex = sticky;
+        _showSticky = showSticky;
+      });
+    }
+    final top = ((offset + _c.position.viewportDimension * 0.35) / _blockH).floor().clamp(0, _count - 1).toInt();
     if (top == _reported) return;
     _reported = top;
     store.setCursor(isoOf(_dayAt(top)));
@@ -1059,14 +1074,92 @@ class _DayViewState extends State<DayView> {
     final want = _cursorIndex();
     if (want != _reported) {
       _reported = want;
+      _stickyIndex = want;
       _jumpTo(want);
     }
     return LayoutBuilder(
-      builder: (context, box) => ListView.builder(
-        controller: _c,
-        itemExtent: _blockH,
-        itemCount: _count,
-        itemBuilder: (context, i) => _block(context, i, box.maxWidth),
+      builder: (context, box) => Stack(
+        children: [
+          ListView.builder(
+            controller: _c,
+            itemExtent: _blockH,
+            itemCount: _count,
+            itemBuilder: (context, i) => _block(context, i, box.maxWidth),
+          ),
+          if (_showSticky)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Material(
+                elevation: 2,
+                color: Theme.of(context).colorScheme.surface,
+                child: _stickyHeader(context, _stickyIndex),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Compact sticky bar for the day that has scrolled past the top.
+  Widget _stickyHeader(BuildContext context, int i) {
+    final cs = Theme.of(context).colorScheme;
+    final lang = store.lang;
+    final day = _dayAt(i);
+    final iso = isoOf(day);
+    final lunar = lunarOf(day);
+    final toneId = dayTone(iso, true);
+    final tone = dayToneColor(context, toneId);
+    final isToday = iso == todayIso();
+    final todayStyle = isToday ? todayColors(context, toneId) : null;
+    final lunarText = lang == Lang.en ? lunarLabel(iso, lang) : lunar.lunarDateText;
+    final gregText = lang == Lang.en ? gregorianLabel(day, lang) : lunar.gregorianDateText;
+    return Container(
+      height: 52,
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: cs.outlineVariant, width: 1)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: todayStyle != null
+                ? BoxDecoration(color: todayStyle.fill, shape: BoxShape.circle)
+                : null,
+            child: Text(
+              '${day.day}',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                color: todayStyle?.onFill ?? tone,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  weekdaysFull(lang)[day.weekday % 7],
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  '$gregText · $lunarText',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          if (lunar.isSilDay) const SilMark(size: 18),
+        ],
       ),
     );
   }
