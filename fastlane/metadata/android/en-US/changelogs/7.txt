@@ -1,6 +1,6 @@
 Khmer Calendar 1.0.5.1
-- Day view sticky header (same UI as list, animated, tappable)
-- Day column in daily date wheel
-- In-app widget pin with picker fallback
-- Max content width on large screens
-- Less SegmentedList overuse; web theme-color follows app theme
+- Weather: full screen city page, photo colors, icon on every card
+- Day view: sticky day header, day in the date wheel
+- Max width on wide screens
+- Years grid with square months
+- Add widget from More

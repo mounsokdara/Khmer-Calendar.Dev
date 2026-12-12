@@ -2,17 +2,22 @@
 **Khmer Calendar V1.0.5.1:**
 
 ## Added:
-- Day view sticky day header: same UI as the day head in the list (day number, weekday, gregorian, lunar, sil mark, all-day chips), slides and fades in when that day scrolls past or when you open/jump into a day already focused on the hours, tap it to jump back to the start of the day
-- Daily view title wheel includes day + month + year (not only month and year); the header title shows the day number
-- In-app Add widget (More): requests a home-screen pin with a success callback; falls back to the system widget picker or home when pin is unsupported; widget data is synced before the pin
+- Weather: a city opens as a full screen page. Its colors follow the city photo and the app theme.
+- Weather: every city card shows a weather icon.
+- Day view: sticky day header. Tap it to jump to the start of the day.
+- Day wheel: day, month and year.
+- Add widget (More): pins the widget to the home screen.
 
-## Improvements:
-- Content max width on large screens so the layout does not stretch awkwardly
-- Segmented list groups only where a real section is needed; single-item groups on More/Tools use a normal in-list tile instead
-- Web: browser theme-color and boot splash follow the app surface colour instead of a hard-coded red; navigation bar uses surface colours without a red tint band
+## Improved:
+- Max width on wide screens: settings, week, day, years, tasks, licenses, changelog and weather.
+- Years grid: month cells stay close to square.
+- Weather list: 1 or 2 columns, centered.
+- Segmented groups only where a real section needs one.
+- Web: theme color and splash follow the app surface.
 
 # Important:
-⚠️ If you have an older APK build (e.g., 1.0.4, 1.0.5), please uninstall the app and reinstall the latest APK build to update the app.
+⚠️ Old build (1.0.4, 1.0.5)? Uninstall the app first, then install the latest APK.
 
 ## Fixed:
-- Web build: theme-color helper casts the boot element to HTMLElement so style updates compile
+- Week zoom jumped to a different width on wide screens.
+- Web build: theme-color helper compiles again.

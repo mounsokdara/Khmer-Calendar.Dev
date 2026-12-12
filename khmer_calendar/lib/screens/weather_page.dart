@@ -13,7 +13,7 @@ import '../widgets/overlay_page.dart';
 import '../widgets/swipe_delete.dart';
 import 'weather/add_city_sheet.dart';
 import 'weather/city_card.dart';
-import 'weather/city_detail_sheet.dart';
+import 'weather/city_detail_page.dart';
 import 'weather/weather_offline.dart';
 
 class WeatherPage extends StatefulWidget {
@@ -98,7 +98,8 @@ class _WeatherPageState extends State<WeatherPage> {
         }
         return Column(
       children: [
-        Padding(
+        ContentWidth(
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
           child: Row(
             children: [
@@ -122,6 +123,7 @@ class _WeatherPageState extends State<WeatherPage> {
               ),
             ],
           ),
+          ),
         ),
         if (_loading) const LinearProgressIndicator(minHeight: 2),
         Expanded(
@@ -134,41 +136,42 @@ class _WeatherPageState extends State<WeatherPage> {
                 )
               : RefreshIndicator(
                   onRefresh: _refresh,
-                  child: GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: MediaQuery.sizeOf(context).width >= xlBreak
-                          ? 3
-                          : MediaQuery.sizeOf(context).width >= mediumBreak
-                              ? 2
-                              : 1,
-                      mainAxisExtent: 168,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 1.6,
-                    ),
-                    itemCount: store.weatherCities.length,
-                    itemBuilder: (ctx, i) {
-                      final id = store.weatherCities[i];
-                      final city = cityById(id);
-                      if (city == null) return const SizedBox.shrink();
-                      final snap = _cache[id];
-                      final err = _err[id];
-                      return swipeToDelete(
-                        context: context,
-                        key: 'wx-$id',
-                        lang: lang,
-                        onDelete: () => store.removeWeatherCity(id),
-                        child: CityCard(
-                          city: city,
-                          snap: snap,
-                          error: err != null,
-                          lang: lang,
-                          onOpen: () {
-                            pushWeatherList(widget.store, _cache, selectId: id);
-                            _openCity(city, snap);
-                          },
+                  child: LayoutBuilder(
+                    builder: (ctx, box) {
+                      final w = box.maxWidth > contentMaxWidth ? contentMaxWidth : box.maxWidth;
+                      final side = (box.maxWidth - w) / 2;
+                      return GridView.builder(
+                        padding: EdgeInsets.fromLTRB(16 + side, 16, 16 + side, 16),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: w >= mediumBreak ? 2 : 1,
+                          mainAxisExtent: 168,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
                         ),
+                        itemCount: store.weatherCities.length,
+                        itemBuilder: (ctx, i) {
+                          final id = store.weatherCities[i];
+                          final city = cityById(id);
+                          if (city == null) return const SizedBox.shrink();
+                          final snap = _cache[id];
+                          final err = _err[id];
+                          return swipeToDelete(
+                            context: context,
+                            key: 'wx-$id',
+                            lang: lang,
+                            onDelete: () => store.removeWeatherCity(id),
+                            child: CityCard(
+                              city: city,
+                              snap: snap,
+                              error: err != null,
+                              lang: lang,
+                              onOpen: () {
+                                pushWeatherList(widget.store, _cache, selectId: id);
+                                _openCity(city, snap);
+                              },
+                            ),
+                          );
+                        },
                       );
                     },
                   ),
@@ -194,5 +197,5 @@ class _WeatherPageState extends State<WeatherPage> {
   }
 
   Future<void> _openCity(City city, WeatherSnap? snap) =>
-      showCityDetailSheet(context, lang: widget.store.lang, city: city, snap: snap);
+      openCityDetail(context, lang: widget.store.lang, city: city, snap: snap);
 }
