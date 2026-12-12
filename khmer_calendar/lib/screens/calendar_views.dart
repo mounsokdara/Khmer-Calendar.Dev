@@ -940,7 +940,9 @@ class _DayViewState extends State<DayView> {
   int _cursorIndex() => _indexOf(fromIso(store.cursor)).clamp(0, _count - 1).toInt();
 
   int _stickyIndex = 0;
-  bool _showSticky = false;
+  /// Scroll-linked Y of the sticky head (0 = pinned, negative = pushed/hidden). No animated controllers.
+  double _stickyY = 0;
+  static const double _stickyH = _headH + _allDayH;
 
   @override
   void initState() {
@@ -982,19 +984,28 @@ class _DayViewState extends State<DayView> {
     return i * _blockH + (inside > 0 ? inside : 0);
   }
 
-  /// Keep sticky header in sync for any offset change (open, jump, scroll, today).
+  /// Sticky position is driven only by scroll offset (open, jump, scroll) — no Animated* widgets.
   void _syncStickyFromOffset() {
     if (!_c.hasClients) return;
     final offset = _c.offset;
-    // Day whose block top has scrolled past the top of the viewport (or focused into hours).
     final sticky = (offset / _blockH).floor().clamp(0, _count - 1).toInt();
-    final inBlock = offset - sticky * _blockH;
-    // Show as soon as the day head is not fully at the top (e.g. open day focused on "now").
-    final showSticky = inBlock > 0.5;
-    if (sticky != _stickyIndex || showSticky != _showSticky) {
+    final start = sticky * _blockH;
+    final next = (sticky + 1) * _blockH;
+    // Pinned at 0 while this day's body is under the top; pushed up by the next day head.
+    var y = 0.0;
+    if (offset <= start) {
+      // Day head still at or below the top — keep sticky fully above the viewport.
+      y = -_stickyH;
+    } else {
+      // Push out when the next day approaches (classic sticky hand-off).
+      final push = next - _stickyH - offset;
+      y = push < 0 ? push : 0.0;
+      if (y < -_stickyH) y = -_stickyH;
+    }
+    if (sticky != _stickyIndex || (y - _stickyY).abs() > 0.25) {
       setState(() {
         _stickyIndex = sticky;
-        _showSticky = showSticky;
+        _stickyY = y;
       });
     }
   }
@@ -1104,30 +1115,22 @@ class _DayViewState extends State<DayView> {
             left: 0,
             right: 0,
             child: IgnorePointer(
-              ignoring: !_showSticky,
-              child: AnimatedSlide(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                offset: _showSticky ? Offset.zero : const Offset(0, -0.15),
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 180),
-                  opacity: _showSticky ? 1 : 0,
-                  child: Material(
-                    elevation: _showSticky ? 3 : 0,
-                    color: Theme.of(context).colorScheme.surface,
-                    // Same UI as the day header inside the list (not a remake).
-                    child: InkWell(
-                      onTap: () {
-                        // Jump to the start of this day (show full head in list).
-                        if (!_c.hasClients) return;
-                        _c.animateTo(
-                          _stickyIndex * _blockH,
-                          duration: const Duration(milliseconds: 280),
-                          curve: Curves.easeOutCubic,
-                        );
-                      },
-                      child: _dayHead(context, _stickyIndex),
-                    ),
+              ignoring: _stickyY <= -_stickyH + 0.5,
+              child: Transform.translate(
+                offset: Offset(0, _stickyY),
+                child: Material(
+                  elevation: _stickyY > -_stickyH + 0.5 ? 3 : 0,
+                  color: Theme.of(context).colorScheme.surface,
+                  // Same UI as the day header inside the list (not a remake).
+                  child: InkWell(
+                    onTap: () {
+                      // Open the Day tab for this date (do not scroll the list).
+                      final iso = isoOf(_dayAt(_stickyIndex));
+                      store.goToDate(iso);
+                      store.setLastTab(TabId.today);
+                      context.go('/day');
+                    },
+                    child: _dayHead(context, _stickyIndex),
                   ),
                 ),
               ),
