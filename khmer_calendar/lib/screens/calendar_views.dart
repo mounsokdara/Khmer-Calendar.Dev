@@ -1094,7 +1094,8 @@ class _DayViewState extends State<DayView> {
               child: Material(
                 elevation: 2,
                 color: Theme.of(context).colorScheme.surface,
-                child: _stickyHeader(context, _stickyIndex),
+                // Same UI as the day header inside the list (not a remake).
+                child: _dayHead(context, _stickyIndex),
               ),
             ),
         ],
@@ -1102,69 +1103,8 @@ class _DayViewState extends State<DayView> {
     );
   }
 
-  /// Compact sticky bar for the day that has scrolled past the top.
-  Widget _stickyHeader(BuildContext context, int i) {
-    final cs = Theme.of(context).colorScheme;
-    final lang = store.lang;
-    final day = _dayAt(i);
-    final iso = isoOf(day);
-    final lunar = lunarOf(day);
-    final toneId = dayTone(iso, true);
-    final tone = dayToneColor(context, toneId);
-    final isToday = iso == todayIso();
-    final todayStyle = isToday ? todayColors(context, toneId) : null;
-    final lunarText = lang == Lang.en ? lunarLabel(iso, lang) : lunar.lunarDateText;
-    final gregText = lang == Lang.en ? gregorianLabel(day, lang) : lunar.gregorianDateText;
-    return Container(
-      height: 52,
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: cs.outlineVariant, width: 1)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: todayStyle != null
-                ? BoxDecoration(color: todayStyle.fill, shape: BoxShape.circle)
-                : null,
-            child: Text(
-              '${day.day}',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: todayStyle?.onFill ?? tone,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  weekdaysFull(lang)[day.weekday % 7],
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                Text(
-                  '$gregText · $lunarText',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
-          if (lunar.isSilDay) const SilMark(size: 18),
-        ],
-      ),
-    );
-  }
-
-  Widget _block(BuildContext context, int i, double width) {
+  /// Day header + all-day row — shared by list blocks and the sticky overlay.
+  Widget _dayHead(BuildContext context, int i) {
     final cs = Theme.of(context).colorScheme;
     final lang = store.lang;
     final day = _dayAt(i);
@@ -1180,15 +1120,10 @@ class _DayViewState extends State<DayView> {
     final lunarText = lang == Lang.en ? lunarLabel(iso, lang) : lunar.lunarDateText;
     final gregText = lang == Lang.en ? gregorianLabel(day, lang) : lunar.gregorianDateText;
     final line = cs.outlineVariant;
-    final red = dayToneColor(context, 'sunday');
-    final timeStyle = TextStyle(fontSize: 11, color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]);
-    final laneX = _labelW + 8;
-    final laneW = width - laneX - 8;
-    final now = DateTime.now();
-    final nowMin = now.hour * 60 + now.minute;
     final more = allDay.length - 2;
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Divider(height: 1, thickness: 1, color: line),
@@ -1254,6 +1189,30 @@ class _DayViewState extends State<DayView> {
                   ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _block(BuildContext context, int i, double width) {
+    final cs = Theme.of(context).colorScheme;
+    final lang = store.lang;
+    final day = _dayAt(i);
+    final iso = isoOf(day);
+    final isToday = iso == todayIso();
+    final data = _dayData(day);
+    final slots = data.slots;
+    final line = cs.outlineVariant;
+    final red = dayToneColor(context, 'sunday');
+    final timeStyle = TextStyle(fontSize: 11, color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]);
+    final laneX = _labelW + 8;
+    final laneW = width - laneX - 8;
+    final now = DateTime.now();
+    final nowMin = now.hour * 60 + now.minute;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _dayHead(context, i),
         SizedBox(
           height: _lineH,
           child: Stack(
