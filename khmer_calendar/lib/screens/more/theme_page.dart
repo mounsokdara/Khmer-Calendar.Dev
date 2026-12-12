@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../i18n.dart';
 import '../../store.dart';
+import '../../theme.dart';
 import '../../widgets/overlay_page.dart';
 import '../../widgets/scheme_chips.dart';
 import '../../widgets/sheet_kit.dart';
@@ -54,6 +55,7 @@ class ThemePage extends StatelessWidget {
               ),
               SectionLabel(t(lang, 'themeColorsLabel')),
               ContentWidth(
+                maxWidth: listMaxWidth,
                 child: Column(
                   children: [
                     SwitchListTile(
@@ -82,7 +84,8 @@ class ThemePage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       ContentWidth(
-                        child: SwitchListTile(
+                maxWidth: listMaxWidth,
+                child: SwitchListTile(
                           secondary: const Icon(Icons.palette),
                           title: Text(t(lang, 'materialYou')),
                           subtitle: Text(t(lang, 'materialYouSub')),
@@ -92,7 +95,8 @@ class ThemePage extends StatelessWidget {
                       ),
                       SchemeChipScroller(store: store),
                       ContentWidth(
-                        child: SwitchListTile(
+                maxWidth: listMaxWidth,
+                child: SwitchListTile(
                           secondary: const Icon(Icons.contrast),
                           title: Text(t(lang, 'extraDark')),
                           subtitle: Text(t(lang, 'extraDarkSub')),
@@ -102,7 +106,8 @@ class ThemePage extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       ContentWidth(
-                        child: Column(
+                maxWidth: listMaxWidth,
+                child: Column(
                           children: [
                             ColorRow(
                               compact: true,
@@ -138,7 +143,8 @@ class ThemePage extends StatelessWidget {
                         ),
                       ),
                       ContentWidth(
-                        child: Padding(
+                maxWidth: listMaxWidth,
+                child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

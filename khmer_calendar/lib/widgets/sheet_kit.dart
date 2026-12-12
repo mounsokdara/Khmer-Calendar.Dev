@@ -64,24 +64,17 @@ class SheetOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
-      child: Material(
-        color: selected ? cs.primaryContainer.withValues(alpha: 0.55) : cs.surfaceContainer,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          leading: leading,
-          title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          subtitle: subtitle == null ? null : Text(subtitle!),
-          trailing: Icon(
-            selected ? Icons.check_circle : Icons.radio_button_unchecked,
-            color: selected ? cs.primary : cs.outline,
-          ),
-          onTap: onTap,
-        ),
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+      leading: leading,
+      title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: Icon(
+        selected ? Icons.check_circle : Icons.radio_button_unchecked,
+        color: selected ? cs.primary : cs.outline,
       ),
+      selected: selected,
+      onTap: onTap,
     );
   }
 }

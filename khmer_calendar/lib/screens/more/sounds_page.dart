@@ -6,6 +6,7 @@ import '../../i18n.dart';
 import '../../custom_components/slide_snackbar.dart';
 import '../../sounds.dart';
 import '../../store.dart';
+import '../../theme.dart';
 import '../../widgets/dialog_actions.dart';
 import '../../widgets/overlay_page.dart';
 
@@ -178,6 +179,7 @@ class SoundsPage extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 8),
             children: [
               ContentWidth(
+                maxWidth: listMaxWidth,
                 child: Column(
                   children: [
                     FutureBuilder<String>(
