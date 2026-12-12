@@ -11,6 +11,7 @@ import '../notify/kinds.dart' show silPhaseLabel;
 import '../store.dart';
 import '../theme.dart';
 import '../widgets/obs_row.dart';
+import '../widgets/overlay_page.dart' show ContentWidth;
 import '../widgets/sil_mark.dart';
 
 // ---------------------------------------------------------------------------
@@ -675,7 +676,8 @@ class _WeekPage extends StatelessWidget {
       byDay.putIfAbsent(o.date, () => []).add(o);
     }
     final isThisWeek = weekStartOf(DateTime.now(), store.weekStartsOn) == start;
-    return Padding(
+    return ContentWidth(
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
       child: Column(
         children: [
@@ -694,6 +696,7 @@ class _WeekPage extends StatelessWidget {
               ),
             ),
         ],
+      ),
       ),
     );
   }
@@ -1105,18 +1108,22 @@ class _DayViewState extends State<DayView> {
       _jumpTo(want);
     }
     return LayoutBuilder(
-      builder: (context, box) => Stack(
+      builder: (context, box) {
+        final capW = box.maxWidth > contentMaxWidth ? contentMaxWidth : box.maxWidth;
+        final side = (box.maxWidth - capW) / 2;
+        return Stack(
         children: [
           ListView.builder(
             controller: _c,
+            padding: EdgeInsets.symmetric(horizontal: side),
             itemExtent: _blockH,
             itemCount: _count,
-            itemBuilder: (context, i) => _block(context, i, box.maxWidth),
+            itemBuilder: (context, i) => _block(context, i, capW),
           ),
           Positioned(
             top: 0,
-            left: 0,
-            right: 0,
+            left: side,
+            right: side,
             child: IgnorePointer(
               ignoring: _stickyY <= -_stickyH + 0.5,
               child: Transform.translate(
@@ -1131,7 +1138,8 @@ class _DayViewState extends State<DayView> {
             ),
           ),
         ],
-      ),
+      );
+      },
     );
   }
 

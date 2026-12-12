@@ -25,6 +25,10 @@ class ThemePage extends StatelessWidget {
               const SizedBox(height: 8),
               PageIntro(text: t(lang, 'themeIntro'), icon: Icons.palette_outlined),
               SectionLabel(t(lang, 'themeModeLabel')),
+              ContentWidth(
+                maxWidth: listMaxWidth,
+                child: Column(
+                  children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(t(lang, 'themeModeSub'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
@@ -51,6 +55,9 @@ class ThemePage extends StatelessWidget {
                       ),
                     );
                   },
+                ),
+              ),
+                  ],
                 ),
               ),
               SectionLabel(t(lang, 'themeColorsLabel')),
