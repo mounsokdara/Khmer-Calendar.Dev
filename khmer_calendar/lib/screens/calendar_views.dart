@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -870,17 +872,114 @@ class _ObsChip extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Day: one day in full, the most zoomed-in grid.
+// Day: one day in full, with its hours and minutes. The most zoomed-in grid.
 // ---------------------------------------------------------------------------
 
-class DayView extends StatelessWidget {
+/// A timed task placed on the day's time line.
+class _Slot {
+  _Slot(this.event, this.obs, this.start, this.end);
+
+  final CalendarEvent event;
+  final Observance? obs;
+  final int start; // minutes since midnight
+  final int end;
+  int col = 0;
+  int cols = 1;
+}
+
+int? _minutesOf(String? hhmm) {
+  if (hhmm == null) return null;
+  final p = hhmm.split(':');
+  if (p.length < 2) return null;
+  final h = int.tryParse(p[0]);
+  final m = int.tryParse(p[1]);
+  if (h == null || m == null) return null;
+  return h * 60 + m;
+}
+
+String _hhmm(int minutes) {
+  final m = minutes.clamp(0, 1439).toInt();
+  return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+}
+
+class DayView extends StatefulWidget {
   const DayView({super.key, required this.store, required this.onOpenObs});
 
   final AppStore store;
   final ValueChanged<Observance> onOpenObs;
 
   @override
+  State<DayView> createState() => _DayViewState();
+}
+
+class _DayViewState extends State<DayView> {
+  static const _hourH = 60.0;
+  static const _labelW = 58.0;
+  static const _topPad = 10.0;
+
+  final _scroll = ScrollController();
+  String _iso = '';
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // Keeps the "now" line on the right minute.
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && widget.store.cursor == todayIso()) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Puts the time line on [focus] (minutes since midnight) a bit below the top.
+  void _scrollTo(int focus) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final target = ((focus / 60) - 1.5) * _hourH;
+      _scroll.jumpTo(target.clamp(0.0, _scroll.position.maxScrollExtent).toDouble());
+    });
+  }
+
+  /// Side by side columns for tasks that overlap in time.
+  List<_Slot> _layout(List<_Slot> slots) {
+    slots.sort((a, b) => a.start != b.start ? a.start.compareTo(b.start) : a.end.compareTo(b.end));
+    var cluster = <_Slot>[];
+    var colEnds = <int>[];
+    var clusterEnd = 0;
+    void close() {
+      for (final x in cluster) {
+        x.cols = colEnds.length;
+      }
+      cluster = [];
+      colEnds = [];
+    }
+
+    for (final x in slots) {
+      if (cluster.isNotEmpty && x.start >= clusterEnd) close();
+      var col = colEnds.indexWhere((e) => e <= x.start);
+      if (col < 0) {
+        colEnds.add(x.end);
+        col = colEnds.length - 1;
+      } else {
+        colEnds[col] = x.end;
+      }
+      x.col = col;
+      clusterEnd = cluster.isEmpty ? x.end : (x.end > clusterEnd ? x.end : clusterEnd);
+      cluster.add(x);
+    }
+    close();
+    return slots;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final store = widget.store;
     final cs = Theme.of(context).colorScheme;
     final lang = store.lang;
     final iso = store.cursor;
@@ -890,14 +989,118 @@ class DayView extends StatelessWidget {
     final tone = dayToneColor(context, toneId);
     final isToday = iso == todayIso();
     final todayStyle = isToday ? todayColors(context, toneId) : null;
+
     var items = <Observance>[];
     try {
       items = monthObservances(DateTime(day.year, day.month, 1), store.events)
           .where((o) => o.date == iso && o.kind != Kind.sil)
           .toList();
     } catch (_) {}
+    final allDay = <Observance>[];
+    final slots = <_Slot>[];
+    for (final o in items) {
+      CalendarEvent? ev;
+      if (o.kind == Kind.event && o.eventId != null) {
+        for (final e in store.events) {
+          if (e.id == o.eventId) {
+            ev = e;
+            break;
+          }
+        }
+      }
+      final start = _minutesOf(ev?.startTime);
+      if (ev != null && ev.date == iso && ev.allDay != true && start != null) {
+        final endRaw = _minutesOf(ev.endTime);
+        final end = (endRaw != null && endRaw > start ? endRaw : start + 60).clamp(start + 20, 1440).toInt();
+        slots.add(_Slot(ev, o, start, end));
+      } else {
+        allDay.add(o);
+      }
+    }
+    _layout(slots);
+
     final lunarText = lang == Lang.en ? lunarLabel(iso, lang) : lunar.lunarDateText;
     final gregText = lang == Lang.en ? gregorianLabel(day, lang) : lunar.gregorianDateText;
+
+    if (_iso != iso) {
+      _iso = iso;
+      final now = DateTime.now();
+      _scrollTo(isToday ? now.hour * 60 + now.minute : (slots.isNotEmpty ? slots.first.start : 8 * 60));
+    }
+
+    final line = cs.outlineVariant;
+    final red = dayToneColor(context, 'sunday');
+    final timeStyle = TextStyle(fontSize: 11, color: cs.onSurfaceVariant, fontFeatures: const [FontFeature.tabularFigures()]);
+
+    Widget timeline(double width) {
+      final laneX = _labelW + 8;
+      final laneW = width - laneX - 8;
+      final now = DateTime.now();
+      final nowMin = now.hour * 60 + now.minute;
+      return SingleChildScrollView(
+        controller: _scroll,
+        child: SizedBox(
+          height: 24 * _hourH + _topPad * 2,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (var h = 0; h < 24; h++) ...[
+                Positioned(
+                  left: 0,
+                  top: _topPad + h * _hourH - 7,
+                  width: _labelW,
+                  height: 14,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(h == 0 ? '' : formatTime12(_hhmm(h * 60)), style: timeStyle),
+                  ),
+                ),
+                Positioned(left: laneX - 4, right: 0, top: _topPad + h * _hourH, height: 1, child: ColoredBox(color: line)),
+                Positioned(
+                  left: laneX + 12,
+                  right: 0,
+                  top: _topPad + h * _hourH + _hourH / 2,
+                  height: 1,
+                  child: ColoredBox(color: line.withValues(alpha: 0.4)),
+                ),
+              ],
+              for (final x in slots)
+                Positioned(
+                  left: laneX + laneW / x.cols * x.col,
+                  top: _topPad + x.start / 60 * _hourH + 1,
+                  width: laneW / x.cols,
+                  height: ((x.end - x.start) / 60 * _hourH - 2).clamp(22.0, 24 * _hourH).toDouble(),
+                  child: _DaySlotBlock(slot: x, lang: lang, onOpenObs: widget.onOpenObs),
+                ),
+              if (isToday)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: _topPad + nowMin / 60 * _hourH - 7,
+                  height: 14,
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: _labelW,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            formatTime12(_hhmm(nowMin)),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: red),
+                          ),
+                        ),
+                      ),
+                      Container(width: 8, height: 8, margin: const EdgeInsets.only(left: 4), decoration: BoxDecoration(color: red, shape: BoxShape.circle)),
+                      Expanded(child: Container(height: 1.5, color: red)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onHorizontalDragEnd: (d) {
@@ -905,33 +1108,32 @@ class DayView extends StatelessWidget {
         if (v.abs() < 250) return;
         store.goToDate(isoOf(addDays(day, v < 0 ? 1 : -1)));
       },
-      child: ListView(
-        padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 72,
-                  height: 72,
+                  width: 60,
+                  height: 60,
                   alignment: Alignment.center,
                   decoration: todayStyle != null ? BoxDecoration(color: todayStyle.fill, shape: BoxShape.circle) : null,
                   child: Text(
                     '${day.day}',
-                    style: TextStyle(fontSize: 40, fontWeight: FontWeight.w600, color: todayStyle?.onFill ?? tone),
+                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: todayStyle?.onFill ?? tone),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(weekdaysFull(lang)[day.weekday % 7], style: Theme.of(context).textTheme.titleLarge),
-                      const SizedBox(height: 4),
-                      Text(gregText, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
                       const SizedBox(height: 2),
+                      Text(gregText, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
                       Text(lunarText, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, height: 1.35)),
                     ],
                   ),
@@ -940,15 +1142,82 @@ class DayView extends StatelessWidget {
               ],
             ),
           ),
-          Divider(height: 1, color: cs.outlineVariant),
-          if (items.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-              child: Text(t(lang, 'noEventsDay'), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+          if (allDay.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 132),
+              child: ListView(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                children: [for (final o in allDay) ObsRow(item: o, lang: lang, onTap: () => widget.onOpenObs(o))],
+              ),
             )
-          else
-            for (final o in items) ObsRow(item: o, lang: lang, onTap: () => onOpenObs(o)),
+          else if (slots.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: Text(t(lang, 'noEventsDay'), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+            ),
+          Divider(height: 1, color: cs.outlineVariant),
+          Expanded(child: LayoutBuilder(builder: (context, box) => timeline(box.maxWidth))),
         ],
+      ),
+    );
+  }
+}
+
+class _DaySlotBlock extends StatelessWidget {
+  const _DaySlotBlock({required this.slot, required this.lang, required this.onOpenObs});
+
+  final _Slot slot;
+  final Lang lang;
+  final ValueChanged<Observance> onOpenObs;
+
+  @override
+  Widget build(BuildContext context) {
+    final obs = slot.obs;
+    final color = dayToneColor(context, obs == null ? 'default' : colorKind(obs));
+    final ev = slot.event;
+    final end = ev.endTime;
+    final range = end == null || end.isEmpty ? formatTime12(_hhmm(slot.start)) : '${formatTime12(_hhmm(slot.start))} – ${formatTime12(_hhmm(slot.end))}';
+    return Padding(
+      padding: const EdgeInsets.only(right: 2),
+      child: Material(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: obs == null ? null : () => onOpenObs(obs),
+          child: Row(
+            children: [
+              Container(width: 3, color: color),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: LayoutBuilder(
+                    builder: (context, box) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ev.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: color,
+                            decoration: ev.done == true ? TextDecoration.lineThrough : null,
+                          ),
+                        ),
+                        if (box.maxHeight >= 38)
+                          Text(range, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: color)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

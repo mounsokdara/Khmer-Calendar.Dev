@@ -211,13 +211,39 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
 
   static double _smooth(double x) => Curves.easeInOutCubic.transform(x.clamp(0.0, 1.0).toDouble());
 
+  /// 0 until [t] reaches [from], then eases to 1 at t = 1: the grid moves first, the new parts
+  /// follow.
+  static double _after(double t, double from) => _smooth((t - from) / (1 - from));
+
+  /// Eases to 1 by the time [t] reaches [to]: the parts that go away leave first.
+  static double _before(double t, double to) => _smooth(t / to);
+
+  // Parts that do not change during a morph (the cells, rows, side list...) are built once and
+  // the same widget instances are reused for every frame, so a frame only moves them. The cache
+  // is dropped when the morph pauses for a moment, or when the date, size, language or theme
+  // change, so edits are picked up by the next morph.
+  final _memoCache = <String, Object>{};
+  String _memoKey = '';
+  DateTime _memoAt = DateTime(2000);
+
+  T _memo<T extends Object>(BuildContext context, String name, T Function() make) {
+    final now = DateTime.now();
+    final key = '${store.cursor}|${store.selected}|${store.weekStartsOn}|${store.lang.name}|${Theme.of(context).brightness.name}';
+    if (key != _memoKey || now.difference(_memoAt) > const Duration(milliseconds: 250)) {
+      _memoCache.clear();
+      _memoKey = key;
+    }
+    _memoAt = now;
+    return (_memoCache[name] ??= make()) as T;
+  }
+
   Widget _morphFrame(BuildContext context, Size s, int lower, double t) {
     if (t <= 0) return _bodyFor(calViewIds[lower], 1);
     if (t >= 1) return _bodyFor(calViewIds[lower + 1], 1);
     final pair = '${calViewIds[lower]}>${calViewIds[lower + 1]}';
     final frame = switch (pair) {
       'years>month' => _yearsMonthMorph(context, s, t),
-      'month>monthFull' => _monthMorph(s, t),
+      'month>monthFull' => _monthMorph(context, s, t),
       'monthFull>week' => _fullWeekMorph(context, s, t),
       'week>day' => _weekDayMorph(context, s, t),
       _ => _bodyFor(calViewIds[lower + 1], 1),
@@ -236,8 +262,9 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     return (grid: Rect.fromLTWH(8, _gridTop, w, rowH * 6), sideW: 0, wide: false);
   }
 
-  /// Years -> month: the mini grid of the month you are on resizes into the month grid. The
-  /// lunar line, weekday names and the events list slide in around it.
+  /// Years -> month: the mini grid of the month you are on resizes into the month grid, and the
+  /// months around it are carried off the screen by the same move. Once the grid is on its way
+  /// the lunar line, the weekday names and the events list slide in around it.
   Widget _yearsMonthMorph(BuildContext context, Size s, double t) {
     final cursor = fromIso(store.cursor);
     final lang = store.lang;
@@ -250,78 +277,81 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final c = Offset.lerp(src.center, dst.center, t)!;
     final bg = Theme.of(context).scaffoldBackgroundColor;
     final cs = Theme.of(context).colorScheme;
+    final e = _after(t, 0.3);
 
+    // One layer for the whole years view: a frame only changes the transform around it.
+    final yearsView = _memo<Widget>(context, 'years', () => RepaintBoundary(child: _bodyFor('years', 1)));
     final years = Transform.translate(
       offset: c,
       child: Transform(
         alignment: Alignment.topLeft,
         transform: Matrix4.diagonal3Values(sx, sy, 1),
-        child: Transform.translate(offset: Offset(-src.center.dx, -src.center.dy), child: _bodyFor('years', 1)),
+        child: Transform.translate(offset: Offset(-src.center.dx, -src.center.dy), child: yearsView),
       ),
     );
 
     final topW = lay.wide ? s.width - lay.sideW - 1 : s.width;
+    final topContent = _memo<Widget>(
+      context,
+      'ymTop${s.width}',
+      () => RepaintBoundary(
+        child: ColoredBox(
+          color: bg,
+          child: Column(children: [_lunarLine(cursor, lang), _weekdays(lang), const SizedBox(height: 4)]),
+        ),
+      ),
+    );
     final top = Positioned(
       left: 0,
       top: 0,
       width: topW,
       height: _gridTop,
-      child: ClipRect(
-        child: Transform.translate(
-          offset: Offset(0, -(1 - t) * _gridTop),
-          child: ColoredBox(
-            color: bg,
-            child: Column(children: [_lunarLine(cursor, lang), _weekdays(lang), const SizedBox(height: 4)]),
-          ),
-        ),
-      ),
+      child: ClipRect(child: Transform.translate(offset: Offset(0, -(1 - e) * _gridTop), child: topContent)),
     );
 
     Widget? side;
     if (lay.wide) {
+      final sideContent = _memo<Widget>(
+        context,
+        'ymSideW${s.width}',
+        () => RepaintBoundary(
+          child: ColoredBox(
+            color: bg,
+            child: Row(
+              children: [
+                VerticalDivider(width: 1, color: cs.outlineVariant),
+                Expanded(
+                  child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: _sideWidget()),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
       side = Positioned(
         right: 0,
         top: 0,
         bottom: 0,
         width: lay.sideW + 1,
-        child: ClipRect(
-          child: Transform.translate(
-            offset: Offset((1 - t) * (lay.sideW + 1), 0),
-            child: ColoredBox(
-              color: bg,
-              child: Row(
-                children: [
-                  VerticalDivider(width: 1, color: cs.outlineVariant),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      child: _sideWidget(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        child: ClipRect(child: Transform.translate(offset: Offset((1 - e) * (lay.sideW + 1), 0), child: sideContent)),
+      );
+    } else if (dst.bottom < s.height - 1) {
+      final sideContent = _memo<Widget>(
+        context,
+        'ymSide${s.width}x${s.height}',
+        () => RepaintBoundary(
+          child: ColoredBox(
+            color: bg,
+            child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: _sideWidget()),
           ),
         ),
       );
-    } else if (dst.bottom < s.height - 1) {
       side = Positioned(
         left: 0,
         right: 0,
         top: dst.bottom,
         bottom: 0,
-        child: ClipRect(
-          child: Transform.translate(
-            offset: Offset(0, (1 - t) * (s.height - dst.bottom)),
-            child: ColoredBox(
-              color: bg,
-              child: SingleChildScrollView(
-                physics: const NeverScrollableScrollPhysics(),
-                child: _sideWidget(),
-              ),
-            ),
-          ),
-        ),
+        child: ClipRect(child: Transform.translate(offset: Offset(0, (1 - e) * (s.height - dst.bottom)), child: sideContent)),
       );
     }
 
@@ -332,13 +362,20 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     );
   }
 
-  /// Month -> full-screen month: the events list slides away, the lunar line folds up and the
-  /// grid grows into the space; the cells swap the month label for event chips.
-  Widget _monthMorph(Size s, double f) {
+  /// Month -> full-screen month: the events list slides away first, then the lunar line folds up
+  /// and the grid grows into the space; the cells swap the month label for event chips.
+  Widget _monthMorph(BuildContext context, Size s, double f) {
     final cursor = fromIso(store.cursor);
     final lang = store.lang;
     final wide = s.width >= wideBreak;
+    final away = _before(f, 0.6); // the events list leaves
+    final grow = _after(f, 0.15); // the grid takes the space
     Widget grid() => ClipRect(child: _slide(cursor, expand: f, reveal: 1));
+    final side = _memo<Widget>(
+      context,
+      'mmSide${s.width}',
+      () => SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: _sideWidget()),
+    );
     if (wide) {
       final sideW = s.width >= xlBreak ? 400.0 : 360.0;
       final cs = Theme.of(context).colorScheme;
@@ -348,7 +385,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
           Expanded(
             child: Column(
               children: [
-                ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: 1 - f, child: _lunarLine(cursor, lang))),
+                ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: 1 - grow, child: _lunarLine(cursor, lang))),
                 _weekdays(lang),
                 Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 0), child: grid())),
               ],
@@ -356,7 +393,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
           ),
           ClipRect(
             child: SizedBox(
-              width: (sideW + 1) * (1 - f),
+              width: (sideW + 1) * (1 - away),
               child: OverflowBox(
                 alignment: Alignment.centerLeft,
                 minWidth: sideW + 1,
@@ -364,13 +401,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                 child: Row(
                   children: [
                     VerticalDivider(width: 1, color: cs.outlineVariant),
-                    SizedBox(
-                      width: sideW,
-                      child: SingleChildScrollView(
-                        physics: const NeverScrollableScrollPhysics(),
-                        child: _sideWidget(),
-                      ),
-                    ),
+                    SizedBox(width: sideW, child: side),
                   ],
                 ),
               ),
@@ -383,21 +414,21 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final rowH = ((w / 7) / 0.88).clamp(44.0, 72.0).toDouble();
     final g0 = rowH * 6;
     final g1 = s.height - _wdH - 4;
-    final gh = g0 + (g1 - g0) * f;
+    final gh = g0 + (g1 - g0) * grow;
     return ClipRect(
       child: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: 1 - f, child: _lunarLine(cursor, lang))),
+            ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: 1 - grow, child: _lunarLine(cursor, lang))),
             _weekdays(lang),
             Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 0), child: SizedBox(height: gh, child: grid())),
             ClipRect(
               child: Align(
                 alignment: Alignment.topCenter,
-                heightFactor: 1 - f,
-                child: Transform.translate(offset: Offset(f * s.width, 0), child: _sideWidget()),
+                heightFactor: 1 - away,
+                child: Transform.translate(offset: Offset(away * s.width, 0), child: side),
               ),
             ),
           ],
@@ -409,39 +440,31 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   /// Full-screen month -> week: the row of the week you are on stretches into the 7 day rows,
   /// the other weeks slide off the top and the bottom, the weekday names leave.
   Widget _fullWeekMorph(BuildContext context, Size s, double t) {
-    final cursor = fromIso(store.cursor);
     final ws = store.weekStartsOn;
     final lang = store.lang;
     final bg = Theme.of(context).scaffoldBackgroundColor;
-    final month = DateTime(cursor.year, cursor.month, 1);
-    final days = monthGrid(month, ws);
-    var idx = days.indexWhere((d) => isoOf(d) == store.cursor);
-    if (idx < 0) idx = 0;
-    final star = idx ~/ 7;
-    final weekStart = days[star * 7];
-    final chips = monthObservances(month, store.events).where((i) => i.kind != Kind.sil).toList();
-    final rows = buildWeekDayRows(store, weekStart, _openObs);
     final gy = _wdH + 4;
     final cw = (s.width - 16) / 7;
     final ch = (s.height - gy) / 6;
     final rowW = s.width - 16;
-    final today = todayIso();
-    final shrink = 1 - _smooth(t * 2);
-    final grow = _smooth(t * 2 - 1);
-
-    final tiles = <Widget>[];
-    Widget? selected;
-    for (var r = 0; r < 6; r++) {
-      for (var c = 0; c < 7; c++) {
-        final d = days[r * 7 + c];
-        final iso = isoOf(d);
-        final cell = Rect.fromLTWH(8 + c * cw, gy + r * ch, cw, ch);
-        final cellWidget = SizedBox(
+    final d = _memo<_WeekMorphData>(context, 'fw${s.width}x${s.height}', () {
+      final cursor = fromIso(store.cursor);
+      final month = DateTime(cursor.year, cursor.month, 1);
+      final days = monthGrid(month, ws);
+      var idx = days.indexWhere((x) => isoOf(x) == store.cursor);
+      if (idx < 0) idx = 0;
+      final star = idx ~/ 7;
+      final chips = monthObservances(month, store.events).where((i) => i.kind != Kind.sil).toList();
+      final today = todayIso();
+      Widget cell(int i) {
+        final day = days[i];
+        final iso = isoOf(day);
+        return SizedBox(
           width: cw,
           height: ch,
           child: _DayCell(
-            day: d,
-            inMonth: sameMonth(d, month),
+            day: day,
+            inMonth: sameMonth(day, month),
             selected: iso == store.selected,
             isToday: iso == today,
             store: store,
@@ -451,31 +474,77 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
             chips: chips.where((o) => o.date == iso).take(3).toList(),
           ),
         );
-        if (r == star) {
-          final row = Rect.fromLTWH(8, weekHeadH + c * weekDayH, rowW, weekDayH);
-          selected = Positioned.fromRect(
-            rect: Rect.lerp(cell, row, t)!,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (shrink > 0.001)
-                  Transform.scale(scale: shrink, child: FittedBox(fit: BoxFit.fill, child: cellWidget)),
-                if (grow > 0.001)
-                  Transform.scale(
-                    scale: grow,
-                    child: FittedBox(
-                      fit: BoxFit.fill,
-                      child: SizedBox(width: rowW, height: weekDayH, child: rows[c]),
+      }
+
+      final weekStart = days[star * 7];
+      return _WeekMorphData(
+        weekStart: weekStart,
+        star: star,
+        starCells: [for (var c = 0; c < 7; c++) cell(star * 7 + c)],
+        otherRows: [
+          for (var r = 0; r < 6; r++)
+            r == star
+                ? const SizedBox.shrink()
+                : RepaintBoundary(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(children: [for (var c = 0; c < 7; c++) cell(r * 7 + c)]),
                     ),
                   ),
-              ],
+        ],
+        dayRows: buildWeekDayRows(store, weekStart, _openObs),
+        head: RepaintBoundary(
+          child: ColoredBox(
+            color: bg,
+            child: WeekHead(start: weekStart, lang: lang, isThisWeek: weekStartOf(DateTime.now(), ws) == weekStart),
+          ),
+        ),
+        weekdays: RepaintBoundary(child: _weekdays(lang)),
+      );
+    });
+    final shrink = 1 - _smooth(t * 2);
+    final grow = _smooth(t * 2 - 1);
+
+    final tiles = <Widget>[];
+    for (var r = 0; r < 6; r++) {
+      if (r == d.star) {
+        for (var c = 0; c < 7; c++) {
+          final cell = Rect.fromLTWH(8 + c * cw, gy + r * ch, cw, ch);
+          final row = Rect.fromLTWH(8, weekHeadH + c * weekDayH, rowW, weekDayH);
+          tiles.add(
+            Positioned.fromRect(
+              rect: Rect.lerp(cell, row, t)!,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (shrink > 0.001)
+                    Transform.scale(scale: shrink, child: FittedBox(fit: BoxFit.fill, child: d.starCells[c])),
+                  if (grow > 0.001)
+                    Transform.scale(
+                      scale: grow,
+                      child: FittedBox(
+                        fit: BoxFit.fill,
+                        child: SizedBox(width: rowW, height: weekDayH, child: d.dayRows[c]),
+                      ),
+                    ),
+                ],
+              ),
             ),
           );
-          tiles.add(selected);
-        } else {
-          final dy = r < star ? -t * cell.bottom : t * (s.height - cell.top);
-          tiles.add(Positioned.fromRect(rect: cell.shift(Offset(0, dy)), child: cellWidget));
         }
+      } else {
+        final top = gy + r * ch;
+        final dy = r < d.star ? -t * (top + ch) : t * (s.height - top);
+        // Only a paint offset: the row is a layer of its own and is never re-laid out.
+        tiles.add(
+          Positioned(
+            left: 0,
+            top: top,
+            width: s.width,
+            height: ch,
+            child: Transform.translate(offset: Offset(0, dy), child: d.otherRows[r]),
+          ),
+        );
       }
     }
     return Stack(
@@ -483,42 +552,59 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       clipBehavior: Clip.hardEdge,
       children: [
         ...tiles,
-        Positioned(left: 0, right: 0, top: -t * gy, height: _wdH, child: _weekdays(lang)),
-        Positioned(
-          left: 8,
-          right: 8,
-          top: -(1 - t) * weekHeadH,
-          height: weekHeadH,
-          child: ColoredBox(
-            color: bg,
-            child: WeekHead(start: weekStart, lang: lang, isThisWeek: weekStartOf(DateTime.now(), ws) == weekStart),
-          ),
-        ),
+        Positioned(left: 0, right: 0, top: -t * gy, height: _wdH, child: d.weekdays),
+        Positioned(left: 8, right: 8, top: -(1 - t) * weekHeadH, height: weekHeadH, child: d.head),
       ],
     );
   }
 
   /// Week -> day: the row of the day you are on grows to fill the screen, the other rows slide
-  /// off, and the day's details grow in inside it.
+  /// off, and the day's hours grow in inside it.
   Widget _weekDayMorph(BuildContext context, Size s, double t) {
-    final cursor = fromIso(store.cursor);
     final ws = store.weekStartsOn;
     final lang = store.lang;
     final bg = Theme.of(context).scaffoldBackgroundColor;
-    final start = weekStartOf(cursor, ws);
-    final rows = buildWeekDayRows(store, start, _openObs);
-    final star = ((cursor.weekday % 7) - ws + 7) % 7;
     final rowW = s.width - 16;
+    final d = _memo<_DayMorphData>(context, 'wd${s.width}x${s.height}', () {
+      final cursor = fromIso(store.cursor);
+      final start = weekStartOf(cursor, ws);
+      return _DayMorphData(
+        start: start,
+        star: ((cursor.weekday % 7) - ws + 7) % 7,
+        rows: [for (final r in buildWeekDayRows(store, start, _openObs)) RepaintBoundary(child: r)],
+        day: RepaintBoundary(
+          child: SizedBox(width: s.width, height: s.height, child: DayView(store: store, onOpenObs: _openObs)),
+        ),
+        head: WeekHead(start: start, lang: lang, isThisWeek: weekStartOf(DateTime.now(), ws) == start),
+      );
+    });
     final full = Rect.fromLTWH(0, 0, s.width, s.height);
     final shrink = 1 - _smooth(t * 2);
     final grow = _smooth(t * 2 - 1);
 
     final tiles = <Widget>[];
-    Widget? selected;
     for (var i = 0; i < 7; i++) {
       final row = Rect.fromLTWH(8, weekHeadH + i * weekDayH, rowW, weekDayH);
-      if (i == star) {
-        selected = Positioned.fromRect(
+      if (i == d.star) continue;
+      final dy = i < d.star ? -t * row.bottom : t * (s.height - row.top);
+      tiles.add(
+        Positioned(
+          left: row.left,
+          top: row.top,
+          width: row.width,
+          height: row.height,
+          child: Transform.translate(offset: Offset(0, dy), child: d.rows[i]),
+        ),
+      );
+    }
+    final row = Rect.fromLTWH(8, weekHeadH + d.star * weekDayH, rowW, weekDayH);
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.hardEdge,
+      children: [
+        ...tiles,
+        Positioned(left: 8, right: 8, top: -t * weekHeadH, height: weekHeadH, child: d.head),
+        Positioned.fromRect(
           rect: Rect.lerp(row, full, t)!,
           child: ColoredBox(
             color: bg,
@@ -530,39 +616,14 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                     scale: shrink,
                     child: FittedBox(
                       fit: BoxFit.fill,
-                      child: SizedBox(width: rowW, height: weekDayH, child: rows[i]),
+                      child: SizedBox(width: rowW, height: weekDayH, child: d.rows[d.star]),
                     ),
                   ),
-                if (grow > 0.001)
-                  Transform.scale(
-                    scale: grow,
-                    child: FittedBox(
-                      fit: BoxFit.fill,
-                      child: SizedBox(width: s.width, height: s.height, child: DayView(store: store, onOpenObs: _openObs)),
-                    ),
-                  ),
+                if (grow > 0.001) Transform.scale(scale: grow, child: FittedBox(fit: BoxFit.fill, child: d.day)),
               ],
             ),
           ),
-        );
-      } else {
-        final dy = i < star ? -t * row.bottom : t * (s.height - row.top);
-        tiles.add(Positioned.fromRect(rect: row.shift(Offset(0, dy)), child: rows[i]));
-      }
-    }
-    return Stack(
-      fit: StackFit.expand,
-      clipBehavior: Clip.hardEdge,
-      children: [
-        ...tiles,
-        Positioned(
-          left: 8,
-          right: 8,
-          top: -t * weekHeadH,
-          height: weekHeadH,
-          child: WeekHead(start: start, lang: lang, isThisWeek: weekStartOf(DateTime.now(), ws) == start),
         ),
-        if (selected != null) selected,
       ],
     );
   }
@@ -1120,4 +1181,42 @@ class _DayCell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What the full-screen month -> week morph reuses on every frame.
+class _WeekMorphData {
+  const _WeekMorphData({
+    required this.weekStart,
+    required this.star,
+    required this.starCells,
+    required this.otherRows,
+    required this.dayRows,
+    required this.head,
+    required this.weekdays,
+  });
+
+  final DateTime weekStart;
+  final int star;
+  final List<Widget> starCells;
+  final List<Widget> otherRows;
+  final List<Widget> dayRows;
+  final Widget head;
+  final Widget weekdays;
+}
+
+/// What the week -> day morph reuses on every frame.
+class _DayMorphData {
+  const _DayMorphData({
+    required this.start,
+    required this.star,
+    required this.rows,
+    required this.day,
+    required this.head,
+  });
+
+  final DateTime start;
+  final int star;
+  final List<Widget> rows;
+  final Widget day;
+  final Widget head;
 }

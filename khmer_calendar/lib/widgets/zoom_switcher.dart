@@ -86,7 +86,7 @@ class ZoomSwitcher extends StatefulWidget {
 }
 
 class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMixin {
-  static const _duration = Duration(milliseconds: 420);
+  static const _duration = Duration(milliseconds: 380);
 
   /// Pinch ratio that equals one level.
   static const _fullPinch = 1.6;
