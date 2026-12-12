@@ -952,6 +952,10 @@ class _DayViewState extends State<DayView> {
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
+    // Open / rebuild may already be scrolled into the day hours — show sticky immediately.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncStickyFromOffset();
+    });
   }
 
   @override
@@ -978,19 +982,27 @@ class _DayViewState extends State<DayView> {
     return i * _blockH + (inside > 0 ? inside : 0);
   }
 
-  void _onScroll() {
+  /// Keep sticky header in sync for any offset change (open, jump, scroll, today).
+  void _syncStickyFromOffset() {
     if (!_c.hasClients) return;
     final offset = _c.offset;
-    // Sticky header: the day whose block top has scrolled past the top of the viewport.
+    // Day whose block top has scrolled past the top of the viewport (or focused into hours).
     final sticky = (offset / _blockH).floor().clamp(0, _count - 1).toInt();
     final inBlock = offset - sticky * _blockH;
-    final showSticky = inBlock > 0;
+    // Show as soon as the day head is not fully at the top (e.g. open day focused on "now").
+    final showSticky = inBlock > 0.5;
     if (sticky != _stickyIndex || showSticky != _showSticky) {
       setState(() {
         _stickyIndex = sticky;
         _showSticky = showSticky;
       });
     }
+  }
+
+  void _onScroll() {
+    if (!_c.hasClients) return;
+    _syncStickyFromOffset();
+    final offset = _c.offset;
     final top = ((offset + _c.position.viewportDimension * 0.35) / _blockH).floor().clamp(0, _count - 1).toInt();
     if (top == _reported) return;
     _reported = top;
@@ -1001,6 +1013,7 @@ class _DayViewState extends State<DayView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_c.hasClients) return;
       _c.jumpTo(_offsetFor(i).clamp(0.0, _c.position.maxScrollExtent).toDouble());
+      _syncStickyFromOffset();
     });
   }
 

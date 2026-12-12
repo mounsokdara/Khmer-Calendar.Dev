@@ -694,7 +694,9 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                           ),
                         )
                       : TextButton(
-                          onPressed: () => showMonthWheel(context, store: store),
+                          onPressed: () => view == 'day'
+                              ? showDayWheel(context, store: store)
+                              : showMonthWheel(context, store: store),
                           style: TextButton.styleFrom(
                             alignment: Alignment.centerLeft,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -704,7 +706,11 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                             children: [
                               Flexible(
                                 child: Text(
-                                  formatMonthTitle(cursor, lang),
+                                  view == 'day'
+                                      ? (lang == Lang.en
+                                          ? '${cursor.day} ${formatMonthTitle(cursor, lang)}'
+                                          : '${khmerNum(cursor.day)} ${formatMonthTitle(cursor, lang)}')
+                                      : formatMonthTitle(cursor, lang),
                                   overflow: TextOverflow.ellipsis,
                                   style: titleStyle,
                                 ),
