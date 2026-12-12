@@ -495,6 +495,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
             expand: 1,
             reveal: 1,
             chips: chips.where((o) => o.date == iso).take(3).toList(),
+            onOpenDay: _openDay,
           ),
         );
       }
