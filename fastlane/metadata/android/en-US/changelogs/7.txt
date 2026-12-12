@@ -6,8 +6,6 @@ Khmer Calendar 1.0.5.1
 - Faster, smoother grid morphs
 - Today widget setup screen: choose clock, weather, date (គ.ស and ព.ស) and events (holiday, other holidays, Sil day, task), drag to reorder, opacity, text size and alignment
 - Today widget stays correct after midnight
-
-2026-12-12
 - Day view sticky header (same UI as list, animated, tappable)
 - Day column in daily date wheel
 - In-app widget pin with picker fallback
