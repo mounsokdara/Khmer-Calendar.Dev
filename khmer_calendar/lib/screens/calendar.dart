@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,41 +30,40 @@ class CalendarPage extends StatefulWidget {
   State<CalendarPage> createState() => _CalendarPageState();
 }
 
-class _CalendarPageState extends State<CalendarPage> {
+class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderStateMixin {
+  /// Fixed heights of the parts above the month grid, so the morph knows where the grid sits.
+  static const _lunarH = 40.0;
+  static const _wdH = 24.0;
+  static const _gridTop = _lunarH + _wdH + 4;
+
   final _yearsJump = YearsJump();
   late final ValueNotifier<int> _topYear = ValueNotifier<int>(fromIso(widget.store.cursor).year);
-  final _bodyKey = GlobalKey();
+  final _yearsKey = GlobalKey<YearsGridState>();
   String _returnView = 'month';
   String _lastView = '';
-  bool _zoomIn = true;
-  Alignment _focus = Alignment.center;
   final _zoom = ZoomController();
+
+  /// After a switch into a month grid the details of its cells (lunar day, month, dots, chips)
+  /// grow in from nothing instead of popping in.
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 450),
+    value: 1,
+  );
+  bool _revealPending = false;
 
   AppStore get store => widget.store;
 
   @override
   void dispose() {
+    _reveal.dispose();
     _yearsJump.dispose();
     _topYear.dispose();
     super.dispose();
   }
 
-  /// Converts a global point into an alignment inside the calendar body, so the zoom
-  /// transition can grow from where the user pinched or tapped.
-  Alignment _alignFor(Offset? global) {
-    final box = _bodyKey.currentContext?.findRenderObject();
-    if (global == null || box is! RenderBox || !box.hasSize || box.size.isEmpty) return Alignment.center;
-    final p = box.globalToLocal(global);
-    final s = box.size;
-    return Alignment(
-      (p.dx / s.width * 2 - 1).clamp(-1.0, 1.0).toDouble(),
-      (p.dy / s.height * 2 - 1).clamp(-1.0, 1.0).toDouble(),
-    );
-  }
-
   void _setView(String v, {Offset? focal}) {
     if (v == store.calView) return;
-    _focus = _alignFor(focal);
     if (v == 'years') {
       _returnView = store.calView == 'monthFull' ? 'monthFull' : 'month';
       _topYear.value = fromIso(store.cursor).year;
@@ -72,7 +73,6 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   void _pickMonth(DateTime m, Offset focal) {
-    _focus = _alignFor(focal);
     final now = DateTime.now();
     final cur = fromIso(store.cursor);
     final day = (m.year == now.year && m.month == now.month) ? now.day : cur.day.clamp(1, daysInMonth(m));
@@ -101,66 +101,27 @@ class _CalendarPageState extends State<CalendarPage> {
         final today = todayIso();
         final view = store.calView;
 
-        // Direction of the view change, for the zoom transition.
-        var zoomIn = _zoomIn;
-        final focus = _focus;
         if (view != _lastView) {
-          if (_lastView.isNotEmpty) zoomIn = calViewIds.indexOf(view) > calViewIds.indexOf(_lastView);
-          _zoomIn = zoomIn;
-          _lastView = view;
-          _focus = Alignment.center; // consumed by this transition
-        }
-
-        Widget monthBody(String v) {
-          final selected = store.selected;
-          final items = monthObservances(cursor, store.events).where((i) => i.kind != Kind.sil).toList();
-          final holidays = items.where((i) => i.kind != Kind.event).toList();
-          final tasks = items.where((i) => i.kind == Kind.event).toList();
-          final wide = MediaQuery.sizeOf(context).width >= wideBreak && v == 'month';
-          if (wide) {
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: _monthBlock(cursor, fill: true, full: false)),
-                VerticalDivider(width: 1, color: Theme.of(context).colorScheme.outlineVariant),
-                SizedBox(
-                  width: MediaQuery.sizeOf(context).width >= xlBreak ? 400 : 360,
-                  child: SingleChildScrollView(child: _sideList(lang, holidays, tasks, selected)),
-                ),
-              ],
-            );
+          if (_lastView.isNotEmpty && (view == 'month' || view == 'monthFull')) {
+            _revealPending = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _revealPending = false;
+              _reveal.forward(from: 0);
+            });
           }
-          if (v == 'monthFull') return _monthBlock(cursor, fill: true, full: true);
-          return ListView(
-            children: [
-              _monthBlock(cursor, fill: false, full: false),
-              _sideList(lang, holidays, tasks, selected),
-            ],
-          );
+          _lastView = view;
         }
-
-        Widget bodyFor(String v) => switch (v) {
-              'years' => YearsGrid(
-                  store: store,
-                  initialYear: cursor.year,
-                  jump: _yearsJump,
-                  onTopYear: (y) => _topYear.value = y,
-                  onPickMonth: _pickMonth,
-                ),
-              'week' => WeekPager(store: store, onOpenObs: _openObs),
-              _ => monthBody(v),
-            };
 
         final viewIndex = calViewIds.indexOf(view);
-        ({String key, Widget child})? peek(int steps) {
+        String? peekKey(int steps) {
           final j = viewIndex + steps;
           if (j < 0 || j >= calViewIds.length) return null;
-          return (key: calViewIds[j], child: bodyFor(calViewIds[j]));
+          return calViewIds[j];
         }
 
         return PinchZoom(
           onStart: _zoom.start,
-          onWheelStart: (focal) => _zoom.start(focal, smooth: true),
           onUpdate: _zoom.update,
           onEnd: _zoom.end,
           child: Column(
@@ -168,23 +129,441 @@ class _CalendarPageState extends State<CalendarPage> {
               _header(lang, cursor, today, view),
               Expanded(
                 child: ZoomSwitcher(
-                  key: _bodyKey,
                   viewKey: view,
-                  zoomIn: zoomIn,
-                  focus: focus,
+                  index: viewIndex,
                   controller: _zoom,
-                  peek: peek,
+                  peek: peekKey,
                   levelsOut: viewIndex,
                   levelsIn: calViewIds.length - 1 - viewIndex,
                   onCommit: _setView,
                   onLimit: Haptics.instance.thud,
-                  child: bodyFor(view),
+                  morph: _morphFrame,
+                  child: AnimatedBuilder(
+                    animation: _reveal,
+                    builder: (context, _) => _bodyFor(view, _revealPending ? 0.0 : _reveal.value),
+                  ),
                 ),
               ),
             ],
           ),
         );
       },
+    );
+  }
+
+  // ---- the views at rest --------------------------------------------------
+
+  Widget _bodyFor(String v, double reveal) {
+    final cursor = fromIso(store.cursor);
+    return switch (v) {
+      'years' => YearsGrid(
+          key: _yearsKey,
+          store: store,
+          initialYear: cursor.year,
+          jump: _yearsJump,
+          onTopYear: (y) => _topYear.value = y,
+          onPickMonth: _pickMonth,
+        ),
+      'week' => WeekPager(store: store, onOpenObs: _openObs),
+      'day' => DayView(store: store, onOpenObs: _openObs),
+      _ => _monthBody(v, reveal),
+    };
+  }
+
+  Widget _sideWidget() {
+    final cursor = fromIso(store.cursor);
+    final items = monthObservances(cursor, store.events).where((i) => i.kind != Kind.sil).toList();
+    final holidays = items.where((i) => i.kind != Kind.event).toList();
+    final tasks = items.where((i) => i.kind == Kind.event).toList();
+    return _sideList(store.lang, holidays, tasks, store.selected);
+  }
+
+  Widget _monthBody(String v, double reveal) {
+    final cursor = fromIso(store.cursor);
+    final wide = MediaQuery.sizeOf(context).width >= wideBreak && v == 'month';
+    if (wide) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: _monthBlock(cursor, fill: true, full: false, reveal: reveal)),
+          VerticalDivider(width: 1, color: Theme.of(context).colorScheme.outlineVariant),
+          SizedBox(
+            width: MediaQuery.sizeOf(context).width >= xlBreak ? 400 : 360,
+            child: SingleChildScrollView(child: _sideWidget()),
+          ),
+        ],
+      );
+    }
+    if (v == 'monthFull') return _monthBlock(cursor, fill: true, full: true, reveal: reveal);
+    return ListView(
+      children: [
+        _monthBlock(cursor, fill: false, full: false, reveal: reveal),
+        _sideWidget(),
+      ],
+    );
+  }
+
+  // ---- the morph between two neighbouring views ---------------------------
+  //
+  // Every frame is made of what is already on screen: the grid resizes into the next grid, the
+  // parts that are new grow in from the edge they belong to and the parts that go away slide
+  // off it. Nothing is cross-faded. [t] is 0 for the more zoomed-out view, 1 for the next one.
+
+  static double _smooth(double x) => Curves.easeInOutCubic.transform(x.clamp(0.0, 1.0).toDouble());
+
+  Widget _morphFrame(BuildContext context, Size s, int lower, double t) {
+    if (t <= 0) return _bodyFor(calViewIds[lower], 1);
+    if (t >= 1) return _bodyFor(calViewIds[lower + 1], 1);
+    final pair = '${calViewIds[lower]}>${calViewIds[lower + 1]}';
+    final frame = switch (pair) {
+      'years>month' => _yearsMonthMorph(context, s, t),
+      'month>monthFull' => _monthMorph(s, t),
+      'monthFull>week' => _fullWeekMorph(context, s, t),
+      'week>day' => _weekDayMorph(context, s, t),
+      _ => _bodyFor(calViewIds[lower + 1], 1),
+    };
+    return IgnorePointer(child: frame);
+  }
+
+  ({Rect grid, double sideW, bool wide}) _monthLayout(Size s) {
+    if (s.width >= wideBreak) {
+      final sideW = s.width >= xlBreak ? 400.0 : 360.0;
+      final bw = s.width - sideW - 1;
+      return (grid: Rect.fromLTWH(8, _gridTop, bw - 16, s.height - _gridTop), sideW: sideW, wide: true);
+    }
+    final w = s.width - 16;
+    final rowH = ((w / 7) / 0.88).clamp(44.0, 72.0).toDouble();
+    return (grid: Rect.fromLTWH(8, _gridTop, w, rowH * 6), sideW: 0, wide: false);
+  }
+
+  /// Years -> month: the mini grid of the month you are on resizes into the month grid. The
+  /// lunar line, weekday names and the events list slide in around it.
+  Widget _yearsMonthMorph(BuildContext context, Size s, double t) {
+    final cursor = fromIso(store.cursor);
+    final lang = store.lang;
+    final month = DateTime(cursor.year, cursor.month, 1);
+    final lay = _monthLayout(s);
+    final src = YearsGridState.miniGridRect(s, month, _yearsKey.currentState?.scrollOffset);
+    final dst = lay.grid;
+    final sx = math.pow(dst.width / src.width, t).toDouble();
+    final sy = math.pow(dst.height / src.height, t).toDouble();
+    final c = Offset.lerp(src.center, dst.center, t)!;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final cs = Theme.of(context).colorScheme;
+
+    final years = Transform.translate(
+      offset: c,
+      child: Transform(
+        alignment: Alignment.topLeft,
+        transform: Matrix4.diagonal3Values(sx, sy, 1),
+        child: Transform.translate(offset: Offset(-src.center.dx, -src.center.dy), child: _bodyFor('years', 1)),
+      ),
+    );
+
+    final topW = lay.wide ? s.width - lay.sideW - 1 : s.width;
+    final top = Positioned(
+      left: 0,
+      top: 0,
+      width: topW,
+      height: _gridTop,
+      child: ClipRect(
+        child: Transform.translate(
+          offset: Offset(0, -(1 - t) * _gridTop),
+          child: ColoredBox(
+            color: bg,
+            child: Column(children: [_lunarLine(cursor, lang), _weekdays(lang), const SizedBox(height: 4)]),
+          ),
+        ),
+      ),
+    );
+
+    Widget? side;
+    if (lay.wide) {
+      side = Positioned(
+        right: 0,
+        top: 0,
+        bottom: 0,
+        width: lay.sideW + 1,
+        child: ClipRect(
+          child: Transform.translate(
+            offset: Offset((1 - t) * (lay.sideW + 1), 0),
+            child: ColoredBox(
+              color: bg,
+              child: Row(
+                children: [
+                  VerticalDivider(width: 1, color: cs.outlineVariant),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      child: _sideWidget(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    } else if (dst.bottom < s.height - 1) {
+      side = Positioned(
+        left: 0,
+        right: 0,
+        top: dst.bottom,
+        bottom: 0,
+        child: ClipRect(
+          child: Transform.translate(
+            offset: Offset(0, (1 - t) * (s.height - dst.bottom)),
+            child: ColoredBox(
+              color: bg,
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                child: _sideWidget(),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.hardEdge,
+      children: [Positioned.fill(child: years), top, if (side != null) side],
+    );
+  }
+
+  /// Month -> full-screen month: the events list slides away, the lunar line folds up and the
+  /// grid grows into the space; the cells swap the month label for event chips.
+  Widget _monthMorph(Size s, double f) {
+    final cursor = fromIso(store.cursor);
+    final lang = store.lang;
+    final wide = s.width >= wideBreak;
+    Widget grid() => ClipRect(child: _slide(cursor, expand: f, reveal: 1));
+    if (wide) {
+      final sideW = s.width >= xlBreak ? 400.0 : 360.0;
+      final cs = Theme.of(context).colorScheme;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Column(
+              children: [
+                ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: 1 - f, child: _lunarLine(cursor, lang))),
+                _weekdays(lang),
+                Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 0), child: grid())),
+              ],
+            ),
+          ),
+          ClipRect(
+            child: SizedBox(
+              width: (sideW + 1) * (1 - f),
+              child: OverflowBox(
+                alignment: Alignment.centerLeft,
+                minWidth: sideW + 1,
+                maxWidth: sideW + 1,
+                child: Row(
+                  children: [
+                    VerticalDivider(width: 1, color: cs.outlineVariant),
+                    SizedBox(
+                      width: sideW,
+                      child: SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: _sideWidget(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    final w = s.width - 16;
+    final rowH = ((w / 7) / 0.88).clamp(44.0, 72.0).toDouble();
+    final g0 = rowH * 6;
+    final g1 = s.height - _wdH - 4;
+    final gh = g0 + (g1 - g0) * f;
+    return ClipRect(
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: 1 - f, child: _lunarLine(cursor, lang))),
+            _weekdays(lang),
+            Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 0), child: SizedBox(height: gh, child: grid())),
+            ClipRect(
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: 1 - f,
+                child: Transform.translate(offset: Offset(f * s.width, 0), child: _sideWidget()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Full-screen month -> week: the row of the week you are on stretches into the 7 day rows,
+  /// the other weeks slide off the top and the bottom, the weekday names leave.
+  Widget _fullWeekMorph(BuildContext context, Size s, double t) {
+    final cursor = fromIso(store.cursor);
+    final ws = store.weekStartsOn;
+    final lang = store.lang;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final month = DateTime(cursor.year, cursor.month, 1);
+    final days = monthGrid(month, ws);
+    var idx = days.indexWhere((d) => isoOf(d) == store.cursor);
+    if (idx < 0) idx = 0;
+    final star = idx ~/ 7;
+    final weekStart = days[star * 7];
+    final chips = monthObservances(month, store.events).where((i) => i.kind != Kind.sil).toList();
+    final rows = buildWeekDayRows(store, weekStart, _openObs);
+    final gy = _wdH + 4;
+    final cw = (s.width - 16) / 7;
+    final ch = (s.height - gy) / 6;
+    final rowW = s.width - 16;
+    final today = todayIso();
+    final shrink = 1 - _smooth(t * 2);
+    final grow = _smooth(t * 2 - 1);
+
+    final tiles = <Widget>[];
+    Widget? selected;
+    for (var r = 0; r < 6; r++) {
+      for (var c = 0; c < 7; c++) {
+        final d = days[r * 7 + c];
+        final iso = isoOf(d);
+        final cell = Rect.fromLTWH(8 + c * cw, gy + r * ch, cw, ch);
+        final cellWidget = SizedBox(
+          width: cw,
+          height: ch,
+          child: _DayCell(
+            day: d,
+            inMonth: sameMonth(d, month),
+            selected: iso == store.selected,
+            isToday: iso == today,
+            store: store,
+            interactive: false,
+            expand: 1,
+            reveal: 1,
+            chips: chips.where((o) => o.date == iso).take(3).toList(),
+          ),
+        );
+        if (r == star) {
+          final row = Rect.fromLTWH(8, weekHeadH + c * weekDayH, rowW, weekDayH);
+          selected = Positioned.fromRect(
+            rect: Rect.lerp(cell, row, t)!,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (shrink > 0.001)
+                  Transform.scale(scale: shrink, child: FittedBox(fit: BoxFit.fill, child: cellWidget)),
+                if (grow > 0.001)
+                  Transform.scale(
+                    scale: grow,
+                    child: FittedBox(
+                      fit: BoxFit.fill,
+                      child: SizedBox(width: rowW, height: weekDayH, child: rows[c]),
+                    ),
+                  ),
+              ],
+            ),
+          );
+          tiles.add(selected);
+        } else {
+          final dy = r < star ? -t * cell.bottom : t * (s.height - cell.top);
+          tiles.add(Positioned.fromRect(rect: cell.shift(Offset(0, dy)), child: cellWidget));
+        }
+      }
+    }
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.hardEdge,
+      children: [
+        ...tiles,
+        Positioned(left: 0, right: 0, top: -t * gy, height: _wdH, child: _weekdays(lang)),
+        Positioned(
+          left: 8,
+          right: 8,
+          top: -(1 - t) * weekHeadH,
+          height: weekHeadH,
+          child: ColoredBox(
+            color: bg,
+            child: WeekHead(start: weekStart, lang: lang, isThisWeek: weekStartOf(DateTime.now(), ws) == weekStart),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Week -> day: the row of the day you are on grows to fill the screen, the other rows slide
+  /// off, and the day's details grow in inside it.
+  Widget _weekDayMorph(BuildContext context, Size s, double t) {
+    final cursor = fromIso(store.cursor);
+    final ws = store.weekStartsOn;
+    final lang = store.lang;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final start = weekStartOf(cursor, ws);
+    final rows = buildWeekDayRows(store, start, _openObs);
+    final star = ((cursor.weekday % 7) - ws + 7) % 7;
+    final rowW = s.width - 16;
+    final full = Rect.fromLTWH(0, 0, s.width, s.height);
+    final shrink = 1 - _smooth(t * 2);
+    final grow = _smooth(t * 2 - 1);
+
+    final tiles = <Widget>[];
+    Widget? selected;
+    for (var i = 0; i < 7; i++) {
+      final row = Rect.fromLTWH(8, weekHeadH + i * weekDayH, rowW, weekDayH);
+      if (i == star) {
+        selected = Positioned.fromRect(
+          rect: Rect.lerp(row, full, t)!,
+          child: ColoredBox(
+            color: bg,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (shrink > 0.001)
+                  Transform.scale(
+                    scale: shrink,
+                    child: FittedBox(
+                      fit: BoxFit.fill,
+                      child: SizedBox(width: rowW, height: weekDayH, child: rows[i]),
+                    ),
+                  ),
+                if (grow > 0.001)
+                  Transform.scale(
+                    scale: grow,
+                    child: FittedBox(
+                      fit: BoxFit.fill,
+                      child: SizedBox(width: s.width, height: s.height, child: DayView(store: store, onOpenObs: _openObs)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      } else {
+        final dy = i < star ? -t * row.bottom : t * (s.height - row.top);
+        tiles.add(Positioned.fromRect(rect: row.shift(Offset(0, dy)), child: rows[i]));
+      }
+    }
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.hardEdge,
+      children: [
+        ...tiles,
+        Positioned(
+          left: 8,
+          right: 8,
+          top: -t * weekHeadH,
+          height: weekHeadH,
+          child: WeekHead(start: start, lang: lang, isThisWeek: weekStartOf(DateTime.now(), ws) == start),
+        ),
+        if (selected != null) selected,
+      ],
     );
   }
 
@@ -198,9 +577,11 @@ class _CalendarPageState extends State<CalendarPage> {
         final ws = store.weekStartsOn;
         final showToday = isYears
             ? topYear != now.year
-            : view == 'week'
-                ? weekIndexOf(cursor, ws) != weekIndexOf(now, ws)
-                : !sameMonth(cursor, now);
+            : view == 'day'
+                ? store.cursor != today
+                : view == 'week'
+                    ? weekIndexOf(cursor, ws) != weekIndexOf(now, ws)
+                    : !sameMonth(cursor, now);
         return SizedBox(
           height: 56,
           child: Row(
@@ -304,6 +685,7 @@ class _CalendarPageState extends State<CalendarPage> {
       ('month', Icons.calendar_month, 'viewMonth'),
       ('monthFull', Icons.fullscreen, 'viewMonthFull'),
       ('week', Icons.view_week, 'viewWeek'),
+      ('day', Icons.view_day, 'viewDay'),
     ];
     return PopupMenuButton<String>(
       tooltip: t(lang, 'viewGrids'),
@@ -334,17 +716,25 @@ class _CalendarPageState extends State<CalendarPage> {
     final cs = Theme.of(context).colorScheme;
     final lunarText = lang == Lang.en ? lunarLabel(isoOf(d), lang) : lunar.lunarDateText;
     final gregText = lang == Lang.en ? gregorianLabel(d, lang) : lunar.gregorianDateText;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(lunarText, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12, height: 1.35)),
-          ),
-          const SizedBox(width: 12),
-          Text(gregText, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-        ],
+    return SizedBox(
+      height: _lunarH,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                lunarText,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12, height: 1.35),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(gregText, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+          ],
+        ),
       ),
     );
   }
@@ -353,33 +743,36 @@ class _CalendarPageState extends State<CalendarPage> {
     final heads = weekdaysStarting(lang, store.weekStartsOn);
     final sunAt = sundayIndex(store.weekStartsOn);
     final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          for (var i = 0; i < heads.length; i++)
-            Expanded(
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    heads[i],
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: i == sunAt ? const Color(0xFFC62828) : cs.onSurfaceVariant,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+    return SizedBox(
+      height: _wdH,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          children: [
+            for (var i = 0; i < heads.length; i++)
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      heads[i],
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: i == sunAt ? const Color(0xFFC62828) : cs.onSurfaceVariant,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _slide(DateTime cursor, {required bool fill, required bool full}) {
+  Widget _slide(DateTime cursor, {double expand = 0, double reveal = 1}) {
     return CarouselSlider(
       index: monthIndexOf(cursor),
       itemCount: monthCount(),
@@ -389,7 +782,8 @@ class _CalendarPageState extends State<CalendarPage> {
           month: month,
           store: store,
           interactive: true,
-          expanded: full,
+          expand: expand,
+          reveal: reveal,
         );
       },
       onIndexChanged: (i) {
@@ -400,13 +794,14 @@ class _CalendarPageState extends State<CalendarPage> {
     );
   }
 
-  Widget _monthBlock(DateTime cursor, {required bool fill, required bool full}) {
+  Widget _monthBlock(DateTime cursor, {required bool fill, required bool full, double reveal = 1}) {
     final lang = store.lang;
+    final expand = full ? 1.0 : 0.0;
     final track = fill
         ? Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-              child: ClipRect(clipBehavior: Clip.hardEdge, child: _slide(cursor, fill: true, full: full)),
+              child: ClipRect(clipBehavior: Clip.hardEdge, child: _slide(cursor, expand: expand, reveal: reveal)),
             ),
           )
         : Padding(
@@ -420,12 +815,12 @@ class _CalendarPageState extends State<CalendarPage> {
                 return SizedBox(
                   width: w,
                   height: rowH * 6,
-                  child: ClipRect(clipBehavior: Clip.hardEdge, child: _slide(cursor, fill: false, full: full)),
+                  child: ClipRect(clipBehavior: Clip.hardEdge, child: _slide(cursor, expand: expand, reveal: reveal)),
                 );
               },
             ),
           );
-    final body = Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!full) _lunarLine(cursor, lang),
@@ -433,7 +828,6 @@ class _CalendarPageState extends State<CalendarPage> {
         track,
       ],
     );
-    return body;
   }
 
   Widget _sideList(Lang lang, List<Observance> holidays, List<Observance> tasks, String selected) {
@@ -505,17 +899,26 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 }
 
+/// Scale for a detail that grows in or out; never exactly 0 so the matrix stays valid.
+double _grow(double v) => v.clamp(0.0001, 1.0).toDouble();
+
 class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
     required this.month,
     required this.store,
     required this.interactive,
-    required this.expanded,
+    required this.expand,
+    required this.reveal,
   });
   final DateTime month;
   final AppStore store;
   final bool interactive;
-  final bool expanded;
+
+  /// 0 = normal month, 1 = full-screen month (event chips instead of the lunar month label).
+  final double expand;
+
+  /// 0..1: how much of the cell details has grown in after a switch into this grid.
+  final double reveal;
 
   @override
   Widget build(BuildContext context) {
@@ -523,7 +926,7 @@ class _MonthGrid extends StatelessWidget {
     final today = todayIso();
     // Event chips are only drawn in the expanded layout, so don't build the
     // month's observance list at all otherwise.
-    final chips = (interactive && expanded)
+    final chips = (interactive && expand >= 0.5)
         ? monthObservances(month, store.events).where((i) => i.kind != Kind.sil).toList()
         : const <Observance>[];
     final selectedIso = store.selected;
@@ -538,8 +941,9 @@ class _MonthGrid extends StatelessWidget {
         isToday: iso == today,
         store: store,
         interactive: interactive,
-        expanded: expanded,
-        chips: expanded ? chips.where((c) => c.date == iso).take(3).toList() : const [],
+        expand: expand,
+        reveal: reveal,
+        chips: expand >= 0.5 ? chips.where((c) => c.date == iso).take(3).toList() : const [],
       );
     }
 
@@ -566,7 +970,8 @@ class _DayCell extends StatelessWidget {
     required this.isToday,
     required this.store,
     required this.interactive,
-    required this.expanded,
+    required this.expand,
+    required this.reveal,
     required this.chips,
   });
   final DateTime day;
@@ -575,7 +980,8 @@ class _DayCell extends StatelessWidget {
   final bool isToday;
   final AppStore store;
   final bool interactive;
-  final bool expanded;
+  final double expand;
+  final double reveal;
   final List<Observance> chips;
 
   @override
@@ -589,6 +995,9 @@ class _DayCell extends StatelessWidget {
     final todayStyle = isToday ? todayColors(context, tone) : null;
     final fill = todayStyle?.fill ?? Colors.transparent;
     final onFill = todayStyle?.onFill;
+    // The month label and the dot grow out as the chips grow in, and the other way round.
+    final labelScale = _grow((1 - 2 * expand) * reveal);
+    final chipScale = _grow((2 * expand - 1) * reveal);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -612,10 +1021,10 @@ class _DayCell extends StatelessWidget {
               alignment: Alignment.topCenter,
               children: [
                 if (lunar.isSilDay && inMonth)
-                  const Positioned(
+                  Positioned(
                     top: 3,
                     right: 3,
-                    child: SilMark(size: 13),
+                    child: Transform.scale(scale: _grow(reveal), child: const SilMark(size: 13)),
                   ),
                 Align(
                   alignment: Alignment.topCenter,
@@ -627,13 +1036,16 @@ class _DayCell extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          StrokeText(
-                            lunar.moonDayKhmer,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: onFill?.withValues(alpha: 0.78) ?? cs.onSurfaceVariant,
-                              fontSize: 10,
-                              height: 1.1,
+                          Transform.scale(
+                            scale: _grow(reveal),
+                            child: StrokeText(
+                              lunar.moonDayKhmer,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: onFill?.withValues(alpha: 0.78) ?? cs.onSurfaceVariant,
+                                fontSize: 10,
+                                height: 1.1,
+                              ),
                             ),
                           ),
                           StrokeText(
@@ -647,31 +1059,37 @@ class _DayCell extends StatelessWidget {
                               fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
-                          if (!expanded)
-                            StrokeText(
-                              lunar.khmerMonth,
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: onFill?.withValues(alpha: 0.78) ?? cs.onSurfaceVariant,
-                                fontSize: 8,
-                                height: 1.2,
+                          if (expand < 0.5)
+                            Transform.scale(
+                              scale: labelScale,
+                              child: StrokeText(
+                                lunar.khmerMonth,
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: onFill?.withValues(alpha: 0.78) ?? cs.onSurfaceVariant,
+                                  fontSize: 8,
+                                  height: 1.2,
+                                ),
                               ),
                             )
                           else
                             for (final c in chips)
-                              Container(
-                                width: 64,
-                                margin: const EdgeInsets.only(top: 1),
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
-                                color: dayToneColor(context, colorKind(c)).withValues(alpha: 0.18),
-                                child: Text(
-                                  obsTitle(c, store.lang),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 8, color: dayToneColor(context, colorKind(c))),
+                              Transform.scale(
+                                scale: chipScale,
+                                child: Container(
+                                  width: 64,
+                                  margin: const EdgeInsets.only(top: 1),
+                                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                                  color: dayToneColor(context, colorKind(c)).withValues(alpha: 0.18),
+                                  child: Text(
+                                    obsTitle(c, store.lang),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 8, color: dayToneColor(context, colorKind(c))),
+                                  ),
                                 ),
                               ),
                         ],
@@ -679,16 +1097,19 @@ class _DayCell extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (!expanded && mark)
+                if (expand < 0.5 && mark)
                   Positioned(
                     bottom: 4,
                     left: 0,
                     right: 0,
                     child: Center(
-                      child: Container(
-                        width: 5,
-                        height: 5,
-                        decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
+                      child: Transform.scale(
+                        scale: labelScale,
+                        child: Container(
+                          width: 5,
+                          height: 5,
+                          decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
+                        ),
                       ),
                     ),
                   ),

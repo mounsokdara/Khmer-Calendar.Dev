@@ -1,4 +1,5 @@
 Khmer Calendar 1.0.5.1
 - iPhone and iPad: Add to Home Screen guide for Safari, the app now opens full screen from the home screen
 - Ctrl + mouse wheel changes the calendar grid (years, month, full month, week) like a pinch
-- Smooth parallel transition between grids: old and new grid scale at the same time like grid cards
+- Grid switching is a real morph now: the grid you see resizes into the next one, no fade
+- New Day view type

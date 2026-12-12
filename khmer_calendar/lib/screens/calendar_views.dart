@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../notify/kinds.dart' show silPhaseLabel;
 import '../store.dart';
 import '../theme.dart';
+import '../widgets/obs_row.dart';
 import '../widgets/sil_mark.dart';
 
 // ---------------------------------------------------------------------------
@@ -42,10 +43,10 @@ class YearsGrid extends StatefulWidget {
   final void Function(DateTime month, Offset globalCenter) onPickMonth;
 
   @override
-  State<YearsGrid> createState() => _YearsGridState();
+  State<YearsGrid> createState() => YearsGridState();
 }
 
-class _YearsGridState extends State<YearsGrid> {
+class YearsGridState extends State<YearsGrid> {
   static const _pad = 12.0;
   static const _gap = 8.0;
   static const _vGap = 12.0;
@@ -57,6 +58,26 @@ class _YearsGridState extends State<YearsGrid> {
   int _lastTop = -1;
 
   static int get _yearCount => calendarEndYear - calendarStartYear + 1;
+
+  /// How far the years list is scrolled, or null while it is not built yet.
+  double? get scrollOffset => (_c != null && _c!.hasClients) ? _c!.offset : null;
+
+  /// Where the day numbers (the mini grid) of [month] sit inside a years view of [size], in that
+  /// view's own coordinates. [offset] is the scroll offset; null means the list is scrolled to
+  /// the top of [month]'s year. The grid morph resizes exactly this rectangle into the month grid.
+  static Rect miniGridRect(Size size, DateTime month, double? offset) {
+    final w = size.width;
+    final cols = w >= 700 ? 4 : 3;
+    final cellW = (w - 2 * _pad - (cols - 1) * _gap) / cols;
+    final rowH = (cellW / 7).clamp(11.0, 26.0).toDouble();
+    final monthH = _monthTitleH + 3 + 6 * rowH;
+    final ext = _yearTitleH + (12 ~/ cols) * (monthH + _vGap) + 8;
+    final yearTop = (month.year - calendarStartYear).clamp(0, _yearCount - 1).toInt() * ext;
+    final i = month.month - 1;
+    final x = _pad + (i % cols) * (cellW + _gap);
+    final y = yearTop - (offset ?? yearTop) + _yearTitleH + (i ~/ cols) * (monthH + _vGap) + _monthTitleH + 3;
+    return Rect.fromLTWH(x, y, cellW, 6 * rowH);
+  }
 
   @override
   void initState() {
@@ -183,12 +204,12 @@ class _YearBlock extends StatelessWidget {
     final isThisYear = today.year == year;
     final rows = 12 ~/ cols;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: _YearsGridState._pad),
+      padding: const EdgeInsets.symmetric(horizontal: YearsGridState._pad),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            height: _YearsGridState._yearTitleH,
+            height: YearsGridState._yearTitleH,
             child: Align(
               alignment: Alignment.centerLeft,
               child: Padding(
@@ -208,7 +229,7 @@ class _YearBlock extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (var c = 0; c < cols; c++) ...[
-                  if (c > 0) const SizedBox(width: _YearsGridState._gap),
+                  if (c > 0) const SizedBox(width: YearsGridState._gap),
                   SizedBox(
                     width: cellW,
                     child: _MiniMonth(
@@ -223,7 +244,7 @@ class _YearBlock extends StatelessWidget {
                 ],
               ],
             ),
-            const SizedBox(height: _YearsGridState._vGap),
+            const SizedBox(height: YearsGridState._vGap),
           ],
         ],
       ),
@@ -294,7 +315,7 @@ class _MiniMonth extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            height: _YearsGridState._monthTitleH,
+            height: YearsGridState._monthTitleH,
             child: Align(
               alignment: Alignment.centerLeft,
               child: Padding(
@@ -461,9 +482,9 @@ int weekCount(int ws) {
 
 /// Weeks: one continuous vertical scroll. Every week block has a fixed height so the
 /// scroll offset <-> week index maths stays O(1) over the whole calendar range.
-const double _weekHeadH = 36;
-const double _weekDayH = 112;
-const double _weekBlockH = _weekHeadH + 7 * _weekDayH;
+const double weekHeadH = 36;
+const double weekDayH = 112;
+const double weekBlockH = weekHeadH + 7 * weekDayH;
 
 class WeekPager extends StatefulWidget {
   const WeekPager({super.key, required this.store, required this.onOpenObs});
@@ -487,7 +508,7 @@ class _WeekPagerState extends State<WeekPager> {
     super.initState();
     _ws = store.weekStartsOn;
     _reported = _cursorWeek();
-    _c = ScrollController(initialScrollOffset: _reported * _weekBlockH)..addListener(_onScroll);
+    _c = ScrollController(initialScrollOffset: _reported * weekBlockH)..addListener(_onScroll);
   }
 
   @override
@@ -500,7 +521,7 @@ class _WeekPagerState extends State<WeekPager> {
 
   void _onScroll() {
     if (!_c.hasClients) return;
-    final top = ((_c.offset + _weekBlockH * 0.3) / _weekBlockH).floor().clamp(0, weekCount(_ws) - 1);
+    final top = ((_c.offset + weekBlockH * 0.3) / weekBlockH).floor().clamp(0, weekCount(_ws) - 1);
     if (top == _reported) return;
     _reported = top;
     final cur = fromIso(store.cursor);
@@ -511,7 +532,7 @@ class _WeekPagerState extends State<WeekPager> {
   void _jumpTo(int week) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_c.hasClients) return;
-      _c.jumpTo((week * _weekBlockH).clamp(0.0, _c.position.maxScrollExtent));
+      _c.jumpTo((week * weekBlockH).clamp(0.0, _c.position.maxScrollExtent));
     });
   }
 
@@ -533,7 +554,7 @@ class _WeekPagerState extends State<WeekPager> {
     final ws = _ws;
     return ListView.builder(
       controller: _c,
-      itemExtent: _weekBlockH,
+      itemExtent: weekBlockH,
       itemCount: weekCount(ws),
       itemBuilder: (context, i) => _WeekPage(
         start: weekFromIndex(i, ws),
@@ -554,7 +575,7 @@ String _weekRange(DateTime a, DateTime b, Lang lang) {
 
 /// Observances for the 7 days from [start], taken from the per-month cache instead of
 /// recomputing a range every time a week page rebuilds while swiping.
-List<Observance> _weekObservances(DateTime start, List<CalendarEvent> events) {
+List<Observance> weekObservances(DateTime start, List<CalendarEvent> events) {
   final end = addDays(start, 6);
   final lo = isoOf(start);
   final hi = isoOf(end);
@@ -571,6 +592,63 @@ List<Observance> _weekObservances(DateTime start, List<CalendarEvent> events) {
   return out;
 }
 
+/// The range line ("5 - 11 Dec 2026") on top of a week.
+class WeekHead extends StatelessWidget {
+  const WeekHead({super.key, required this.start, required this.lang, required this.isThisWeek});
+
+  final DateTime start;
+  final Lang lang;
+  final bool isThisWeek;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: weekHeadH,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 6, top: 8),
+          child: Text(
+            _weekRange(start, addDays(start, 6), lang),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isThisWeek ? dayToneColor(context, 'sunday') : cs.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The 7 day rows of the week starting [start], each [weekDayH] high, as the weeks view draws them.
+List<Widget> buildWeekDayRows(AppStore store, DateTime start, ValueChanged<Observance> onOpenObs) {
+  final heads = weekdaysStarting(store.lang, store.weekStartsOn);
+  var items = <Observance>[];
+  try {
+    items = weekObservances(start, store.events);
+  } catch (_) {}
+  final byDay = <String, List<Observance>>{};
+  for (final o in items) {
+    byDay.putIfAbsent(o.date, () => []).add(o);
+  }
+  return [
+    for (var i = 0; i < 7; i++)
+      WeekDayRow(
+        day: addDays(start, i),
+        weekdayLabel: heads[i],
+        items: byDay[isoOf(addDays(start, i))] ?? const [],
+        minHeight: weekDayH - 6,
+        store: store,
+        onOpenObs: onOpenObs,
+      ),
+  ];
+}
+
 class _WeekPage extends StatelessWidget {
   const _WeekPage({required this.start, required this.store, required this.onOpenObs});
 
@@ -585,7 +663,7 @@ class _WeekPage extends StatelessWidget {
     final heads = weekdaysStarting(lang, store.weekStartsOn);
     var items = <Observance>[];
     try {
-      items = _weekObservances(start, store.events);
+      items = weekObservances(start, store.events);
     } catch (_) {}
     final byDay = <String, List<Observance>>{};
     for (final o in items) {
@@ -596,33 +674,15 @@ class _WeekPage extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
       child: Column(
         children: [
-          SizedBox(
-            height: _weekHeadH,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 6, top: 8),
-                child: Text(
-                  _weekRange(start, addDays(start, 6), lang),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: isThisWeek ? dayToneColor(context, 'sunday') : cs.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          WeekHead(start: start, lang: lang, isThisWeek: isThisWeek),
           for (var i = 0; i < 7; i++)
             SizedBox(
-              height: _weekDayH,
-              child: _WeekDayRow(
+              height: weekDayH,
+              child: WeekDayRow(
                 day: addDays(start, i),
                 weekdayLabel: heads[i],
                 items: byDay[isoOf(addDays(start, i))] ?? const [],
-                minHeight: _weekDayH - 6,
+                minHeight: weekDayH - 6,
                 store: store,
                 onOpenObs: onOpenObs,
               ),
@@ -633,8 +693,8 @@ class _WeekPage extends StatelessWidget {
   }
 }
 
-class _WeekDayRow extends StatelessWidget {
-  const _WeekDayRow({
+class WeekDayRow extends StatelessWidget {
+  const WeekDayRow({
     required this.day,
     required this.weekdayLabel,
     required this.items,
@@ -804,6 +864,91 @@ class _ObsChip extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Day: one day in full, the most zoomed-in grid.
+// ---------------------------------------------------------------------------
+
+class DayView extends StatelessWidget {
+  const DayView({super.key, required this.store, required this.onOpenObs});
+
+  final AppStore store;
+  final ValueChanged<Observance> onOpenObs;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final lang = store.lang;
+    final iso = store.cursor;
+    final day = fromIso(iso);
+    final lunar = lunarOf(day);
+    final toneId = dayTone(iso, true);
+    final tone = dayToneColor(context, toneId);
+    final isToday = iso == todayIso();
+    final todayStyle = isToday ? todayColors(context, toneId) : null;
+    var items = <Observance>[];
+    try {
+      items = monthObservances(DateTime(day.year, day.month, 1), store.events)
+          .where((o) => o.date == iso && o.kind != Kind.sil)
+          .toList();
+    } catch (_) {}
+    final lunarText = lang == Lang.en ? lunarLabel(iso, lang) : lunar.lunarDateText;
+    final gregText = lang == Lang.en ? gregorianLabel(day, lang) : lunar.gregorianDateText;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (v.abs() < 250) return;
+        store.goToDate(isoOf(addDays(day, v < 0 ? 1 : -1)));
+      },
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  alignment: Alignment.center,
+                  decoration: todayStyle != null ? BoxDecoration(color: todayStyle.fill, shape: BoxShape.circle) : null,
+                  child: Text(
+                    '${day.day}',
+                    style: TextStyle(fontSize: 40, fontWeight: FontWeight.w600, color: todayStyle?.onFill ?? tone),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(weekdaysFull(lang)[day.weekday % 7], style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 4),
+                      Text(gregText, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+                      const SizedBox(height: 2),
+                      Text(lunarText, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, height: 1.35)),
+                    ],
+                  ),
+                ),
+                if (lunar.isSilDay) const SilMark(size: 20),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: cs.outlineVariant),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              child: Text(t(lang, 'noEventsDay'), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+            )
+          else
+            for (final o in items) ObsRow(item: o, lang: lang, onTap: () => onOpenObs(o)),
+        ],
       ),
     );
   }

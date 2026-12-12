@@ -4,10 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 
-/// The view [steps] levels away from the current one (positive = more zoomed in, negative =
-/// more zoomed out): its key and its widget. Only called for steps inside
-/// `-levelsOut..levelsIn`; may return null.
-typedef ZoomPeek = ({String key, Widget child})? Function(int steps);
+/// The key of the view [steps] levels away from the current one (positive = more zoomed in,
+/// negative = more zoomed out), or null when there is none.
+typedef ZoomPeek = String? Function(int steps);
+
+/// Builds the frame between two neighbouring views. [lower] is the index of the more zoomed-out
+/// one; [t] runs from 0 (that view at rest) to 1 (the next, more zoomed-in view at rest). The
+/// frame has to be made of what is already on screen: the grid resizes into the next grid, the
+/// parts that are new grow in and the parts that go away slide off. No stacked fade.
+typedef MorphBuilder = Widget Function(BuildContext context, Size size, int lower, double t);
 
 /// Lets a pinch detector drive a [ZoomSwitcher] live.
 class ZoomController {
@@ -18,9 +23,8 @@ class ZoomController {
   /// `null` when no pinch is active. Lets UI such as the view menu follow the pinch live.
   final ValueNotifier<int?> liveStep = ValueNotifier<int?>(null);
 
-  /// A pinch began at [focal] (global position). With [smooth] the views follow an eased curve
-  /// instead of the raw fingers (used for the mouse wheel).
-  void start(Offset focal, {bool smooth = false}) => _s?._start(focal, smooth: smooth);
+  /// A pinch (or a Ctrl + wheel burst) began at [focal] (global position).
+  void start(Offset focal) => _s?._start(focal);
 
   /// Cumulative pinch scale since [start]: 1 = unchanged, >1 spread, <1 pinched.
   void update(double scale) => _s?._update(scale);
@@ -29,28 +33,23 @@ class ZoomController {
   void end() => _s?._end();
 }
 
-/// Switches between calendar views: both grids scale in parallel, like the cards of a grid.
+/// Switches between calendar views by morphing one into the next.
 ///
-/// * **Live (pinch):** while [ZoomController] reports a pinch, the views around the current
-///   one (from [peek]) follow the fingers in real time. The pinch is continuous: it is not
-///   capped at one level, so a single pinch can travel through every level (years, month,
-///   full month, week). Each pair of neighbouring levels cross-fades while scaling. Releasing
-///   snaps to the nearest level ([onCommit]); releasing before 30% of a level springs back.
-///   Past the last level in either direction the view stretches against heavy resistance
-///   ([onLimit] fires once when the stop is reached) and eases back smoothly on release.
-/// * **Smooth (menu / tap / Ctrl + wheel):** when [viewKey] changes with no pinch, the old and
-///   the new grid scale at the same time (in parallel, same factor as the pinch) on an eased
-///   curve, the new one fading in over the old one so the view never dips. The Ctrl + wheel
-///   gesture drives the same motion live.
-///
-/// Both views sit in their own [RepaintBoundary], so a frame is only GPU layer transforms.
+/// Nothing is cross-faded: [morph] draws every in-between frame from the grid that is already
+/// on screen. The same frames are used for
+/// * a **pinch / Ctrl + wheel**, which drives the position live, travelling through every level
+///   in one gesture. Releasing snaps to the nearest level ([onCommit]); releasing before 30% of
+///   a level springs back. Past the first or last level the view stretches against heavy
+///   resistance ([onLimit] fires once when the stop is reached);
+/// * a **menu / tap** switch, where [viewKey] changes with no pinch and the morph plays as a
+///   short eased transition, through the levels in between when the views are not neighbours.
 class ZoomSwitcher extends StatefulWidget {
   const ZoomSwitcher({
     super.key,
     required this.viewKey,
-    required this.zoomIn,
-    required this.focus,
+    required this.index,
     required this.child,
+    required this.morph,
     this.controller,
     this.peek,
     this.levelsIn = 0,
@@ -62,13 +61,13 @@ class ZoomSwitcher extends StatefulWidget {
   /// Identifies the current view. A change (without a live pinch) starts a timed transition.
   final String viewKey;
 
-  /// Direction of the change that [viewKey] represents.
-  final bool zoomIn;
+  /// Index of the current view among all the levels, most zoomed-out first.
+  final int index;
 
-  /// Where the scale is anchored for a timed transition starting with this build.
-  final Alignment focus;
-
+  /// The current view at rest.
   final Widget child;
+
+  final MorphBuilder morph;
   final ZoomController? controller;
   final ZoomPeek? peek;
 
@@ -87,9 +86,9 @@ class ZoomSwitcher extends StatefulWidget {
 }
 
 class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMixin {
-  static const _duration = Duration(milliseconds: 300);
+  static const _duration = Duration(milliseconds: 420);
 
-  /// Pinch ratio that equals one level; the layers' scale follows the fingers exactly.
+  /// Pinch ratio that equals one level.
   static const _fullPinch = 1.6;
 
   /// Fraction of a level a release must be past to move on rather than spring back.
@@ -105,8 +104,8 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
 
   late final AnimationController _c = AnimationController(vsync: this, duration: _duration, value: 1)
     ..addStatusListener((s) {
-      if (s == AnimationStatus.completed && _outgoing != null && mounted) {
-        setState(() => _outgoing = null);
+      if (s == AnimationStatus.completed && _from != null && mounted) {
+        setState(() => _from = null);
       }
     });
 
@@ -115,21 +114,16 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
   late final AnimationController _z = AnimationController.unbounded(vsync: this, value: 0);
   late final Listenable _both = Listenable.merge([_c, _z]);
 
-  // Timed transition.
-  Widget? _outgoing;
-  String _outKey = '';
-  bool _zoomIn = true;
-  Alignment _focus = Alignment.center;
+  // Timed transition: the index of the view it started from (null = none running).
+  int? _from;
 
   // Live pinch.
   bool _live = false;
   bool _settling = false;
   bool _suppress = false;
-  bool _smooth = false;
   bool _atLimit = false;
   double _origin = 0;
   int _gen = 0;
-  final _peeks = <int, ({String key, Widget child})?>{};
 
   double get _lo => -widget.levelsOut.toDouble();
   double get _hi => widget.levelsIn.toDouble();
@@ -156,14 +150,11 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
       return;
     }
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
-      _outgoing = null;
+      _from = null;
       _c.value = 1;
       return;
     }
-    _outgoing = old.child;
-    _outKey = old.viewKey;
-    _zoomIn = widget.zoomIn;
-    _focus = widget.focus;
+    _from = old.index;
     _c.forward(from: 0);
   }
 
@@ -196,20 +187,13 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     _gen++;
     _z.stop();
     _live = false;
-    _smooth = false;
     _settling = false;
     _atLimit = false;
     _origin = 0;
-    _peeks.clear();
-    _outgoing = null;
+    _from = null;
     _z.value = 0;
     _c.value = 1;
     _publishStep();
-  }
-
-  ({String key, Widget child})? _peekAt(int step) {
-    if (!_peeks.containsKey(step)) _peeks[step] = widget.peek?.call(step);
-    return _peeks[step];
   }
 
   /// Rubber band: past either end the view only follows the fingers a little, and ever less.
@@ -221,31 +205,19 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     return raw;
   }
 
-  void _start(Offset focal, {bool smooth = false}) {
+  void _start(Offset focal) {
     if (_settling && _suppress) return;
     _c.stop();
     // A spring-back that is still running is picked up where it is, not restarted from zero.
     final carry = _live && _settling ? _z.value : 0.0;
     _gen++;
     _z.stop();
-    var f = Alignment.center;
-    final box = context.findRenderObject();
-    if (box is RenderBox && box.hasSize && !box.size.isEmpty) {
-      final p = box.globalToLocal(focal);
-      f = Alignment(
-        (p.dx / box.size.width * 2 - 1).clamp(-1.0, 1.0).toDouble(),
-        (p.dy / box.size.height * 2 - 1).clamp(-1.0, 1.0).toDouble(),
-      );
-    }
     setState(() {
-      _outgoing = null;
+      _from = null;
       _live = true;
-      _smooth = smooth;
       _settling = false;
       _atLimit = false;
-      _peeks.clear();
       _origin = carry.clamp(_lo, _hi).toDouble();
-      _focus = f;
       _z.value = _origin;
     });
     _publishStep();
@@ -280,7 +252,7 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     final committing = target != 0;
     String? key;
     if (committing) {
-      key = _peekAt(target)?.key;
+      key = widget.peek?.call(target);
       if (key == null) {
         setState(_resetLive);
         return;
@@ -309,84 +281,43 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     });
   }
 
-  /// Both grids scale in parallel: the old one grows (zoom in) or shrinks (zoom out) while the
-  /// new one scales into place, with the same factor per level as the live pinch.
-  ({double scale, double opacity}) _timedValues({required bool incoming, required bool zoomIn, required double v}) {
-    final e = Curves.easeInOutCubic.transform(v);
-    final k = _fullPinch;
-    if (incoming) {
-      return (scale: math.pow(k, zoomIn ? e - 1 : 1 - e).toDouble(), opacity: e);
-    }
-    return (scale: math.pow(k, zoomIn ? e : -e).toDouble(), opacity: 1 - e * e);
-  }
-
-  Widget _layer(Key key, Widget child, double scale, double opacity, {required bool ignore}) {
-    return IgnorePointer(
-      key: key,
-      ignoring: ignore,
-      child: Opacity(
-        opacity: opacity,
-        child: Transform.scale(scale: scale, alignment: _focus, child: child),
-      ),
-    );
-  }
-
-  /// The layers for a live pinch at position [z]. Between two levels both are drawn, with the
-  /// same scale factor so they stay in proportion while the fingers move. Past the first or
-  /// last level only that level is drawn, stretched but fully opaque.
-  ///
-  /// In smooth mode (mouse wheel) the two levels still scale in parallel, but on an eased curve
-  /// and with the new one fading in over the old one, so the view does not dip.
-  List<Widget> _liveLayers(double z) {
-    const k = _fullPinch;
-    Widget layer(int step, double scale, double opacity) {
-      final peeked = step == 0 ? null : _peekAt(step);
-      final child = step == 0 ? widget.child : peeked?.child;
-      if (child == null) return SizedBox.shrink(key: ValueKey('empty$step'));
-      final key = step == 0 ? widget.viewKey : peeked!.key;
-      final single = opacity >= 1 && scale == 1;
-      return _layer(ValueKey(key), RepaintBoundary(child: child), scale, opacity, ignore: !(single && step == 0));
-    }
-
-    final lo = widget.levelsOut == 0 ? 0 : -widget.levelsOut;
-    final hi = widget.levelsIn;
-    if (z >= hi) return [layer(hi, math.pow(k, z - hi).toDouble(), 1)];
-    if (z <= lo) return [layer(lo, math.pow(k, z - lo).toDouble(), 1)];
-    final r = z.roundToDouble();
-    if ((z - r).abs() < _snapEps) return [layer(r.toInt(), 1, 1)];
-    final s = z.floor();
-    final t = z - s;
-    if (_smooth) {
-      final e = Curves.easeInOutCubic.transform(t);
-      return [
-        layer(s, math.pow(k, e).toDouble(), 1 - e * e),
-        layer(s + 1, math.pow(k, e - 1).toDouble(), e),
-      ];
-    }
-    return [
-      layer(s, math.pow(k, t).toDouble(), 1 - t),
-      layer(s + 1, math.pow(k, t - 1).toDouble(), t),
-    ];
+  /// The frame at [pos], a position in view indexes (2.5 = half way from view 2 to view 3).
+  Widget _frame(BuildContext context, Size size, double pos) {
+    final lo = (widget.index - widget.levelsOut).toDouble();
+    final hi = (widget.index + widget.levelsIn).toDouble();
+    if (hi <= lo) return widget.child;
+    final p = pos.clamp(lo, hi).toDouble();
+    var lower = p.floor();
+    if (lower >= hi) lower = hi.toInt() - 1;
+    var t = p - lower;
+    if (t < _snapEps) t = 0;
+    if (t > 1 - _snapEps) t = 1;
+    return widget.morph(context, size, lower, t);
   }
 
   @override
   Widget build(BuildContext context) {
-    final current = RepaintBoundary(child: widget.child);
-    final out = _outgoing == null ? null : RepaintBoundary(child: _outgoing!);
     return ClipRect(
-      child: AnimatedBuilder(
-        animation: _both,
-        builder: (context, _) {
-          if (_live) return Stack(fit: StackFit.expand, children: _liveLayers(_z.value));
-          final v = _c.value;
-          final layers = <Widget>[];
-          if (out != null) {
-            final o = _timedValues(incoming: false, zoomIn: _zoomIn, v: v);
-            layers.add(_layer(ValueKey(_outKey), out, o.scale, o.opacity, ignore: true));
-          }
-          final i = _timedValues(incoming: true, zoomIn: _zoomIn, v: v);
-          layers.add(_layer(ValueKey(widget.viewKey), current, i.scale, i.opacity, ignore: false));
-          return Stack(fit: StackFit.expand, children: layers);
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final size = box.biggest;
+          return AnimatedBuilder(
+            animation: _both,
+            builder: (context, _) {
+              if (_live) {
+                final z = _z.value;
+                final over = z > _hi ? z - _hi : (z < _lo ? _lo - z : 0.0);
+                final f = _frame(context, size, widget.index + z.clamp(_lo, _hi).toDouble());
+                return over > 0 ? Transform.scale(scale: 1 + over * 0.25, child: f) : f;
+              }
+              final from = _from;
+              if (from != null && _c.value < 1) {
+                final e = Curves.easeInOutCubic.transform(_c.value);
+                return _frame(context, size, from + (widget.index - from) * e);
+              }
+              return widget.child;
+            },
+          );
         },
       ),
     );
