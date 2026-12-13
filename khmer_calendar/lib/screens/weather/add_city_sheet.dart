@@ -4,6 +4,7 @@ import '../../i18n.dart';
 import '../../store.dart';
 import '../../weather.dart';
 import '../../widgets/sheet_kit.dart';
+import 'cloud_photo.dart';
 
 
 Future<void> showAddCitySheet(
@@ -67,11 +68,11 @@ Future<void> showAddCitySheet(
                               children: [
                                 for (final c in list)
                                   ListTile(
+                                    key: ValueKey(c.id),
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                                    leading: CircleAvatar(
-                                      backgroundColor: cs.secondaryContainer,
-                                      foregroundColor: cs.onSecondaryContainer,
-                                      child: const Icon(Icons.location_city, size: 20),
+                                    leading: ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: SizedBox(width: 56, height: 56, child: CloudPhoto(city: c)),
                                     ),
                                     title: Text(lang == Lang.en ? c.nameEn : c.name),
                                     subtitle: Text(lang == Lang.en ? c.name : c.nameEn),
