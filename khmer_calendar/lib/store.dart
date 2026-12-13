@@ -123,6 +123,8 @@ class AppStore extends ChangeNotifier {
   bool tomorrowHolidays = true;
   bool tomorrowLunar = true;
   bool notifyDaily = false;
+  bool remindUpdates = true;
+  String updateNotifiedFor = '';
   bool notifySil = true;
   bool notifyPublic = true;
   bool notifyOthers = true;
@@ -188,6 +190,8 @@ class AppStore extends ChangeNotifier {
         tomorrowHolidays = p['tomorrowHolidays'] as bool? ?? true;
         tomorrowLunar = p['tomorrowLunar'] as bool? ?? true;
         notifyDaily = p['notifyDaily'] as bool? ?? false;
+        remindUpdates = p['remindUpdates'] as bool? ?? true;
+        updateNotifiedFor = p['updateNotifiedFor'] as String? ?? '';
         notifySil = p['notifySil'] as bool? ?? true;
         final oldHolidays = p['notifyHolidays'] as bool? ?? true;
         notifyPublic = p['notifyPublic'] as bool? ?? oldHolidays;
@@ -248,6 +252,8 @@ class AppStore extends ChangeNotifier {
         'tomorrowHolidays': tomorrowHolidays,
         'tomorrowLunar': tomorrowLunar,
         'notifyDaily': notifyDaily,
+        'remindUpdates': remindUpdates,
+        'updateNotifiedFor': updateNotifiedFor,
         'notifySil': notifySil,
         'notifyPublic': notifyPublic,
         'notifyOthers': notifyOthers,
@@ -496,6 +502,18 @@ class AppStore extends ChangeNotifier {
     _touch();
   }
 
+  void setRemindUpdates(bool v) {
+    if (remindUpdates == v) return;
+    remindUpdates = v;
+    _touch();
+  }
+
+  void setUpdateNotifiedFor(String v) {
+    if (updateNotifiedFor == v) return;
+    updateNotifiedFor = v;
+    _touch();
+  }
+
   void setNotifyDaily(bool v) {
     if (notifyDaily == v) return;
     notifyDaily = v;
@@ -568,6 +586,8 @@ class AppStore extends ChangeNotifier {
     tomorrowHolidays = true;
     tomorrowLunar = true;
     notifyDaily = false;
+    remindUpdates = true;
+    updateNotifiedFor = '';
     notifySil = true;
     notifyPublic = true;
     notifyOthers = true;

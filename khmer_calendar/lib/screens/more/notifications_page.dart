@@ -43,6 +43,13 @@ class NotificationsPage extends StatelessWidget {
                 child: Column(
                   children: [
                     SwitchListTile(
+                      secondary: const Icon(Icons.system_update_outlined),
+                      title: Text(t(lang, 'remindUpdates')),
+                      subtitle: Text(t(lang, 'remindUpdatesSub')),
+                      value: store.remindUpdates,
+                      onChanged: store.setRemindUpdates,
+                    ),
+                    SwitchListTile(
                       secondary: const Icon(Icons.wb_sunny_outlined),
                       title: Text(t(lang, 'remindDaily')),
                       subtitle: Text(t(lang, 'remindDailySub')),

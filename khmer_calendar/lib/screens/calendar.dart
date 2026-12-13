@@ -32,7 +32,7 @@ class CalendarPage extends StatefulWidget {
 
 class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderStateMixin {
   /// Fixed heights of the parts above the month grid, so the morph knows where the grid sits.
-  static const _lunarH = 40.0;
+  static const _lunarH = 46.0;
   static const _wdH = 24.0;
   static const _gridTop = _lunarH + _wdH + 4;
 
@@ -413,7 +413,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
           Expanded(
             child: Column(
               children: [
-                ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: 1 - grow, child: _lunarLine(cursor, lang))),
+                _lunarLine(cursor, lang),
                 _weekdays(lang),
                 Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 0), child: grid())),
               ],
@@ -441,7 +441,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final w = s.width - 16;
     final rowH = ((w / 7) / 0.88).clamp(44.0, 72.0).toDouble();
     final g0 = rowH * 6;
-    final g1 = s.height - _wdH - 4;
+    final g1 = s.height - _lunarH - _wdH - 4;
     final gh = g0 + (g1 - g0) * grow;
     return ClipRect(
       child: SingleChildScrollView(
@@ -449,7 +449,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: 1 - grow, child: _lunarLine(cursor, lang))),
+            _lunarLine(cursor, lang),
             _weekdays(lang),
             Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 0), child: SizedBox(height: gh, child: grid())),
             ClipRect(
@@ -926,7 +926,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!full) _lunarLine(cursor, lang),
+        _lunarLine(cursor, lang),
         _weekdays(lang),
         track,
       ],

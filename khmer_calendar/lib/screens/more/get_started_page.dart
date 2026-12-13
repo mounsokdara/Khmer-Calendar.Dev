@@ -264,6 +264,14 @@ class _GetStartedPageState extends State<GetStartedPage> {
                       ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.system_update_outlined),
+                        title: Text(t(ui, 'remindUpdates')),
+                        subtitle: Text(t(ui, 'remindUpdatesSub')),
+                        value: widget.store.remindUpdates,
+                        onChanged: busy ? null : (v) => setState(() => widget.store.setRemindUpdates(v)),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
                         secondary: const Icon(Icons.sync),
                         title: Text(t(ui, 'setupAllowBackground')),
                         subtitle: Text(t(ui, 'permBackgroundSub')),

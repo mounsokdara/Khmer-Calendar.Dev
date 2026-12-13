@@ -8,3 +8,5 @@ Khmer Calendar 1.0.5.1
 - Fixed events list disappearing while pinching
 - Events year button follows the scroll
 - Add widget from More
+- New update reminder (popup and notification)
+- Full screen month keeps the date line

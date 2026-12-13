@@ -11,9 +11,12 @@ const currentAppVersion = appVersion;
 const latestReleaseUrl = 'https://github.com/$updateRepo/releases/latest';
 
 class UpdateInfo {
-  const UpdateInfo({required this.version, required this.url});
+  const UpdateInfo({required this.version, required this.url, this.build});
   final String version;
   final String url;
+
+  /// versionCode from version.txt, when known.
+  final int? build;
 }
 
 /// version.txt in the repo is the single source of truth for the latest version:
@@ -35,12 +38,12 @@ Future<UpdateInfo?> checkForAppUpdate() async {
   if (latest == null) return null;
   final c = _compareVersions(latest, currentAppVersion);
   if (c < 0) return null;
+  final code = _parseVersionCode(response.body);
   if (c == 0) {
     // Same version name: only a higher build number (versionCode) counts as an update.
-    final code = _parseVersionCode(response.body);
     if (code == null || code <= theme.appBuildNumber) return null;
   }
-  return UpdateInfo(version: latest, url: latestReleaseUrl);
+  return UpdateInfo(version: latest, url: latestReleaseUrl, build: code);
 }
 
 /// Web: compares against the version deployed on the site itself (no GitHub involved).

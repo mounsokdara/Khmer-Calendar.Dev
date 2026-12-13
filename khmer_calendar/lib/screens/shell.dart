@@ -8,6 +8,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../widgets/overlay_page.dart';
 import 'more/update.dart' show inAppUpdateSupported;
+import 'more/update_reminder.dart' show maybeRemindUpdate;
 import 'more/update_ui.dart' show showPendingUpdateFailure;
 
 class AppShell extends StatelessWidget {
@@ -55,6 +56,9 @@ class _ShellBodyState extends State<_ShellBody> {
   @override
   void initState() {
     super.initState();
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) maybeRemindUpdate(context, widget.store);
+    });
     if (inAppUpdateSupported && !_updateReportChecked) {
       _updateReportChecked = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {

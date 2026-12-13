@@ -60,6 +60,14 @@ NotificationDetails _detailsFor(String channel) {
         priority: Priority.high,
         icon: 'ic_stat_notify',
       ),
+    'updates' => const AndroidNotificationDetails(
+        'khmer_updates',
+        'App updates',
+        channelDescription: 'New version alerts',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        icon: 'ic_stat_notify',
+      ),
     'daily' => const AndroidNotificationDetails(
         'khmer_daily',
         'Daily reminder',
@@ -162,6 +170,21 @@ Future<void> initReminderEngine() async {
     _ready = true;
   } catch (e) {
     debugPrint('reminders init: $e');
+  }
+}
+
+/// Shows one notification right now (used for the new update alert).
+Future<void> showNowNotification(String key, String title, String body, {String channel = 'updates'}) async {
+  if (kIsWeb) {
+    if (webnotify.isBrowserNotificationGranted()) webnotify.showBrowserNotification(title, body, tag: key);
+    return;
+  }
+  await initReminderEngine();
+  if (!_ready) return;
+  try {
+    await _plugin.show(key.hashCode & 0x7fffffff, title, body, _detailsFor(channel));
+  } catch (e) {
+    debugPrint('notice $key: $e');
   }
 }
 
