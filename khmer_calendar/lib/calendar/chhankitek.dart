@@ -149,7 +149,7 @@ const _monthsKm = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេ
 const _khmerDigits = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩'];
 
 const _epoch = 1900;
-// The cursor table is anchored at _epoch but walked backwards for earlier years.
+// The Khmer year starts are anchored at 1 Jan of _epoch and counted forwards and backwards from there.
 const _minYear = 1;
 const _epochMonth = 2;
 const _epochDay = 1;
@@ -167,10 +167,10 @@ final _newYearCache = <int, ({DateTime gregorianStartDate, int totalDays})>{};
 final _vesak16 = <int, DateTime>{};
 final _dayCache = <String, LunarDay>{};
 final _lunarCache = <String, LunarDay>{};
-final _yearCursorCache = <int, ({int month, int day})>{};
+final _lunarYearStarts = <int, int>{};
 final _cwCache = <int, int>{};
 final _yearTypeCache = <int, String>{};
-final _yearTableCache = <int, List<({int month, int day, int length})>>{};
+final _yearTableCache = <int, List<_LunarSlot>>{};
 
 int _mod(int e, int t) => (e % t + t) % t;
 
@@ -308,8 +308,6 @@ int _newYearLengthHint(int e) {
   return _hasDup(n) ? 2 : 1;
 }
 
-bool _isLeapGregorian(int e) => e % 4 == 0 && (e % 100 != 0 || e % 400 == 0);
-int _gregorianLength(int e) => _isLeapGregorian(e) ? 366 : 365;
 int _beOf(int e) => e + 544;
 int _iw(int e) => ((_beOf(e) * 292207 + 499) ~/ 800) + 4;
 int _aw(int e) => (11 * _iw(e) + 25) % 692;
@@ -376,89 +374,96 @@ int _monthLength(int e, int t) {
   return n % 2 == 0 ? _bigMonth : _smallMonth;
 }
 
-int _dayOfYear(DateTime e) => e.difference(DateTime(e.year, 1, 1)).inDays;
+int _dayOfYear(DateTime e) => DateTime.utc(e.year, e.month, e.day).difference(DateTime.utc(e.year, 1, 1)).inDays;
+
+/// Day number of 1 Jan of [year] in the Gregorian calendar (1 Jan of year 1 is 0).
+int _jan1(int year) => 365 * (year - 1) + (year - 1) ~/ 4 - (year - 1) ~/ 100 + (year - 1) ~/ 400;
+
+/// Day number of the first day of the Khmer year [year] (the 1st of the first month).
+///
+/// Every Khmer year has its own length (354, 355 or 384 days), so the starts are counted from the
+/// one known date at [_epoch]. The Khmer year and the Gregorian year are tracked apart: early in a
+/// Gregorian year the date can still belong to the previous Khmer year, and that must not change
+/// the month names and lengths. Works for every year in the calendar range.
+int _lunarYearStart(int year) {
+  final hit = _lunarYearStarts[year];
+  if (hit != null) return hit;
+  if (_lunarYearStarts[_epoch] == null) {
+    var first = _jan1(_epoch) - (_epochDay - 1);
+    for (var m = 1; m < _epochMonth; m += 1) {
+      first -= _monthLength(m, _epoch);
+    }
+    _lunarYearStarts[_epoch] = first;
+    final again = _lunarYearStarts[year];
+    if (again != null) return again;
+  }
+  if (year > _epoch) {
+    var from = year - 1;
+    while (_lunarYearStarts[from] == null) {
+      from -= 1;
+    }
+    for (var y = from; y < year; y += 1) {
+      _lunarYearStarts[y + 1] = _lunarYearStarts[y]! + _yearLength(y);
+    }
+  } else {
+    var from = year + 1;
+    while (_lunarYearStarts[from] == null) {
+      from += 1;
+    }
+    for (var y = from - 1; y >= year; y -= 1) {
+      _lunarYearStarts[y] = _lunarYearStarts[y + 1]! - _yearLength(y);
+    }
+  }
+  return _lunarYearStarts[year]!;
+}
+
+/// The Khmer year, month and day of the day number [day]. [hint] is a Khmer year close to it.
+({int year, int month, int day}) _lunarAt(int day, int hint) {
+  var year = hint;
+  while (_lunarYearStart(year) > day) {
+    year -= 1;
+  }
+  while (_lunarYearStart(year + 1) <= day) {
+    year += 1;
+  }
+  var left = day - _lunarYearStart(year);
+  var month = 1;
+  while (left >= _monthLength(month, year)) {
+    left -= _monthLength(month, year);
+    month += 1;
+  }
+  return (year: year, month: month, day: left + 1);
+}
+
+typedef _LunarSlot = ({String name, int day, int length});
 
 /// One entry per day of the Gregorian [year] (index = day of year, 0-based):
-/// the Khmer month, day-in-month and month length. Built once per year so a
+/// the Khmer month name, day-in-month and month length. Built once per year so a
 /// date lookup is O(1) instead of walking up to 365 days with repeated
 /// leap-year maths on every call.
-List<({int month, int day, int length})> _yearTable(int year) {
+List<_LunarSlot> _yearTable(int year) {
   final hit = _yearTableCache[year];
   if (hit != null) return hit;
-  final start = _cursorOf(year);
+  final start = _lunarAt(_jan1(year), year);
+  var ly = start.year;
   var m = start.month;
   var d = start.day;
-  var len = _monthLength(m, year);
-  final out = <({int month, int day, int length})>[(month: m, day: d, length: len)];
-  for (var k = 0; k < 366; k += 1) {
+  var len = _monthLength(m, ly);
+  final out = <_LunarSlot>[];
+  for (var k = 0; k < 367; k += 1) {
+    out.add((name: _monthName(m, ly), day: d, length: len));
     d += 1;
     if (d > len) {
       d = 1;
-      m = _wrapMonth(m + 1, year);
-      len = _monthLength(m, year);
+      m += 1;
+      if (m > _monthCount(ly)) {
+        m = 1;
+        ly += 1;
+      }
+      len = _monthLength(m, ly);
     }
-    out.add((month: m, day: d, length: len));
   }
   _yearTableCache[year] = out;
-  return out;
-}
-
-({int month, int day}) _cursorOf(int e) {
-  final hit = _yearCursorCache[e];
-  if (hit != null) return hit;
-  if (e < _epoch) {
-    // Walk backwards from the nearest known year: the exact inverse of the forward step below.
-    var t = _epochMonth;
-    var n = _epochDay;
-    var from = _epoch;
-    for (var y = e + 1; y < _epoch; y += 1) {
-      final next = _yearCursorCache[y];
-      if (next != null) {
-        from = y;
-        t = next.month;
-        n = next.day;
-        break;
-      }
-    }
-    for (var r = from - 1; r >= e; r -= 1) {
-      n -= _gregorianLength(r) - _yearLength(r);
-      while (n <= 0) {
-        t = _wrapMonth(t - 1, r);
-        n += _monthLength(t, r);
-      }
-      while (n > _monthLength(t, r)) {
-        n -= _monthLength(t, r);
-        t = _wrapMonth(t + 1, r);
-      }
-      _yearCursorCache[r] = (month: t, day: n);
-    }
-    return _yearCursorCache[e]!;
-  }
-  var t = _epochMonth;
-  var n = _epochDay;
-  var from = _epoch;
-  for (var y = e - 1; y > _epoch; y -= 1) {
-    final prev = _yearCursorCache[y];
-    if (prev != null) {
-      from = y;
-      t = prev.month;
-      n = prev.day;
-      break;
-    }
-  }
-  for (var r = from; r < e; r += 1) {
-    n += _gregorianLength(r) - _yearLength(r);
-    while (n > _monthLength(t, r)) {
-      n -= _monthLength(t, r);
-      t = _wrapMonth(t + 1, r);
-    }
-    while (n <= 0) {
-      t = _wrapMonth(t - 1, r);
-      n += _monthLength(t, r);
-    }
-  }
-  final out = (month: t, day: n);
-  _yearCursorCache[e] = out;
   return out;
 }
 
@@ -466,7 +471,7 @@ List<({int month, int day, int length})> _yearTable(int year) {
   final t = e.year;
   final r = _yearTable(t)[_dayOfYear(e)];
   return (
-    khmerMonth: _monthName(r.month, t),
+    khmerMonth: r.name,
     monthDay: r.day,
     monthLength: r.length,
     yearType: _yearType(t),
@@ -481,7 +486,7 @@ List<({int month, int day, int length})> _yearTable(int year) {
 int _driftDays(int year) => ((year - 2000) * 0.01625).round();
 
 DateTime _locate(int year, String khmerMonth, int monthDay) {
-  final center = DateTime(year, 5, 13).difference(DateTime(year, 1, 1)).inDays + _driftDays(year);
+  final center = DateTime.utc(year, 5, 13).difference(DateTime.utc(year, 1, 1)).inDays + _driftDays(year);
   DateTime? best;
   var bestGap = 1 << 30;
   var n = DateTime(year, 1, 1);

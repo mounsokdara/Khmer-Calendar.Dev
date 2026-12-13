@@ -5,3 +5,4 @@ Khmer Calendar 1.0.5.1
 - Max width on wide screens
 - Shorter, clearer reminder text
 - Fixed: Save with an empty title turns the field red until you type
+- Fixed: lunar dates after year 3148
