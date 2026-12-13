@@ -121,7 +121,7 @@ class _CityDetailPageState extends State<CityDetailPage> {
     Widget stat(IconData icon, String label, String value) => Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(18)),
             child: Column(
               children: [
                 Icon(icon, size: 20, color: cs.primary),
@@ -147,7 +147,7 @@ class _CityDetailPageState extends State<CityDetailPage> {
                 ],
               ),
             ),
-            WxIcon(code: snap.code, size: 44, color: Colors.white, background: Colors.transparent),
+            WxIcon(code: snap.code, size: 44, color: Colors.white, background: Colors.white.withValues(alpha: 0.14)),
           ],
         ),
         const SizedBox(height: 16),
@@ -174,7 +174,7 @@ class _CityDetailPageState extends State<CityDetailPage> {
                 Container(
                   width: 64,
                   margin: const EdgeInsets.only(right: 8),
-                  decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(18)),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(18)),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -195,7 +195,7 @@ class _CityDetailPageState extends State<CityDetailPage> {
         for (final d in snap.daily)
           Container(
             margin: const EdgeInsets.only(bottom: 6),
-            decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(18)),
             child: ListTile(
               leading: Icon(wxMaterialIcon(d.code), color: cs.primary),
               title: Text(d.date),
