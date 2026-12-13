@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 /// Local icon for a WMO weather code (no network needed).
 IconData wxMaterialIcon(int code) {
   if (code == 0) return Icons.wb_sunny;
-  if (code <= 2) return Icons.partly_cloudy_day;
+  if (code <= 2) return Icons.cloud_queue;
   if (code == 3) return Icons.cloud;
   if (code <= 48) return Icons.foggy;
   if (code <= 57) return Icons.grain;
