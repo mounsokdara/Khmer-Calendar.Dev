@@ -222,7 +222,7 @@ List<Observance> rangeObservances(DateTime start, DateTime end, List<CalendarEve
         id: 'sil-$iso',
         date: iso,
         title: 'ថ្ងៃសីល',
-        titleEn: 'Silas day',
+        titleEn: 'Sil day',
         subtitle: '${info.moonDayKhmer}${info.moonStatus} ខែ${info.khmerMonth}',
         subtitleEn: '${info.moonDay} $wax ${monthEn[info.khmerMonth] ?? info.khmerMonth}',
         kind: Kind.sil,

@@ -74,21 +74,8 @@ object PublicHolidayNotify {
         NotifyKit.cancelNote(context, NotifyKit.PUBLIC_ID)
     }
 
-    fun show(context: Context, iso: String = WidgetStore.todayIso()) {
-        if (!WidgetStore.publicOn(context)) return
-        val items = itemsOn(context, LIST, iso)
-        if (items.isEmpty()) return
-        val km = WidgetStore.lang(context) != "en"
-        val names = namesFor(items, km)
-        val kind = if (km) "ថ្ងៃឈប់សម្រាកសាធារណៈ" else "Public holiday"
-        val title = names.firstOrNull()?.ifEmpty { kind } ?: kind
-        val extra = names.drop(1)
-        val body =
-            (extra + kind + WidgetStore.dayDetail(context, iso))
-                .filter { it.isNotEmpty() }
-                .joinToString("\n")
-        NotifyKit.post(context, NotifyKit.PUBLIC_ID, NotifyKit.CHANNEL_PUBLIC, title, body, "day", iso)
-    }
+    /** The sentence notification comes from DayShots; nothing is posted here anymore. */
+    fun show(context: Context, iso: String = WidgetStore.todayIso()) {}
 }
 
 class PublicHolidayReceiver : BroadcastReceiver() {
@@ -140,30 +127,8 @@ object ReligiousHolidayNotify {
         NotifyKit.cancelNote(context, NotifyKit.RELIGIOUS_ID)
     }
 
-    fun show(context: Context, iso: String = WidgetStore.todayIso()) {
-        if (!WidgetStore.religiousOn(context)) return
-        val items = itemsOn(context, LIST, iso)
-        if (items.isEmpty()) return
-        val km = WidgetStore.lang(context) != "en"
-        val names = namesFor(items, km)
-        val kind = if (km) "ថ្ងៃបុណ្យផ្សេងទៀត" else "Other holiday"
-        val title = names.firstOrNull()?.ifEmpty { kind } ?: kind
-        val extra = names.drop(1)
-        val body =
-            (extra + kind + WidgetStore.dayDetail(context, iso))
-                .filter { it.isNotEmpty() }
-                .joinToString("\n")
-        NotifyKit.post(
-            context,
-            NotifyKit.RELIGIOUS_ID,
-            NotifyKit.CHANNEL_RELIGIOUS,
-            title,
-            body,
-            "day",
-            iso,
-            color = RELIGIOUS_BLUE,
-        )
-    }
+    /** The sentence notification comes from DayShots; nothing is posted here anymore. */
+    fun show(context: Context, iso: String = WidgetStore.todayIso()) {}
 }
 
 class ReligiousHolidayReceiver : BroadcastReceiver() {

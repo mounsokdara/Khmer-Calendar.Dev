@@ -80,54 +80,27 @@ object DayShots {
     fun showAt(context: Context, iso: String, hour: Int, minute: Int) {
         if (!WidgetStore.masterNotifyOn(context)) return
         val items = parse(context).filter { it.d == iso && it.h == hour && it.m == minute }
-        if (items.isEmpty()) return
-        val km = WidgetStore.lang(context) != "en"
-        val detail = WidgetStore.dayDetail(context, iso)
-        for ((ch, group) in items.groupBy { it.ch }) {
-            // Today / tomorrow summaries are complete sentences from Flutter: post them as they are.
-            if (ch == "daily" || ch == "tomorrow") {
-                val daily = ch == "daily"
-                NotifyKit.post(
-                    context,
-                    if (daily) NotifyKit.DAILY_ID else NotifyKit.TOMORROW_ID,
-                    if (daily) NotifyKit.CHANNEL_DAILY else NotifyKit.CHANNEL_TASKS,
-                    group.first().title,
-                    group.first().notes,
-                    "day",
-                    iso,
-                )
-                continue
-            }
-            val titles = group.map { it.title }.distinct()
-            val title = titles.first()
-            val kind =
-                when (ch) {
-                    "sil" -> if (km) "ថ្ងៃសីល" else "Silas day"
-                    "public" -> if (km) "ថ្ងៃឈប់សម្រាកសាធារណៈ" else "Public holiday"
-                    "others" -> if (km) "ថ្ងៃបុណ្យផ្សេងទៀត" else "Other holiday"
-                    else -> if (km) "កិច្ចការ" else "Task"
-                }
-            val notes = group.map { it.notes }.filter { it.isNotEmpty() }.distinct()
-            val body =
-                (titles.drop(1) + kind + detail + notes)
-                    .filter { it.isNotEmpty() }
-                    .joinToString("\n")
+        // Every notification is a complete sentence from Flutter (title and text): post it as it is.
+        for (item in items) {
             val channel =
-                when (ch) {
+                when (item.ch) {
+                    "daily" -> NotifyKit.CHANNEL_DAILY
                     "sil" -> NotifyKit.CHANNEL_SIL
                     "public" -> NotifyKit.CHANNEL_PUBLIC
                     "others" -> NotifyKit.CHANNEL_RELIGIOUS
                     else -> NotifyKit.CHANNEL_TASKS
                 }
             val id =
-                when (ch) {
+                when (item.ch) {
+                    "daily" -> NotifyKit.DAILY_ID
+                    "tomorrow" -> NotifyKit.TOMORROW_ID
                     "sil" -> NotifyKit.SIL_ID
                     "public" -> NotifyKit.PUBLIC_ID
                     "others" -> NotifyKit.RELIGIOUS_ID
-                    else -> 8000 + abs(iso.hashCode() xor title.hashCode()) % 1000
+                    else -> 8000 + abs(iso.hashCode() xor item.notes.hashCode()) % 1000
                 }
-            val color = if (ch == "others") OTHERS_BLUE else null
-            NotifyKit.post(context, id, channel, title, body, "day", iso, color = color)
+            val color = if (item.ch == "others") OTHERS_BLUE else null
+            NotifyKit.post(context, id, channel, item.title, item.notes, "day", iso, color = color)
         }
     }
 }

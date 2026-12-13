@@ -54,8 +54,8 @@ NotificationDetails _detailsFor(String channel) {
       ),
     'sil' => const AndroidNotificationDetails(
         'khmer_sil',
-        'Silas days',
-        channelDescription: 'Silas day alerts',
+        'Sil days',
+        channelDescription: 'Sil day alerts',
         importance: Importance.high,
         priority: Priority.high,
         icon: 'ic_stat_notify',

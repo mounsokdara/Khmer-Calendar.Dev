@@ -95,8 +95,39 @@ String _lunarShort(DateTime day, Lang lang) {
   return short.replaceFirst('waxing', 'Kert').replaceFirst('waning', 'Roach');
 }
 
+/// Notification text shared by every reminder.
+/// Title is "Today" or "Tomorrow". Body: the event line, the Sil line, then "<Weekday> is <date>, <lunar day>".
+DayDigest _digestOf(
+  Lang lang,
+  DateTime day, {
+  required bool tomorrow,
+  List<String> names = const [],
+  String clock = '',
+  bool sil = false,
+  bool lunar = true,
+  String extra = '',
+}) {
+  final which = tomorrow ? 'Tomorrow' : 'Today';
+  final lines = <String>[];
+  if (names.isNotEmpty) {
+    final and = t(lang, 'digestAnd');
+    final list = names.length <= 2
+        ? names.join(and)
+        : '${names.take(2).join(', ')}$and${lang == Lang.en ? '${names.length - 2} ' : _khmerDigits('${names.length - 2}')}${t(lang, 'digestMore')}';
+    final at = names.length == 1 && clock.isNotEmpty ? ' ${t(lang, 'digestAt')} ${_digestTime(clock, lang)}' : '';
+    lines.add('${t(lang, 'digest$which${names.length == 1 ? '1' : 'N'}')}$list$at');
+  }
+  if (sil) lines.add(t(lang, 'digestSil${names.isNotEmpty ? 'Also' : ''}$which'));
+  final date = _digestDate(day, lang);
+  final sep = lang == Lang.en ? ', ' : ' ';
+  final weekday = weekdaysFull(lang)[day.weekday % 7];
+  final dayName = lang == Lang.en ? weekday : 'ថ្ងៃ$weekday';
+  lines.add('$dayName${t(lang, 'digestDate$which')}${lunar ? '$date$sep${_lunarShort(day, lang)}' : date}');
+  if (extra.isNotEmpty) lines.add(extra);
+  return DayDigest(t(lang, 'digestTitle$which'), lines.join('\n'));
+}
+
 /// Text for the "today" and "tomorrow" notifications.
-/// Title is the weekday the notification is shown on. Body lists the events, a Sil day line and the date.
 /// Returns null when the day has nothing to report.
 DayDigest? dayDigest(
   AppStore store,
@@ -112,9 +143,7 @@ DayDigest? dayDigest(
   var soleClock = '';
   if (holidays) {
     for (final h in holidayObservancesOn(iso)) {
-      final type = h.holidayType ?? HolidayType.traditional;
-      final tag = type == HolidayType.public ? t(lang, 'digestHoliday') : holidayTypeLabel(type, lang);
-      names.add('${obsTitle(h, lang)} ($tag)');
+      names.add(_holidayName(obsTitle(h, lang), h.holidayType ?? HolidayType.traditional, lang));
     }
   }
   if (tasks) {
@@ -130,24 +159,13 @@ DayDigest? dayDigest(
   }
   final sil = store.notifySil && lunarOf(day).isSilDay;
   if (names.isEmpty && !sil) return null;
+  return _digestOf(lang, day, tomorrow: tomorrow, names: names, clock: soleClock, sil: sil, lunar: lunar);
+}
 
-  final which = tomorrow ? 'Tomorrow' : 'Today';
-  final lines = <String>[];
-  if (names.isNotEmpty) {
-    final and = t(lang, 'digestAnd');
-    final list = names.length <= 2
-        ? names.join(and)
-        : '${names.take(2).join(', ')}$and${lang == Lang.en ? '${names.length - 2} ' : _khmerDigits('${names.length - 2}')}${t(lang, 'digestMore')}';
-    final clock = names.length == 1 && soleClock.isNotEmpty ? ' ${t(lang, 'digestAt')} ${_digestTime(soleClock, lang)}' : '';
-    lines.add('${t(lang, 'digest$which${names.length == 1 ? '1' : 'N'}')}$list$clock');
-  }
-  if (sil) lines.add(t(lang, 'digestSil${names.isNotEmpty ? 'Also' : ''}$which'));
-  final date = _digestDate(day, lang);
-  final sep = lang == Lang.en ? ', ' : ' ';
-  lines.add('${t(lang, 'digestDate$which')}${lunar ? '$date$sep${_lunarShort(day, lang)}' : date}');
-  final shownOn = tomorrow ? addDays(day, -1) : day;
-  final weekday = weekdaysFull(lang)[shownOn.weekday % 7];
-  return DayDigest(lang == Lang.en ? weekday : 'ថ្ងៃ$weekday', lines.join('\n'));
+/// "Pchum Ben (Holiday)". Public holidays get "Holiday", the others their own type.
+String _holidayName(String name, HolidayType type, Lang lang) {
+  final tag = type == HolidayType.public ? t(lang, 'digestHoliday') : holidayTypeLabel(type, lang);
+  return '$name ($tag)';
 }
 
 class DailyReminder extends ReminderKind {
@@ -201,15 +219,11 @@ class SilReminder extends ReminderKind {
       out.add(
         ReminderShot(
           'sil-$iso',
-          t(lang, 'silDay'),
+          t(lang, 'digestTitleToday'),
           '',
           when,
           channel: 'sil',
-          bodyOf: () {
-            final info = lunarOf(d);
-            final phase = silPhaseLabel(info, lang);
-            return '${t(lang, 'silDay')} ($phase)\n${calendarDetail(d, lang)}';
-          },
+          bodyOf: () => _digestOf(lang, d, tomorrow: false, sil: true).body,
         ),
       );
     }
@@ -224,29 +238,40 @@ List<ReminderShot> _holidayShotsFrom(
   String channel,
 ) {
   final lang = store.lang;
-  final out = <ReminderShot>[];
+  final byDay = <String, List<Map<String, String>>>{};
   for (final h in items) {
-    final day = fromIso(h['d']!);
+    byDay.putIfAbsent(h['d']!, () => []).add(h);
+  }
+  final out = <ReminderShot>[];
+  for (final entry in byDay.entries) {
+    final day = fromIso(entry.key);
     final when = DateTime(day.year, day.month, day.day, 8);
     final sameDay = when.year == now.year &&
         when.month == now.month &&
         when.day == now.day;
     if (!when.isAfter(now) && !(_desktopCatchUp && sameDay)) continue;
-    final name = lang == Lang.en ? h['en']! : h['km']!;
-    final type = switch (h['type']) {
-      'public' => HolidayType.public,
-      'international' => HolidayType.international,
-      'traditional' => HolidayType.traditional,
-      _ => HolidayType.religious,
-    };
     out.add(
       ReminderShot(
-        'hol-${h['type']}-${h['d']}-${h['km']}',
-        name,
+        'hol-$channel-${entry.key}',
+        t(lang, 'digestTitleToday'),
         '',
         when,
         channel: channel,
-        bodyOf: () => '${holidayTypeLabel(type, lang)}\n${calendarDetail(day, lang)}',
+        bodyOf: () {
+          final seen = <String>{};
+          final names = <String>[];
+          for (final h in entry.value) {
+            final type = switch (h['type']) {
+              'public' => HolidayType.public,
+              'international' => HolidayType.international,
+              'traditional' => HolidayType.traditional,
+              _ => HolidayType.religious,
+            };
+            final name = _holidayName(lang == Lang.en ? h['en']! : h['km']!, type, lang);
+            if (seen.add(name)) names.add(name);
+          }
+          return _digestOf(lang, day, tomorrow: false, names: names).body;
+        },
       ),
     );
   }
@@ -298,7 +323,8 @@ class TaskReminder extends ReminderKind {
       if (e.done == true) continue;
       final reminder = (e.reminderDate ?? '').trim();
       if (reminder.isNotEmpty) {
-        final shot = _taskShot(store, lang, e, fromIso(reminder), e.reminderTime, now);
+        final shot = _taskShot(store, lang, e, fromIso(reminder), e.reminderTime, now,
+            eventDay: e.date.isEmpty ? null : fromIso(e.date));
         if (shot != null) out.add(shot);
         continue;
       }
@@ -366,8 +392,9 @@ ReminderShot? _taskShot(
   CalendarEvent e,
   DateTime day,
   String? clock,
-  DateTime now,
-) {
+  DateTime now, {
+  DateTime? eventDay,
+}) {
   var hour = 8;
   var minute = 0;
   final tm = clock ?? '';
@@ -385,16 +412,26 @@ ReminderShot? _taskShot(
   }
   final time = '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
   final notes = (e.notes ?? '').trim();
+  // A reminder set before the task day reads "Tomorrow's event ..." or names the date.
+  final target = eventDay ?? day;
+  final gap = DateTime(target.year, target.month, target.day).difference(DateTime(day.year, day.month, day.day)).inDays;
+  final tomorrow = gap == 1;
   return ReminderShot(
     'task-${e.id}-${isoOf(day)}-$time',
-    e.title,
-    notes,
+    t(lang, tomorrow ? 'digestTitleTomorrow' : 'digestTitleToday'),
+    '',
     when,
     channel: 'tasks',
     bodyOf: () {
-      final lines = <String>[t(lang, 'notifyTaskKind'), calendarDetail(day, lang), time];
-      if (notes.isNotEmpty) lines.add(notes);
-      return lines.join('\n');
+      final far = gap != 0 && !tomorrow ? ' ${t(lang, 'digestOn')}${_digestDate(target, lang)}' : '';
+      return _digestOf(
+        lang,
+        tomorrow ? target : day,
+        tomorrow: tomorrow,
+        names: ['${e.title} (${t(lang, 'task')})$far'],
+        clock: e.allDay == true ? '' : (e.startTime ?? ''),
+        extra: notes,
+      ).body;
     },
   );
 }
@@ -550,7 +587,8 @@ List<Map<String, dynamic>> notifyItemsOf(AppStore store) {
         'ch': shot.channel,
         'title': shot.title,
       };
-      if (shot.body.isNotEmpty) row['notes'] = shot.body;
+      final text = shot.resolveBody();
+      if (text.isNotEmpty) row['notes'] = text;
       out.add(row);
     }
   }
