@@ -72,7 +72,7 @@ Future<void> showAddCitySheet(
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                                     leading: ClipRRect(
                                       borderRadius: BorderRadius.circular(12),
-                                      child: SizedBox(width: 56, height: 56, child: CloudPhoto(city: c)),
+                                      child: SizedBox(width: 56, height: 56, child: CloudPhoto(city: c, small: true)),
                                     ),
                                     title: Text(lang == Lang.en ? c.nameEn : c.name),
                                     subtitle: Text(lang == Lang.en ? c.name : c.nameEn),

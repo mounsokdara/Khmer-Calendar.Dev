@@ -208,27 +208,33 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
               ],
             ),
       bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: saving ? null : () => widget.pinOnSave ? Navigator.of(context).pop() : SystemNavigator.pop(),
-                  child: Text(tr('wcCancel')),
-                ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: listBoxConstraints(),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: saving ? null : () => widget.pinOnSave ? Navigator.of(context).pop() : SystemNavigator.pop(),
+                      child: Text(tr('wcCancel')),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      onPressed: (!loaded || saving) ? null : _save,
+                      child: saving
+                          ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          : Text(tr('wcSave')),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: FilledButton(
-                  onPressed: (!loaded || saving) ? null : _save,
-                  child: saving
-                      ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Text(tr('wcSave')),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -162,9 +163,40 @@ const _wikiHeaders = {
 };
 
 final _photoMem = <String, String?>{};
+final _photoJobs = <String, Future<String?>>{};
+var _photoBusy = 0;
+final _photoWaiting = <Completer<void>>[];
 
 /// Forgets the city photo addresses kept in memory; they are looked up again when needed.
-void clearWeatherMemoryCache() => _photoMem.clear();
+void clearWeatherMemoryCache() {
+  _photoMem.clear();
+  _photoJobs.clear();
+}
+
+/// Keeps at most 4 photo lookups running, so a long city list does not flood the network.
+Future<void> _photoSlot() async {
+  if (_photoBusy < 4) {
+    _photoBusy++;
+    return;
+  }
+  final turn = Completer<void>();
+  _photoWaiting.add(turn);
+  await turn.future;
+}
+
+void _photoFree() {
+  if (_photoWaiting.isNotEmpty) {
+    _photoWaiting.removeAt(0).complete();
+  } else {
+    _photoBusy--;
+  }
+}
+
+/// Small version of a Wikimedia thumbnail address, used for list previews.
+String photoThumbUrl(String url, {int width = 250}) {
+  if (!url.contains('/thumb/')) return url;
+  return url.replaceFirst(RegExp(r'/\d+px-'), '/${width}px-');
+}
 
 
 
@@ -284,9 +316,14 @@ Future<String?> _photoFromWikipedia(City city) async {
   return src;
 }
 
-Future<String?> cityPhotoUrl(City city) async {
+Future<String?> cityPhotoUrl(City city) {
   final cached = _photoMem[city.id];
-  if (cached != null) return cached;
+  if (cached != null) return Future<String?>.value(cached);
+  return _photoJobs.putIfAbsent(city.id, () => _photoLoad(city));
+}
+
+Future<String?> _photoLoad(City city) async {
+  await _photoSlot();
   String? url;
   try {
     final fixed = _photoOverrides[city.id];
@@ -294,8 +331,15 @@ Future<String?> cityPhotoUrl(City city) async {
     url ??= await _photoFromSearch(city);
     url ??= await _photoFromGeosearch(city);
     url ??= await _photoFromWikipedia(city);
-  } catch (_) {}
-  if (url != null) _photoMem[city.id] = url;
+  } catch (_) {
+  } finally {
+    _photoFree();
+  }
+  if (url != null) {
+    _photoMem[city.id] = url;
+  } else {
+    _photoJobs.remove(city.id);
+  }
   return url;
 }
 

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../i18n.dart';
 import '../../store.dart';
+import '../../theme.dart';
 import '../../widgets/overlay_page.dart';
 
 class ToolsPage extends StatelessWidget {
@@ -22,6 +23,7 @@ class ToolsPage extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             children: [
               ContentWidth(
+                maxWidth: listMaxWidth,
                 child: Material(
                   color: cs.surfaceContainer,
                   borderRadius: BorderRadius.circular(16),
