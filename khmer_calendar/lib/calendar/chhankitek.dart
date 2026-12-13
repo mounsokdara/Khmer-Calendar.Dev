@@ -512,7 +512,7 @@ DateTime _locate(int year, String khmerMonth, int monthDay) {
 ({String khmerMonth, int monthDay}) _newYearAnchor(int e) {
   final t = _ow(e);
   if (t >= 6) {
-    return (khmerMonth: 'ចេត្រ', monthDay: t + (_cw(e - 1) == 3 ? 1 : 0));
+    return (khmerMonth: 'ចេត្រ', monthDay: t + (_cw(e - 1) == 3 && _aw(e) != 0 ? 1 : 0));
   }
   return (khmerMonth: 'ពិសាខ', monthDay: t + 1);
 }
