@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../i18n.dart';
 import '../../theme.dart';
@@ -80,32 +81,43 @@ class _CityDetailPageState extends State<CityDetailPage> {
         backgroundColor: bg,
         body: CustomScrollView(
           slivers: [
-            SliverAppBar(
-              pinned: true,
-              expandedHeight: 240,
-              backgroundColor: bg,
-              surfaceTintColor: Colors.transparent,
-              foregroundColor: cs.onSurface,
-              title: Text(km ? city.name : city.nameEn),
-              flexibleSpace: FlexibleSpaceBar(
-                collapseMode: CollapseMode.parallax,
-                background: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    CloudPhoto(city: city),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: const [0.5, 1],
-                          colors: [Colors.transparent, bg],
+            SliverLayoutBuilder(
+              builder: (context, sliver) {
+                // White over the photo, theme color once the bar has collapsed.
+                final onPhoto = sliver.scrollOffset < 240 - kToolbarHeight - MediaQuery.paddingOf(context).top;
+                return SliverAppBar(
+                  pinned: true,
+                  expandedHeight: 240,
+                  backgroundColor: bg,
+                  surfaceTintColor: Colors.transparent,
+                  foregroundColor: onPhoto ? Colors.white : cs.onSurface,
+                  systemOverlayStyle: onPhoto ? SystemUiOverlayStyle.light : null,
+                  title: Text(
+                    km ? city.name : city.nameEn,
+                    style: TextStyle(color: onPhoto ? Colors.white : cs.onSurface),
+                  ),
+                  flexibleSpace: FlexibleSpaceBar(
+                    collapseMode: CollapseMode.parallax,
+                    background: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        CloudPhoto(city: city),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              // Dark shade at the top keeps the white title readable on any photo.
+                              stops: const [0, 0.4, 0.5, 1],
+                              colors: [Colors.black54, Colors.transparent, Colors.transparent, bg],
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
             SliverToBoxAdapter(
               child: SafeArea(
