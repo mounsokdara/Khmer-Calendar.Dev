@@ -13,6 +13,7 @@
 - Max width on wide screens: settings, week, day, years, tasks, tools, licenses, changelog, weather and the widget editor.
 - Add city: photo previews load one small image at a time, so the list stays smooth.
 - Years grid: month cells stay close to square.
+- Notifications: the event is now the title. No more repeated "Today" or "Tomorrow" title.
 - Full screen month keeps the Khmer date and date line. It no longer hides or cuts the second line.
 - Weather list: 1 or 2 columns, centered.
 - Notifications: today, tomorrow, Sil day, holiday and task reminders all use the same short sentences. The title is Today or Tomorrow. The last line gives the weekday, the date and the lunar day, for example "Sunday 13 Dec, 2026, 4 Kert Kadek". Nothing is sent on empty days.

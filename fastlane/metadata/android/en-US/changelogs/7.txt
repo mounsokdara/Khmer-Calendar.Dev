@@ -6,3 +6,4 @@ Khmer Calendar 1.0.5.1
 - Years grid with square months
 - Full screen month keeps the date line
 - Add widget from More
+- Notifications: event as title, no repeated text

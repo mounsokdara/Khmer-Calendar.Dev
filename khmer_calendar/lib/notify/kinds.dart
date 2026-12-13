@@ -96,7 +96,8 @@ String _lunarShort(DateTime day, Lang lang) {
 }
 
 /// Notification text shared by every reminder.
-/// Title is "Today" or "Tomorrow". Body: the event line, the Sil line, then "<Weekday> <date>, <lunar day>".
+/// Title is the first detail line (the event line, or the Sil line when there is no event).
+/// Body: the rest, ending with "<Weekday> <date>, <lunar day>". No generic "Today" title.
 DayDigest _digestOf(
   Lang lang,
   DateTime day, {
@@ -124,7 +125,7 @@ DayDigest _digestOf(
   final dayName = lang == Lang.en ? weekday : 'ថ្ងៃ$weekday';
   lines.add('$dayName ${lunar ? '$date$sep${_lunarShort(day, lang)}' : date}');
   if (extra.isNotEmpty) lines.add(extra);
-  return DayDigest(t(lang, 'digestTitle$which'), lines.join('\n'));
+  return DayDigest(lines.first, lines.skip(1).join('\n'));
 }
 
 /// Text for the "today" and "tomorrow" notifications.
@@ -219,7 +220,7 @@ class SilReminder extends ReminderKind {
       out.add(
         ReminderShot(
           'sil-$iso',
-          t(lang, 'digestTitleToday'),
+          _digestOf(lang, d, tomorrow: false, sil: true).title,
           '',
           when,
           channel: 'sil',
@@ -250,28 +251,30 @@ List<ReminderShot> _holidayShotsFrom(
         when.month == now.month &&
         when.day == now.day;
     if (!when.isAfter(now) && !(_desktopCatchUp && sameDay)) continue;
+    DayDigest digest() {
+      final seen = <String>{};
+      final names = <String>[];
+      for (final h in entry.value) {
+        final type = switch (h['type']) {
+          'public' => HolidayType.public,
+          'international' => HolidayType.international,
+          'traditional' => HolidayType.traditional,
+          _ => HolidayType.religious,
+        };
+        final name = _holidayName(lang == Lang.en ? h['en']! : h['km']!, type, lang);
+        if (seen.add(name)) names.add(name);
+      }
+      return _digestOf(lang, day, tomorrow: false, names: names);
+    }
+
     out.add(
       ReminderShot(
         'hol-$channel-${entry.key}',
-        t(lang, 'digestTitleToday'),
+        digest().title,
         '',
         when,
         channel: channel,
-        bodyOf: () {
-          final seen = <String>{};
-          final names = <String>[];
-          for (final h in entry.value) {
-            final type = switch (h['type']) {
-              'public' => HolidayType.public,
-              'international' => HolidayType.international,
-              'traditional' => HolidayType.traditional,
-              _ => HolidayType.religious,
-            };
-            final name = _holidayName(lang == Lang.en ? h['en']! : h['km']!, type, lang);
-            if (seen.add(name)) names.add(name);
-          }
-          return _digestOf(lang, day, tomorrow: false, names: names).body;
-        },
+        bodyOf: () => digest().body,
       ),
     );
   }
@@ -416,23 +419,25 @@ ReminderShot? _taskShot(
   final target = eventDay ?? day;
   final gap = DateTime(target.year, target.month, target.day).difference(DateTime(day.year, day.month, day.day)).inDays;
   final tomorrow = gap == 1;
+  DayDigest digest() {
+    final far = gap != 0 && !tomorrow ? ' ${t(lang, 'digestOn')}${_digestDate(target, lang)}' : '';
+    return _digestOf(
+      lang,
+      tomorrow ? target : day,
+      tomorrow: tomorrow,
+      names: ['${e.title} (${t(lang, 'task')})$far'],
+      clock: e.allDay == true ? '' : (e.startTime ?? ''),
+      extra: notes,
+    );
+  }
+
   return ReminderShot(
     'task-${e.id}-${isoOf(day)}-$time',
-    t(lang, tomorrow ? 'digestTitleTomorrow' : 'digestTitleToday'),
+    digest().title,
     '',
     when,
     channel: 'tasks',
-    bodyOf: () {
-      final far = gap != 0 && !tomorrow ? ' ${t(lang, 'digestOn')}${_digestDate(target, lang)}' : '';
-      return _digestOf(
-        lang,
-        tomorrow ? target : day,
-        tomorrow: tomorrow,
-        names: ['${e.title} (${t(lang, 'task')})$far'],
-        clock: e.allDay == true ? '' : (e.startTime ?? ''),
-        extra: notes,
-      ).body;
-    },
+    bodyOf: () => digest().body,
   );
 }
 
