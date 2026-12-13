@@ -20,6 +20,7 @@
 ## Fixed:
 - Week zoom jumped to a different width on wide screens.
 - Events list disappeared while pinching the calendar on wide screens.
+- Events: the year button now follows the list while you scroll.
 - Sil day, holiday and task notifications showed an older layout with a repeated title.
 - English text said Silas day instead of Sil day.
 - Add city: photo previews stayed empty or reloaded while typing in the search box.

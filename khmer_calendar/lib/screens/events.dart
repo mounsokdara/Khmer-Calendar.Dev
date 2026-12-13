@@ -66,6 +66,59 @@ class _EventsBodyState extends State<_EventsBody> {
   List<CalendarEvent>? _cacheEvents;
   final _cache = <int, Map<String, List<Observance>>>{};
 
+  /// Year shown on the year button. It follows the list while scrolling.
+  late final ValueNotifier<int> _shownYear = ValueNotifier<int>(_anchor);
+  String _shownKey = '';
+  String _viewKeyNow = '';
+  final _viewBox = GlobalKey();
+  final _probes = <int, BuildContext>{};
+  var _syncQueued = false;
+
+  @override
+  void dispose() {
+    _shownYear.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth == 0 && (n is ScrollUpdateNotification || n is ScrollEndNotification) && !_syncQueued) {
+      _syncQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncYear());
+    }
+    return false;
+  }
+
+  /// Finds the year block at the top of the list and shows its year on the button.
+  void _syncYear() {
+    _syncQueued = false;
+    if (!mounted) return;
+    final view = _viewBox.currentContext?.findRenderObject();
+    if (view is! RenderBox || !view.attached || !view.hasSize) return;
+    final top = view.localToGlobal(Offset.zero).dy + 1;
+    int? atTop;
+    var atTopY = double.negativeInfinity;
+    int? first;
+    var firstY = double.infinity;
+    _probes.forEach((year, ctx) {
+      if (!ctx.mounted) return;
+      final box = ctx.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return;
+      final y = box.localToGlobal(Offset.zero).dy;
+      if (y <= top && y + box.size.height > top && y > atTopY) {
+        atTop = year;
+        atTopY = y;
+      }
+      if (y < firstY) {
+        first = year;
+        firstY = y;
+      }
+    });
+    final year = atTop ?? first;
+    if (year == null) return;
+    _shownKey = _viewKeyNow;
+    if (_shownYear.value != year) _shownYear.value = year;
+  }
+
   Map<String, List<Observance>> _yearGroups(String filter, int year) {
     if (_cacheFilter != filter || !identical(_cacheEvents, store.events)) {
       _cache.clear();
@@ -158,6 +211,7 @@ class _EventsBodyState extends State<_EventsBody> {
     final done = store.events.where((e) => e.done == true).toList();
     final wide = MediaQuery.sizeOf(context).width >= mediumBreak;
     final xl = MediaQuery.sizeOf(context).width >= xlBreak;
+    _viewKeyNow = '$filter-$_anchor';
 
     return Column(
       children: [
@@ -167,16 +221,24 @@ class _EventsBodyState extends State<_EventsBody> {
             children: [
               Expanded(child: Text(t(lang, 'events'), style: Theme.of(context).textTheme.headlineSmall)),
               if (!isTask)
-                TextButton.icon(
-                  onPressed: () async {
-                    final pick = await showYearWheel(context, lang: lang, year: _anchor);
-                    if (pick == null || !mounted) return;
-                    final cur = fromIso(store.cursor);
-                    setState(() => _anchor = pick);
-                    store.setCursor(isoOf(DateTime(pick, cur.month, 1)));
+                ValueListenableBuilder<int>(
+                  valueListenable: _shownYear,
+                  builder: (context, shown, _) {
+                    final year = _shownKey == _viewKeyNow ? shown : _anchor;
+                    return TextButton.icon(
+                      onPressed: () async {
+                        final pick = await showYearWheel(context, lang: lang, year: year);
+                        if (pick == null || !mounted) return;
+                        final cur = fromIso(store.cursor);
+                        setState(() => _anchor = pick);
+                        _shownKey = '$filter-$pick';
+                        _shownYear.value = pick;
+                        store.setCursor(isoOf(DateTime(pick, cur.month, 1)));
+                      },
+                      icon: const Icon(Icons.expand_more),
+                      label: Text('$year'),
+                    );
                   },
-                  icon: const Icon(Icons.expand_more),
-                  label: Text('$_anchor'),
                 ),
               if (isTask || filter == 'all')
                 IconButton(
@@ -191,20 +253,26 @@ class _EventsBodyState extends State<_EventsBody> {
         const SizedBox(height: 4),
         Expanded(
           child: !isTask
-              ? CustomScrollView(
-                  key: ValueKey('$filter-$_anchor'),
-                  center: _centerKey,
-                  slivers: [
-                    SliverList.builder(
-                      itemCount: _anchor - calendarStartYear,
-                      itemBuilder: (c, i) => _yearBlock(c, _anchor - 1 - i, filter, wide, xl),
+              ? SizedBox.expand(
+                  key: _viewBox,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _onScroll,
+                    child: CustomScrollView(
+                      key: ValueKey('$filter-$_anchor'),
+                      center: _centerKey,
+                      slivers: [
+                        SliverList.builder(
+                          itemCount: _anchor - calendarStartYear,
+                          itemBuilder: (c, i) => _YearProbe(year: _anchor - 1 - i, registry: _probes, child: _yearBlock(c, _anchor - 1 - i, filter, wide, xl)),
+                        ),
+                        SliverList.builder(
+                          key: _centerKey,
+                          itemCount: calendarEndYear - _anchor + 1,
+                          itemBuilder: (c, i) => _YearProbe(year: _anchor + i, registry: _probes, child: _yearBlock(c, _anchor + i, filter, wide, xl)),
+                        ),
+                      ],
                     ),
-                    SliverList.builder(
-                      key: _centerKey,
-                      itemCount: calendarEndYear - _anchor + 1,
-                      itemBuilder: (c, i) => _yearBlock(c, _anchor + i, filter, wide, xl),
-                    ),
-                  ],
+                  ),
                 )
               : ListView(
                   padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: listMaxWidth, base: const EdgeInsets.only(bottom: 16)),
@@ -299,4 +367,41 @@ class _EventsBodyState extends State<_EventsBody> {
       ],
     );
   }
+}
+
+/// Lets the events list find which year block is at the top while scrolling.
+class _YearProbe extends StatefulWidget {
+  const _YearProbe({required this.year, required this.registry, required this.child});
+  final int year;
+  final Map<int, BuildContext> registry;
+  final Widget child;
+
+  @override
+  State<_YearProbe> createState() => _YearProbeState();
+}
+
+class _YearProbeState extends State<_YearProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.registry[widget.year] = context;
+  }
+
+  @override
+  void didUpdateWidget(_YearProbe oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.year != widget.year) {
+      if (identical(oldWidget.registry[oldWidget.year], context)) oldWidget.registry.remove(oldWidget.year);
+      widget.registry[widget.year] = context;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (identical(widget.registry[widget.year], context)) widget.registry.remove(widget.year);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
