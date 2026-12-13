@@ -60,17 +60,43 @@ class DayDigest {
   final String body;
 }
 
-/// Lunar part of the date line, e.g. "15 waxing Kadek".
+String _khmerDigits(String s) => s.replaceAllMapped(RegExp(r'[0-9]'), (m) => '០១២៣៤៥៦៧៨៩'[int.parse(m[0]!)]);
+
+/// "3:00 PM" or "៣:០០ រសៀល".
+String _digestTime(String hhmm, Lang lang) {
+  if (lang == Lang.en) return formatTime12(hhmm);
+  final hour = int.tryParse(hhmm.split(':').first) ?? 0;
+  final part = hour < 4 || hour >= 21
+      ? 'យប់'
+      : hour < 12
+          ? 'ព្រឹក'
+          : hour == 12
+              ? 'ថ្ងៃត្រង់'
+              : hour < 18
+                  ? 'រសៀល'
+                  : 'ល្ងាច';
+  return '${_khmerDigits(formatTime12(hhmm).split(' ').first)} $part';
+}
+
+/// "14 Dec 2026" or "១៤ ធ្នូ ២០២៦".
+String _digestDate(DateTime day, Lang lang) {
+  final month = monthsOf(lang)[day.month - 1];
+  if (lang == Lang.en) return '${day.day} ${month.substring(0, 3)} ${day.year}';
+  return _khmerDigits('${day.day} $month ${day.year}');
+}
+
+/// Lunar day, e.g. "15 Kadek", "4 Kert Kadek" or "១៥កើត".
 String _lunarShort(DateTime day, Lang lang) {
   final info = lunarOf(day);
-  if (lang != Lang.en) return '${info.moonDayKhmer}${info.moonStatus} ខែ${info.khmerMonth}';
+  if (lang != Lang.en) return '${info.moonDayKhmer}${info.moonStatus}';
   final full = lunarLabel(isoOf(day), lang).split(' · ').first;
-  final space = full.indexOf(' ');
-  return space < 0 ? full : full.substring(space + 1);
+  final short = full.substring(full.indexOf(' ') + 1);
+  if (short.startsWith('15 waxing ')) return short.replaceFirst(' waxing', '');
+  return short.replaceFirst('waxing', 'Kert').replaceFirst('waning', 'Roach');
 }
 
 /// Text for the "today" and "tomorrow" notifications.
-/// Title is the weekday. Body lists the events, a Sil day line and the date.
+/// Title is the weekday the notification is shown on. Body lists the events, a Sil day line and the date.
 /// Returns null when the day has nothing to report.
 DayDigest? dayDigest(
   AppStore store,
@@ -86,7 +112,9 @@ DayDigest? dayDigest(
   var soleClock = '';
   if (holidays) {
     for (final h in holidayObservancesOn(iso)) {
-      names.add('${obsTitle(h, lang)} (${holidayTypeLabel(h.holidayType ?? HolidayType.traditional, lang)})');
+      final type = h.holidayType ?? HolidayType.traditional;
+      final tag = type == HolidayType.public ? t(lang, 'digestHoliday') : holidayTypeLabel(type, lang);
+      names.add('${obsTitle(h, lang)} ($tag)');
     }
   }
   if (tasks) {
@@ -109,14 +137,17 @@ DayDigest? dayDigest(
     final and = t(lang, 'digestAnd');
     final list = names.length <= 2
         ? names.join(and)
-        : '${names.take(2).join(', ')}$and${names.length - 2} ${t(lang, 'digestMore')}';
-    final clock = names.length == 1 && soleClock.isNotEmpty ? ' ${t(lang, 'digestAt')} ${formatTime12(soleClock)}' : '';
+        : '${names.take(2).join(', ')}$and${lang == Lang.en ? '${names.length - 2} ' : _khmerDigits('${names.length - 2}')}${t(lang, 'digestMore')}';
+    final clock = names.length == 1 && soleClock.isNotEmpty ? ' ${t(lang, 'digestAt')} ${_digestTime(soleClock, lang)}' : '';
     lines.add('${t(lang, 'digest$which${names.length == 1 ? '1' : 'N'}')}$list$clock');
   }
   if (sil) lines.add(t(lang, 'digestSil${names.isNotEmpty ? 'Also' : ''}$which'));
-  final date = gregorianLabel(day, lang);
-  lines.add('${t(lang, 'digestDate$which')}${lunar ? '$date, ${_lunarShort(day, lang)}' : date}');
-  return DayDigest(weekdaysFull(lang)[day.weekday % 7], lines.join('\n'));
+  final date = _digestDate(day, lang);
+  final sep = lang == Lang.en ? ', ' : ' ';
+  lines.add('${t(lang, 'digestDate$which')}${lunar ? '$date$sep${_lunarShort(day, lang)}' : date}');
+  final shownOn = tomorrow ? addDays(day, -1) : day;
+  final weekday = weekdaysFull(lang)[shownOn.weekday % 7];
+  return DayDigest(lang == Lang.en ? weekday : 'ថ្ងៃ$weekday', lines.join('\n'));
 }
 
 class DailyReminder extends ReminderKind {
@@ -130,20 +161,15 @@ class DailyReminder extends ReminderKind {
 
   @override
   List<ReminderShot> collect(AppStore store, DateTime now) {
-    final today7 = DateTime(now.year, now.month, now.day, 7);
-    var when = today7;
-    if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
     final out = <ReminderShot>[];
-    // Windows / Linux: if the PC was off or asleep at 7:00, still show today's
-    // digest once when the app comes back (like Android's morning notification).
-    if (_desktopCatchUp && !today7.isAfter(now)) {
-      final d = dayDigest(store, today7, tomorrow: false);
-      if (d != null) {
-        out.add(ReminderShot('daily-${isoOf(today7)}', d.title, d.body, today7, channel: 'daily'));
-      }
-    }
-    final d = dayDigest(store, when, tomorrow: false);
-    if (d != null) {
+    final first = DateTime(now.year, now.month, now.day);
+    for (var i = 0; i <= 45; i++) {
+      final day = addDays(first, i);
+      final when = DateTime(day.year, day.month, day.day, 7);
+      // Windows / Linux: if the PC was off or asleep at 7:00, still show today's digest once.
+      if (!when.isAfter(now) && !(_desktopCatchUp && i == 0)) continue;
+      final d = dayDigest(store, when, tomorrow: false);
+      if (d == null) continue;
       out.add(ReminderShot('daily-${isoOf(when)}', d.title, d.body, when, channel: 'daily'));
     }
     return out;
@@ -325,7 +351,7 @@ class TomorrowReminder extends ReminderKind {
           d.title,
           d.body,
           when,
-          channel: 'tasks',
+          channel: 'tomorrow',
           bodyOf: () => digestOf(target)?.body ?? d.body,
         ),
       );
@@ -515,7 +541,6 @@ List<Map<String, dynamic>> notifyItemsOf(AppStore store) {
   final now = DateTime.now();
   final out = <Map<String, dynamic>>[];
   for (final kind in reminderKinds) {
-    if (kind is DailyReminder) continue;
     if (!kind.enabled(store)) continue;
     for (final shot in kind.collect(store, now)) {
       final row = <String, dynamic>{

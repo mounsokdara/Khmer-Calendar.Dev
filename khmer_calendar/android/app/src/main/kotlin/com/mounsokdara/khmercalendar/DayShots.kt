@@ -84,6 +84,20 @@ object DayShots {
         val km = WidgetStore.lang(context) != "en"
         val detail = WidgetStore.dayDetail(context, iso)
         for ((ch, group) in items.groupBy { it.ch }) {
+            // Today / tomorrow summaries are complete sentences from Flutter: post them as they are.
+            if (ch == "daily" || ch == "tomorrow") {
+                val daily = ch == "daily"
+                NotifyKit.post(
+                    context,
+                    if (daily) NotifyKit.DAILY_ID else NotifyKit.TOMORROW_ID,
+                    if (daily) NotifyKit.CHANNEL_DAILY else NotifyKit.CHANNEL_TASKS,
+                    group.first().title,
+                    group.first().notes,
+                    "day",
+                    iso,
+                )
+                continue
+            }
             val titles = group.map { it.title }.distinct()
             val title = titles.first()
             val kind =

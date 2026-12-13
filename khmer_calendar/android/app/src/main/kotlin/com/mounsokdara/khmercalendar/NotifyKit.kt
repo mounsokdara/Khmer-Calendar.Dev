@@ -20,6 +20,7 @@ object NotifyKit {
     const val SIL_ID = 1002
     const val PUBLIC_ID = 1003
     const val RELIGIOUS_ID = 1004
+    const val TOMORROW_ID = 1006
     const val DAILY_REQ = 41
     const val SIL_REQ = 42
     const val SIL_ALARM_BASE = 3000
