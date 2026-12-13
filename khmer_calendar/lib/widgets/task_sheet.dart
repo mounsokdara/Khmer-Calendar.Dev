@@ -20,6 +20,7 @@ Future<void> showTaskSheet(
   var reminderTime = editing?.reminderTime ?? '';
   final done = editing?.done ?? false;
   var titleError = false;
+  var errorToken = 0;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -39,12 +40,10 @@ Future<void> showTaskSheet(
                   TextField(
                     controller: title,
                     maxLines: 3,
-                    onChanged: (_) {
-                      if (titleError) setSt(() => titleError = false);
-                    },
                     decoration: InputDecoration(
                       hintText: t(lang, 'titlePlaceholder'),
-                      errorText: titleError ? t(lang, 'titleRequired') : null,
+                      enabledBorder: titleError ? _redBorder(ctx) : null,
+                      focusedBorder: titleError ? _redBorder(ctx) : null,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -164,7 +163,12 @@ Future<void> showTaskSheet(
                     onPressed: () {
                       final raw = title.text.replaceAll('\r\n', '\n').trim();
                       if (raw.isEmpty) {
+                        // Red border for 2 seconds, then back to normal.
+                        final token = ++errorToken;
                         setSt(() => titleError = true);
+                        Future.delayed(const Duration(seconds: 2), () {
+                          if (ctx.mounted && token == errorToken) setSt(() => titleError = false);
+                        });
                         return;
                       }
                       final n = raw.indexOf('\n');
@@ -203,3 +207,8 @@ Future<void> showTaskSheet(
     },
   );
 }
+
+OutlineInputBorder _redBorder(BuildContext context) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: Theme.of(context).colorScheme.error, width: 2),
+    );
