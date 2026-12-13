@@ -19,6 +19,7 @@ Future<void> showTaskSheet(
   var reminderDate = editing?.reminderDate ?? '';
   var reminderTime = editing?.reminderTime ?? '';
   final done = editing?.done ?? false;
+  var titleError = false;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -38,7 +39,13 @@ Future<void> showTaskSheet(
                   TextField(
                     controller: title,
                     maxLines: 3,
-                    decoration: InputDecoration(hintText: t(lang, 'titlePlaceholder')),
+                    onChanged: (_) {
+                      if (titleError) setSt(() => titleError = false);
+                    },
+                    decoration: InputDecoration(
+                      hintText: t(lang, 'titlePlaceholder'),
+                      errorText: titleError ? t(lang, 'titleRequired') : null,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   ListTile(
@@ -156,7 +163,10 @@ Future<void> showTaskSheet(
                         child: FilledButton(
                     onPressed: () {
                       final raw = title.text.replaceAll('\r\n', '\n').trim();
-                      if (raw.isEmpty) return;
+                      if (raw.isEmpty) {
+                        setSt(() => titleError = true);
+                        return;
+                      }
                       final n = raw.indexOf('\n');
                       final ttl = n == -1 ? raw : raw.substring(0, n).trim();
                       final notes = n == -1 ? '' : raw.substring(n + 1);

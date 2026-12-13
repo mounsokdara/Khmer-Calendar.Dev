@@ -17,3 +17,4 @@
 - Events list disappeared while pinching the calendar on wide screens.
 - Events: the year button now follows the list while you scroll.
 - English text said Silas day instead of Sil day.
+- Task: Save with an empty title did nothing. It now shows a red message.
