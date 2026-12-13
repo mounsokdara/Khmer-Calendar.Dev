@@ -2,7 +2,7 @@ Khmer Calendar 1.0.5.1
 - Weather: full screen city page with photo, icon on every card
 - Add city shows photo previews that load reliably
 - Today widget opens its edit screen before it is added
-- Clearer notifications for today, tomorrow, Sil days, holidays and tasks
+- Clearer notifications for all reminders
 - Day view: sticky day header, day in the date wheel
 - Better layout on wide screens, including tools and the widget editor
 - Fixed events list disappearing while pinching
