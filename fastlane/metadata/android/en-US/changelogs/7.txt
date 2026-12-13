@@ -1,9 +1,6 @@
 Khmer Calendar 1.0.5.1
-- Weather: full screen city page, photo colors, icons
-- Update reminder: popup and notification
+- Weather: full screen city page, photo previews when adding a city
 - Day view: sticky header, day in the date wheel
-- Max width on wide screens
-- Years grid with square months
-- Full screen month keeps the date line
 - Add widget from More
-- Notifications: event as title, no repeated text
+- Max width on wide screens
+- Shorter, clearer reminder text
