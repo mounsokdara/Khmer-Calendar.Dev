@@ -20,7 +20,6 @@ Future<void> showTaskSheet(
   var reminderTime = editing?.reminderTime ?? '';
   final done = editing?.done ?? false;
   var titleError = false;
-  var errorToken = 0;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -40,6 +39,9 @@ Future<void> showTaskSheet(
                   TextField(
                     controller: title,
                     maxLines: 3,
+                    onChanged: (_) {
+                      if (titleError) setSt(() => titleError = false);
+                    },
                     decoration: InputDecoration(
                       hintText: t(lang, 'titlePlaceholder'),
                       enabledBorder: titleError ? _redBorder(ctx) : null,
@@ -163,12 +165,8 @@ Future<void> showTaskSheet(
                     onPressed: () {
                       final raw = title.text.replaceAll('\r\n', '\n').trim();
                       if (raw.isEmpty) {
-                        // Red border for 2 seconds, then back to normal.
-                        final token = ++errorToken;
+                        // Red border until the user starts typing.
                         setSt(() => titleError = true);
-                        Future.delayed(const Duration(seconds: 2), () {
-                          if (ctx.mounted && token == errorToken) setSt(() => titleError = false);
-                        });
                         return;
                       }
                       final n = raw.indexOf('\n');
