@@ -111,35 +111,15 @@ Future<void> showTaskSheet(
                     },
                   ),
                   const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: () {
-                      final raw = title.text.replaceAll('\r\n', '\n').trim();
-                      if (raw.isEmpty) return;
-                      final n = raw.indexOf('\n');
-                      final ttl = n == -1 ? raw : raw.substring(0, n).trim();
-                      final notes = n == -1 ? '' : raw.substring(n + 1);
-                      final ev = CalendarEvent(
-                        id: editing?.id ?? newId(),
-                        title: ttl,
-                        notes: notes.isEmpty ? null : notes,
-                        date: day,
-                        allDay: allDay,
-                        startTime: allDay ? null : start,
-                        reminderDate: reminderDate,
-                        reminderTime: reminderTime,
-                        done: done,
-                      );
-                      if (editing == null) {
-                        store.addEvent(ev);
-                      } else {
-                        store.updateEvent(ev);
-                      }
-                      Navigator.pop(ctx);
-                    },
-                    child: Text(t(lang, 'save')),
-                  ),
-                  if (editing != null)
-                    TextButton(
+                  Row(
+                    children: [
+                      if (editing != null) ...[
+                        Expanded(
+                          child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Theme.of(ctx).colorScheme.error,
+                        side: BorderSide(color: Theme.of(ctx).colorScheme.error),
+                      ),
                       onPressed: () async {
                         final ok = await showDialog<bool>(
                           context: ctx,
@@ -169,6 +149,40 @@ Future<void> showTaskSheet(
                       },
                       child: Text(t(lang, 'delete')),
                     ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: FilledButton(
+                    onPressed: () {
+                      final raw = title.text.replaceAll('\r\n', '\n').trim();
+                      if (raw.isEmpty) return;
+                      final n = raw.indexOf('\n');
+                      final ttl = n == -1 ? raw : raw.substring(0, n).trim();
+                      final notes = n == -1 ? '' : raw.substring(n + 1);
+                      final ev = CalendarEvent(
+                        id: editing?.id ?? newId(),
+                        title: ttl,
+                        notes: notes.isEmpty ? null : notes,
+                        date: day,
+                        allDay: allDay,
+                        startTime: allDay ? null : start,
+                        reminderDate: reminderDate,
+                        reminderTime: reminderTime,
+                        done: done,
+                      );
+                      if (editing == null) {
+                        store.addEvent(ev);
+                      } else {
+                        store.updateEvent(ev);
+                      }
+                      Navigator.pop(ctx);
+                    },
+                    child: Text(t(lang, 'save')),
+                  ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 24),
                 ],
               ),
