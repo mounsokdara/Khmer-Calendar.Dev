@@ -174,9 +174,14 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     return _sideList(store.lang, holidays, tasks, store.selected);
   }
 
+  // One test for the resting view and the zoom frames, so the events list does not vanish
+  // mid-pinch when the window is wide but the area beside the navigation rail is narrower.
+  bool get _wideScreen => MediaQuery.sizeOf(context).width >= wideBreak;
+  double get _sideW => MediaQuery.sizeOf(context).width >= xlBreak ? 440.0 : 380.0;
+
   Widget _monthBody(String v, double reveal) {
     final cursor = fromIso(store.cursor);
-    final wide = MediaQuery.sizeOf(context).width >= wideBreak && v == 'month';
+    final wide = _wideScreen && v == 'month';
     if (wide) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,7 +189,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
           Expanded(child: _monthBlock(cursor, fill: true, full: false, reveal: reveal)),
           VerticalDivider(width: 1, color: Theme.of(context).colorScheme.outlineVariant),
           SizedBox(
-            width: MediaQuery.sizeOf(context).width >= xlBreak ? 440 : 380,
+            width: _sideW,
             child: SingleChildScrollView(child: _sideWidget()),
           ),
         ],
@@ -248,8 +253,8 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   }
 
   ({Rect grid, double sideW, bool wide}) _monthLayout(Size s) {
-    if (s.width >= wideBreak) {
-      final sideW = s.width >= xlBreak ? 440.0 : 380.0;
+    if (_wideScreen) {
+      final sideW = _sideW;
       final bw = s.width - sideW - 1;
       return (grid: Rect.fromLTWH(8, _gridTop, bw - 16, s.height - _gridTop), sideW: sideW, wide: true);
     }
@@ -390,7 +395,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   Widget _monthMorph(BuildContext context, Size s, double f) {
     final cursor = fromIso(store.cursor);
     final lang = store.lang;
-    final wide = s.width >= wideBreak;
+    final wide = _wideScreen;
     final away = _before(f, 0.6); // the events list leaves
     final grow = _after(f, 0.15); // the grid takes the space
     Widget grid() => ClipRect(child: _slide(cursor, expand: f, reveal: 1));
@@ -400,7 +405,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       () => SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), child: _sideWidget()),
     );
     if (wide) {
-      final sideW = s.width >= xlBreak ? 440.0 : 380.0;
+      final sideW = _sideW;
       final cs = Theme.of(context).colorScheme;
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
