@@ -471,7 +471,8 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final ws = store.weekStartsOn;
     final lang = store.lang;
     final bg = Theme.of(context).scaffoldBackgroundColor;
-    final gy = _wdH + 4;
+    // Full month layout: date line, weekday names, then the grid.
+    final gy = _lunarH + _wdH + 4;
     final cw = (s.width - 16) / 7;
     final ch = (s.height - gy) / 6;
     // Same capped, centered column the settled week view uses (ContentWidth), so the morph does not jump.
@@ -584,7 +585,8 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       clipBehavior: Clip.hardEdge,
       children: [
         ...tiles,
-        Positioned(left: 0, right: 0, top: -t * gy, height: _wdH, child: d.weekdays),
+        Positioned(left: 0, right: 0, top: -t * gy, height: _lunarH, child: ColoredBox(color: bg, child: _lunarLine(fromIso(store.cursor), lang))),
+        Positioned(left: 0, right: 0, top: _lunarH - t * gy, height: _wdH, child: d.weekdays),
         Positioned(left: weekX, right: weekX, top: -(1 - t) * weekHeadH, height: weekHeadH, child: d.head),
       ],
     );
