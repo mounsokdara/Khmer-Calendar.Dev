@@ -14,7 +14,7 @@
 - Add city: photo previews load one small image at a time, so the list stays smooth.
 - Years grid: month cells stay close to square.
 - Weather list: 1 or 2 columns, centered.
-- Notifications: today, tomorrow, Sil day, holiday and task reminders all use the same short sentences. The title is Today or Tomorrow. The last line gives the weekday, the date and the lunar day, for example "Sunday is 13 Dec 2026, 4 Kert Kadek". Nothing is sent on empty days.
+- Notifications: today, tomorrow, Sil day, holiday and task reminders all use the same short sentences. The title is Today or Tomorrow. The last line gives the weekday, the date and the lunar day, for example "Sunday 13 Dec, 2026, 4 Kert Kadek". Nothing is sent on empty days.
 - Segmented groups only where a real section needs one.
 - Web: theme color and splash follow the app surface.
 ## Fixed:

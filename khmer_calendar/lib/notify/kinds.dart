@@ -78,10 +78,10 @@ String _digestTime(String hhmm, Lang lang) {
   return '${_khmerDigits(formatTime12(hhmm).split(' ').first)} $part';
 }
 
-/// "14 Dec 2026" or "១៤ ធ្នូ ២០២៦".
+/// "14 Dec, 2026" or "១៤ ធ្នូ ២០២៦".
 String _digestDate(DateTime day, Lang lang) {
   final month = monthsOf(lang)[day.month - 1];
-  if (lang == Lang.en) return '${day.day} ${month.substring(0, 3)} ${day.year}';
+  if (lang == Lang.en) return '${day.day} ${month.substring(0, 3)}, ${day.year}';
   return _khmerDigits('${day.day} $month ${day.year}');
 }
 
@@ -96,7 +96,7 @@ String _lunarShort(DateTime day, Lang lang) {
 }
 
 /// Notification text shared by every reminder.
-/// Title is "Today" or "Tomorrow". Body: the event line, the Sil line, then "<Weekday> is <date>, <lunar day>".
+/// Title is "Today" or "Tomorrow". Body: the event line, the Sil line, then "<Weekday> <date>, <lunar day>".
 DayDigest _digestOf(
   Lang lang,
   DateTime day, {
@@ -122,7 +122,7 @@ DayDigest _digestOf(
   final sep = lang == Lang.en ? ', ' : ' ';
   final weekday = weekdaysFull(lang)[day.weekday % 7];
   final dayName = lang == Lang.en ? weekday : 'ថ្ងៃ$weekday';
-  lines.add('$dayName${t(lang, 'digestDate$which')}${lunar ? '$date$sep${_lunarShort(day, lang)}' : date}');
+  lines.add('$dayName ${lunar ? '$date$sep${_lunarShort(day, lang)}' : date}');
   if (extra.isNotEmpty) lines.add(extra);
   return DayDigest(t(lang, 'digestTitle$which'), lines.join('\n'));
 }
