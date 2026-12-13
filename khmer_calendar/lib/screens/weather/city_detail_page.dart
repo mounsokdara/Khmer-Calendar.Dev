@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/services.dart';
 
 import '../../i18n.dart';
 import '../../theme.dart';
@@ -32,7 +33,6 @@ class CityDetailPage extends StatefulWidget {
 
 class _CityDetailPageState extends State<CityDetailPage> {
   String? _url;
-  Brightness? _tintedFor;
   ColorScheme? _scheme;
 
   @override
@@ -45,21 +45,12 @@ class _CityDetailPageState extends State<CityDetailPage> {
     });
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _tint();
-  }
-
-  /// Color scheme from the city photo, in the app's light or dark mode.
+  /// Accent colors from the city photo. Always dark mode: the text sits on the photo.
   Future<void> _tint() async {
     final url = _url;
     if (url == null || url.isEmpty) return;
-    final mode = Theme.of(context).brightness;
-    if (_tintedFor == mode && _scheme != null) return;
-    _tintedFor = mode;
     try {
-      final scheme = await ColorScheme.fromImageProvider(provider: NetworkImage(url), brightness: mode);
+      final scheme = await ColorScheme.fromImageProvider(provider: NetworkImage(url), brightness: Brightness.dark);
       if (mounted) setState(() => _scheme = scheme);
     } catch (_) {
       // Keep the app colors when the photo can not be read.
@@ -69,70 +60,55 @@ class _CityDetailPageState extends State<CityDetailPage> {
   @override
   Widget build(BuildContext context) {
     final app = Theme.of(context);
-    final cs = _scheme ?? app.colorScheme;
-    final bg = Color.lerp(app.colorScheme.surface, cs.surfaceContainerHigh, 0.85) ?? cs.surface;
+    final base = _scheme ?? ColorScheme.fromSeed(seedColor: app.colorScheme.primary, brightness: Brightness.dark);
+    final cs = base.copyWith(onSurface: Colors.white, onSurfaceVariant: Colors.white70, primary: Colors.white);
     final lang = widget.lang;
     final km = lang != Lang.en;
     final snap = widget.snap;
     final city = widget.city;
     return Theme(
-      data: app.copyWith(colorScheme: cs, scaffoldBackgroundColor: bg),
-      child: Scaffold(
-        backgroundColor: bg,
-        body: CustomScrollView(
-          slivers: [
-            SliverLayoutBuilder(
-              builder: (context, sliver) {
-                // White over the photo, theme color once the bar has collapsed.
-                final onPhoto = sliver.scrollOffset < 240 - kToolbarHeight - MediaQuery.paddingOf(context).top;
-                return SliverAppBar(
-                  pinned: true,
-                  expandedHeight: 240,
-                  backgroundColor: bg,
-                  surfaceTintColor: Colors.transparent,
-                  foregroundColor: onPhoto ? Colors.white : cs.onSurface,
-                  systemOverlayStyle: onPhoto ? SystemUiOverlayStyle.light : null,
-                  title: Text(
-                    km ? city.name : city.nameEn,
-                    style: TextStyle(color: onPhoto ? Colors.white : cs.onSurface),
-                  ),
-                  flexibleSpace: FlexibleSpaceBar(
-                    collapseMode: CollapseMode.parallax,
-                    background: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        CloudPhoto(city: city),
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              // Dark shade at the top keeps the white title readable on any photo.
-                              stops: const [0, 0.4, 0.5, 1],
-                              colors: [Colors.black54, Colors.transparent, Colors.transparent, bg],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+      data: app.copyWith(
+        colorScheme: cs,
+        textTheme: app.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
+        listTileTheme: app.listTileTheme.copyWith(textColor: Colors.white, iconColor: Colors.white),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CloudPhoto(city: city),
+          // Light dim so white text stays readable on bright photos.
+          const ColoredBox(color: Colors.black38),
+          Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              foregroundColor: Colors.white,
+              systemOverlayStyle: SystemUiOverlayStyle.light.copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Colors.transparent,
+                systemNavigationBarContrastEnforced: false,
+              ),
+              title: Text(km ? city.name : city.nameEn, style: const TextStyle(color: Colors.white)),
             ),
-            SliverToBoxAdapter(
+            body: SingleChildScrollView(
               child: SafeArea(
                 top: false,
                 child: ContentWidth(
                   maxWidth: 640,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                    child: snap == null ? Text(t(lang, 'weatherError')) : _body(context, cs, snap),
+                    child: snap == null
+                        ? Text(t(lang, 'weatherError'), style: const TextStyle(color: Colors.white))
+                        : Builder(builder: (context) => _body(context, cs, snap)),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -145,7 +121,7 @@ class _CityDetailPageState extends State<CityDetailPage> {
     Widget stat(IconData icon, String label, String value) => Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(18)),
             child: Column(
               children: [
                 Icon(icon, size: 20, color: cs.primary),
@@ -171,7 +147,7 @@ class _CityDetailPageState extends State<CityDetailPage> {
                 ],
               ),
             ),
-            WxIcon(code: snap.code, size: 44, color: cs.onPrimaryContainer, background: cs.primaryContainer),
+            WxIcon(code: snap.code, size: 44, color: Colors.white, background: Colors.transparent),
           ],
         ),
         const SizedBox(height: 16),
@@ -198,7 +174,7 @@ class _CityDetailPageState extends State<CityDetailPage> {
                 Container(
                   width: 64,
                   margin: const EdgeInsets.only(right: 8),
-                  decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
+                  decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(18)),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -206,7 +182,7 @@ class _CityDetailPageState extends State<CityDetailPage> {
                       const SizedBox(height: 4),
                       Icon(wxMaterialIcon(h.code), size: 26, color: cs.primary),
                       const SizedBox(height: 4),
-                      Text('${h.temp}°', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text('${h.temp}°', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ),
@@ -219,12 +195,12 @@ class _CityDetailPageState extends State<CityDetailPage> {
         for (final d in snap.daily)
           Container(
             margin: const EdgeInsets.only(bottom: 6),
-            decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(18)),
             child: ListTile(
               leading: Icon(wxMaterialIcon(d.code), color: cs.primary),
               title: Text(d.date),
               subtitle: Text(km ? wmoOf(d.code).km : wmoOf(d.code).en),
-              trailing: Text('${d.high}° / ${d.low}°', style: const TextStyle(fontWeight: FontWeight.w600)),
+              trailing: Text('${d.high}° / ${d.low}°', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
             ),
           ),
       ],
