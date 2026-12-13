@@ -97,7 +97,14 @@ open class MainActivity : FlutterActivity() {
                         }
                     }
                 }
-                "pinWidget" -> result.success(pinWidget(call.argument<String>("kind")))
+                "pinWidget" -> {
+                    // Settings chosen in the app; applied to the new widget once the launcher adds it.
+                    val config = call.argument<String>("config")
+                    val ed = WidgetStore.prefs(this).edit()
+                    if (config != null) ed.putString(TodayConfig.pendingKey, config) else ed.remove(TodayConfig.pendingKey)
+                    ed.commit()
+                    result.success(pinWidget(call.argument<String>("kind")))
+                }
                 "setWidgetMonth" -> {
                     val id = call.argument<Int>("id") ?: AppWidgetManager.INVALID_APPWIDGET_ID
                     val year = call.argument<Int>("year") ?: 0
@@ -237,12 +244,14 @@ open class MainActivity : FlutterActivity() {
         if (mgr.isRequestPinAppWidgetSupported) {
             return try {
                 // Success callback so the launcher can confirm the pin; extras keep the kind for us.
+                // Mutable so the launcher can add the new widget's id to the callback.
+                val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
                 val success = PendingIntent.getBroadcast(
                     this,
-                    kind.hashCode() and 0xffff,
+                    (kind.hashCode() and 0xffff) + 0x10000,
                     Intent(this, cls).setAction("com.mounsokdara.khmercalendar.WIDGET_PINNED")
                         .putExtra("kind", kind ?: "today"),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    PendingIntent.FLAG_UPDATE_CURRENT or mutable
                 )
                 mgr.requestPinAppWidget(cn, null, success)
                 true

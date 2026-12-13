@@ -44,10 +44,13 @@ Map<String, dynamic> todayConfigDefaults() => <String, dynamic>{
 /// widget is added or reconfigured. Saving hands the JSON to Android, which redraws the widget and
 /// finishes the activity with RESULT_OK.
 class WidgetConfigPage extends StatefulWidget {
-  const WidgetConfigPage({super.key, required this.store, required this.widgetId});
+  const WidgetConfigPage({super.key, required this.store, required this.widgetId, this.pinOnSave = false});
 
   final AppStore store;
   final int widgetId;
+
+  /// Opened from inside the app to add a new widget: Save returns the settings to the caller.
+  final bool pinOnSave;
 
   @override
   State<WidgetConfigPage> createState() => _WidgetConfigPageState();
@@ -138,6 +141,10 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
 
   Future<void> _save() async {
     if (saving) return;
+    if (widget.pinOnSave) {
+      Navigator.of(context).pop(jsonEncode(cfg));
+      return;
+    }
     setState(() => saving = true);
     // Make sure the widget has fresh date and event data before the first draw.
     try {
@@ -207,7 +214,7 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: saving ? null : () => SystemNavigator.pop(),
+                  onPressed: saving ? null : () => widget.pinOnSave ? Navigator.of(context).pop() : SystemNavigator.pop(),
                   child: Text(tr('wcCancel')),
                 ),
               ),

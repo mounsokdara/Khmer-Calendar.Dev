@@ -8,6 +8,7 @@ import '../../store.dart';
 import '../../custom_components/slide_snackbar.dart';
 import '../../widgets/overlay_page.dart';
 import '../../widgets/segmented_list.dart';
+import '../widget_config.dart';
 
 class MorePage extends StatelessWidget {
   const MorePage({super.key, required this.store});
@@ -109,7 +110,16 @@ Future<void> _pickWidget(BuildContext context, AppStore store) async {
   // Push latest data so a newly pinned widget shows correct content immediately.
   await syncHomeWidget(store);
   if (kind == 'weather') await syncWeatherWidget(store);
-  final ok = await pinHomeWidget(kind);
+  if (!context.mounted) return;
+  String? config;
+  if (kind == 'today') {
+    // Edit first; the widget is added only after Save.
+    config = await Navigator.of(context, rootNavigator: true).push<String>(
+      MaterialPageRoute(builder: (_) => WidgetConfigPage(store: store, widgetId: -1, pinOnSave: true)),
+    );
+    if (config == null) return;
+  }
+  final ok = await pinHomeWidget(kind, config);
   if (!context.mounted) return;
   // ok=true means the system accepted the pin request (or opened the picker).
   // The launcher may still show its own confirmation sheet.

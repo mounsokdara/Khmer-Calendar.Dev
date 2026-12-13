@@ -32,7 +32,7 @@ String _widgetDisplaySig(AppStore store) =>
     '${store.lang}|${store.weekStartsOn}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.title}').join(',')}|${todayIso()}';
 
 String _widgetNotifySig(AppStore store) =>
-    '${store.notifyOn}|${store.notifyDaily}|${store.notifySil}|${store.notifyPublic}|${store.notifyOthers}|${store.notifyTasks}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.reminderDate}:${e.reminderTime}:${e.done}:${e.title}').join(',')}';
+    '${store.notifyOn}|${store.notifyDaily}|${store.notifySil}|${store.notifyPublic}|${store.notifyOthers}|${store.notifyTasks}|${store.notifyTomorrow}|${store.tomorrowTasks}|${store.tomorrowHolidays}|${store.tomorrowLunar}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.reminderDate}:${e.reminderTime}:${e.done}:${e.title}').join(',')}';
 
 void bindHomeWidget(AppStore store) {
   if (_bound) return;
@@ -529,10 +529,10 @@ Future<void> _fillWeatherAssets(
   } catch (_) {}
 }
 
-Future<bool> pinHomeWidget([String kind = 'today']) async {
+Future<bool> pinHomeWidget([String kind = 'today', String? config]) async {
   if (!canPinHomeWidget) return false;
   try {
-    return await _ch.invokeMethod<bool>('pinWidget', {'kind': kind}) ?? false;
+    return await _ch.invokeMethod<bool>('pinWidget', {'kind': kind, 'config': config}) ?? false;
   } catch (_) {
     return false;
   }

@@ -19,6 +19,8 @@ object TodayConfig {
       "look":{"opacity":100,"size":1,"align":"start","title":true,"tap":"today"}
     }"""
 
+    const val pendingKey = "pin_today_config"
+
     private fun key(id: Int) = "cfg_today_$id"
 
     fun load(context: Context, id: Int): JSONObject {

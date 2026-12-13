@@ -39,6 +39,16 @@ class TodayWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val action = intent.action ?: return
+        if (action == "com.mounsokdara.khmercalendar.WIDGET_PINNED") {
+            val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            val config = WidgetStore.prefs(context).getString(TodayConfig.pendingKey, null)
+            if (id != AppWidgetManager.INVALID_APPWIDGET_ID && config != null) {
+                TodayConfig.save(context, id, config)
+                WidgetStore.prefs(context).edit().remove(TodayConfig.pendingKey).apply()
+                refreshOne(context, id)
+            }
+            return
+        }
         if (action == Intent.ACTION_DATE_CHANGED ||
             action == Intent.ACTION_TIMEZONE_CHANGED ||
             action == Intent.ACTION_TIME_CHANGED ||
