@@ -1,8 +1,8 @@
 name: Private Repo Auto Rebuild Payment Failed Handle
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+# on:
+  # push:
+    # branches: [main]
+  # workflow_dispatch:
 
 concurrency:
   group: dev-build
