@@ -16,10 +16,6 @@
 - Today and tomorrow notifications: weekday title, the events with their type, a Sil day line and the date. Nothing is sent on empty days.
 - Segmented groups only where a real section needs one.
 - Web: theme color and splash follow the app surface.
-
-# Important:
-⚠️ Old build (1.0.4, 1.0.5)? Uninstall the app first, then install the latest APK.
-
 ## Fixed:
 - Week zoom jumped to a different width on wide screens.
 - Events list disappeared while pinching the calendar on wide screens.
