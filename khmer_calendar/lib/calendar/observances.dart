@@ -88,7 +88,8 @@ List<Observance> senKantongOf(int year) {
   final hit = _ktCache[year];
   if (hit != null) return hit;
   final list = <Observance>[];
-  for (final d in _eachDay(DateTime(year, 8, 1), DateTime(year, 11, 30))) {
+  // The whole year: the Khmer dates slowly move against the Gregorian ones, so Pchum Ben leaves Aug to Nov in far years.
+  for (final d in _eachDay(DateTime(year, 1, 1), DateTime(year, 12, 31))) {
     final iso = isoOf(d);
     final L = lunarOf(d);
     if (L.khmerMonth == 'ភទ្របទ' && L.moonDay == 14 && L.moonStatus == 'កើត') {

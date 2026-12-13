@@ -16,6 +16,8 @@
 ## Fixed:
 - Events list disappeared while pinching the calendar on wide screens.
 - Events: the year button now follows the list while you scroll.
+- Years 1 to 999 had no fixed holidays such as New Year's Day or Labour Day.
+- Sen Kantong was missing in far future years.
 - Lunar dates, Khmer New Year and Visak were a month off after year 3148. All years from 1 to 9999 are now correct.
 - English text said Silas day instead of Sil day.
 - Task: Save with an empty title did nothing. The field border now turns red until you type.
