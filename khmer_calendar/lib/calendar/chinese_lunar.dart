@@ -7,15 +7,15 @@
 
 
 
-import 'astronomy.dart';
-
 class ChineseLunar {
   const ChineseLunar({
+    required this.year,
     required this.month,
     required this.day,
     required this.isLeap,
   });
 
+  final int year;
   final int month;
   final int day;
   final bool isLeap;
@@ -65,11 +65,7 @@ int _yearDays(int year) {
 }
 
 
-/// The table where it reaches, astronomical estimates for every other date.
-ChineseLunar solarToChineseLunar(int year, int month, int day) =>
-    _fromTable(year, month, day) ?? _fromAstronomy(year, month, day);
-
-ChineseLunar? _fromTable(int year, int month, int day) {
+ChineseLunar? solarToChineseLunar(int year, int month, int day) {
   if (year < 1900 || year > 2100) return null;
   var offset = DateTime.utc(year, month, day).difference(DateTime.utc(1900, 1, 31)).inDays;
   if (offset < 0) return null;
@@ -103,49 +99,5 @@ ChineseLunar? _fromTable(int year, int month, int day) {
     offset -= slot.days;
   }
 
-  return ChineseLunar(month: lunarMonth, day: offset + 1, isLeap: isLeap);
-}
-
-/// First days of the lunar months from the 11th month (the one holding the winter solstice) of
-/// [year] - 1 up to the next 11th month, with each month's number.
-final _suiCache = <int, List<({int start, int month, bool isLeap})>>{};
-
-int _eleventhMoon(int year) => newMoonOnOrBefore(chinaDayOfSunLongitude(270, year, 12, 1));
-
-List<({int start, int month, bool isLeap})> _monthsOfSui(int year) {
-  final hit = _suiCache[year];
-  if (hit != null) return hit;
-  final first = _eleventhMoon(year - 1);
-  final last = _eleventhMoon(year);
-  final starts = [for (var k = first; k <= last; k += 1) newMoonDay(k)];
-  // A year of 13 months repeats a number at its first month without a major solar term.
-  int term(int i) => sunLongitudeAtChinaMidnight(starts[i]) ~/ 30;
-  var needsLeap = last - first == 13;
-  var month = 11;
-  final months = <({int start, int month, bool isLeap})>[];
-  for (var i = 0; i < starts.length; i += 1) {
-    final isLeap = needsLeap && i > 0 && i < starts.length - 1 && term(i) == term(i + 1);
-    if (isLeap) {
-      needsLeap = false;
-    } else if (i > 0) {
-      month = month % 12 + 1;
-    }
-    months.add((start: starts[i], month: month, isLeap: isLeap));
-  }
-  if (_suiCache.length >= 8) _suiCache.clear();
-  return _suiCache[year] = months;
-}
-
-ChineseLunar _fromAstronomy(int year, int month, int day) {
-  final epochDay = epochDayOf(year, month, day);
-  var sui = year;
-  var months = _monthsOfSui(sui);
-  while (epochDay >= months.last.start) {
-    months = _monthsOfSui(sui += 1);
-  }
-  while (epochDay < months.first.start) {
-    months = _monthsOfSui(sui -= 1);
-  }
-  final m = months.lastWhere((x) => x.start <= epochDay);
-  return ChineseLunar(month: m.month, day: epochDay - m.start + 1, isLeap: m.isLeap);
+  return ChineseLunar(year: lunarYear, month: lunarMonth, day: offset + 1, isLeap: isLeap);
 }

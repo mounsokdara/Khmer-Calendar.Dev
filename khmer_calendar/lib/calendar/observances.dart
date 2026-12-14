@@ -29,7 +29,8 @@ class Observance {
   final String? eventId;
 }
 
-final _pchumCache = <int, List<Observance>>{};
+final _kanCache = <int, List<Observance>>{};
+final _ktCache = <int, List<Observance>>{};
 
 // Years 1 to 9999: keep these per-year caches bounded (emptied when full, refilled on demand).
 void _capYearCache(Map<Object?, Object?> cache, [int max = 400]) {
@@ -50,34 +51,69 @@ List<DateTime> _eachDay(DateTime start, DateTime end) {
 const _pchumBenKm = 'ភ្ជុំបិណ្ឌ';
 const _pchumBenFestivalKm = 'ព្រះរាជពិធីបុណ្យភ្ជុំបិណ្ឌ';
 
-Observance _pchumBenDay(String id, String date, String title, String titleEn) => Observance(
-      id: '$id-$date',
-      date: date,
-      title: title,
-      titleEn: titleEn,
+DateTime? _pchumBenDate(int year) {
+  final list = holidaysOfYear(year);
+  final h = list.cast<Holiday?>().firstWhere(
+        (x) => x!.nameKm == 'ភ្ជុំបិណ្ឌ' && x.type == HolidayType.religious,
+        orElse: () => list.cast<Holiday?>().firstWhere(
+              (x) => x!.nameEn == 'Pchum Ben' && x.type == HolidayType.religious,
+              orElse: () => null,
+            ),
+      );
+  return h == null ? null : fromIso(h.date);
+}
+
+List<Observance> kanBenOf(int year) {
+  final hit = _kanCache[year];
+  if (hit != null) return hit;
+  final pb = _pchumBenDate(year);
+  if (pb == null) {
+    _capYearCache(_kanCache);
+    _kanCache[year] = [];
+    return [];
+  }
+  final list = <Observance>[];
+  for (var i = 1; i <= 14; i += 1) {
+    final iso = isoOf(addDays(pb, -(15 - i)));
+    list.add(Observance(
+      id: 'kanben-$iso',
+      date: iso,
+      title: 'បិណ្ឌ ${khmerNum(i)}',
+      titleEn: 'Kan Ben $i',
       subtitle: 'ពិធីបុណ្យភ្ជុំបិណ្ឌ',
       subtitleEn: 'Pchum Ben',
       kind: Kind.holiday,
       holidayType: HolidayType.traditional,
-    );
+    ));
+  }
+  _capYearCache(_kanCache);
+  _kanCache[year] = list;
+  return list;
+}
 
-/// Sen Kantong and the Kan Ben days that fall in the Gregorian [year], read from each day's lunar
-/// date. In far years Pchum Ben reaches the new year, or comes twice (or not at all) in one year.
-List<Observance> pchumBenDaysOf(int year) {
-  final hit = _pchumCache[year];
+List<Observance> senKantongOf(int year) {
+  final hit = _ktCache[year];
   if (hit != null) return hit;
   final list = <Observance>[];
-  for (final d in _eachDay(DateTime(year, 1, 1), DateTime(year, 12, 31))) {
+  for (final d in _eachDay(DateTime(year, 8, 1), DateTime(year, 11, 30))) {
+    final iso = isoOf(d);
     final L = lunarOf(d);
-    if (L.khmerMonth != 'ភទ្របទ') continue;
-    if (L.moonDay == 14 && L.moonStatus == 'កើត') {
-      list.add(_pchumBenDay('kantong', isoOf(d), 'សែនកន្ទោងទឹក', 'Sen Kantong'));
-    } else if (L.moonDay <= 14 && L.moonStatus == 'រោច') {
-      list.add(_pchumBenDay('kanben', isoOf(d), 'បិណ្ឌ ${khmerNum(L.moonDay)}', 'Kan Ben ${L.moonDay}'));
+    if (L.khmerMonth == 'ភទ្របទ' && L.moonDay == 14 && L.moonStatus == 'កើត') {
+      list.add(Observance(
+        id: 'kantong-$iso',
+        date: iso,
+        title: 'សែនកន្ទោងទឹក',
+        titleEn: 'Sen Kantong',
+        subtitle: 'ពិធីបុណ្យភ្ជុំបិណ្ឌ',
+        subtitleEn: 'Pchum Ben',
+        kind: Kind.holiday,
+        holidayType: HolidayType.traditional,
+      ));
     }
   }
-  _capYearCache(_pchumCache);
-  return _pchumCache[year] = list;
+  _capYearCache(_ktCache);
+  _ktCache[year] = list;
+  return list;
 }
 
 // The store replaces `events` with a new list on every change (never mutates
@@ -152,7 +188,7 @@ List<Observance> rangeObservances(DateTime start, DateTime end, List<CalendarEve
   final years = days.map((d) => d.year).toSet();
   final extra = <String, List<Observance>>{};
   for (final y in years) {
-    for (final o in pchumBenDaysOf(y)) {
+    for (final o in [...kanBenOf(y), ...senKantongOf(y)]) {
       extra.putIfAbsent(o.date, () => []).add(o);
     }
   }
@@ -286,7 +322,7 @@ Set<HolidayType> holidayTypesOn(String iso) {
   if (hit != null) return hit;
   final types = <HolidayType>{for (final h in holidaysOn(iso)) h.type};
   final y = fromIso(iso).year;
-  if (pchumBenDaysOf(y).any((o) => o.date == iso)) {
+  if (kanBenOf(y).any((o) => o.date == iso) || senKantongOf(y).any((o) => o.date == iso)) {
     types.add(HolidayType.traditional);
   }
   if (_holidayTypeCache.length > 4000) _holidayTypeCache.clear();
