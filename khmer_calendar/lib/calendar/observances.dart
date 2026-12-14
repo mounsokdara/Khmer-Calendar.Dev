@@ -32,6 +32,11 @@ class Observance {
 final _kanCache = <int, List<Observance>>{};
 final _ktCache = <int, List<Observance>>{};
 
+// Years 1 to 9999: keep these per-year caches bounded (emptied when full, refilled on demand).
+void _capYearCache(Map<Object?, Object?> cache, [int max = 400]) {
+  if (cache.length >= max) cache.clear();
+}
+
 List<DateTime> _eachDay(DateTime start, DateTime end) {
   final out = <DateTime>[];
   var d = DateTime(start.year, start.month, start.day);
@@ -63,6 +68,7 @@ List<Observance> kanBenOf(int year) {
   if (hit != null) return hit;
   final pb = _pchumBenDate(year);
   if (pb == null) {
+    _capYearCache(_kanCache);
     _kanCache[year] = [];
     return [];
   }
@@ -80,6 +86,7 @@ List<Observance> kanBenOf(int year) {
       holidayType: HolidayType.traditional,
     ));
   }
+  _capYearCache(_kanCache);
   _kanCache[year] = list;
   return list;
 }
@@ -105,6 +112,7 @@ List<Observance> senKantongOf(int year) {
       ));
     }
   }
+  _capYearCache(_ktCache);
   _ktCache[year] = list;
   return list;
 }
@@ -252,6 +260,7 @@ List<Observance> monthObservances(DateTime month, List<CalendarEvent> events) {
     _monthObsCache.clear();
   }
   final key = month.year * 12 + month.month - 1;
+  if (_monthObsCache.length >= 600 && !_monthObsCache.containsKey(key)) _monthObsCache.clear();
   return _monthObsCache[key] ??= () {
     final start = DateTime(month.year, month.month, 1);
     final end = DateTime(month.year, month.month + 1, 0);

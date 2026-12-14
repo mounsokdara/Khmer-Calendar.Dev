@@ -125,6 +125,8 @@ class _EventsBodyState extends State<_EventsBody> {
       _cacheFilter = filter;
       _cacheEvents = store.events;
     }
+    // Years 1 to 9999: keep only a few dozen years in memory while scrolling.
+    if (_cache.length >= 40 && !_cache.containsKey(year)) _cache.clear();
     return _cache[year] ??= () {
       final groups = <String, List<Observance>>{};
       for (final o in yearObservances(year, store.events)) {

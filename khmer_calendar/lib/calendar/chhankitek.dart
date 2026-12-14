@@ -174,6 +174,13 @@ final _yearTableCache = <int, List<_LunarSlot>>{};
 
 int _mod(int e, int t) => (e % t + t) % t;
 
+/// The calendar now spans years 1 to 9999, so a cache keyed by day or year must not grow without
+/// limit while the events list or a year picker walks through thousands of years. When a cache is
+/// full it is emptied and refilled on demand (every entry is cheap to compute again).
+void _capCache(Map<Object?, Object?> cache, int max) {
+  if (cache.length >= max) cache.clear();
+}
+
 DateTime _dateOnly(DateTime e) => DateTime(e.year, e.month, e.day);
 
 DateTime _addDays(DateTime e, int t) => DateTime(e.year, e.month, e.day + t);
@@ -466,6 +473,7 @@ List<_LunarSlot> _yearTable(int year) {
       len = _monthLength(m, ly);
     }
   }
+  _capCache(_yearTableCache, 200);
   _yearTableCache[year] = out;
   return out;
 }
@@ -610,6 +618,7 @@ LunarDay lunarOf(Object d) {
     observanceText: observance,
     fullText: _fullLine(h, g, observance),
   );
+  _capCache(_lunarCache, 20000);
   _lunarCache[iso] = out;
   return out;
 }
@@ -867,6 +876,7 @@ List<Holiday> holidaysOfYear(int e) {
     n = _addDays(n, 1);
   }
   t.sort((a, b) => a.date.compareTo(b.date));
+  _capCache(_yearHolidays, 400);
   _yearHolidays[e] = t;
   return t.map((x) => x.copy()).toList();
 }
@@ -878,6 +888,7 @@ LunarDay dayInfo(Object d) {
   final n = lunarOf(iso);
   final r = holidaysOfYear(parseDate(iso).year).where((e) => e.date == n.gregorianDate).toList();
   final out = n.withHolidays(r);
+  _capCache(_dayCache, 20000);
   _dayCache[iso] = out;
   return out;
 }
