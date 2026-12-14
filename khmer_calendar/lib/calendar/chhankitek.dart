@@ -1,5 +1,7 @@
 
 
+import 'dart:math';
+
 import 'chinese_lunar.dart';
 
 enum HolidayType { public, religious, traditional, international }
@@ -517,21 +519,19 @@ DateTime _locate(int year, String khmerMonth, int monthDay) {
   throw StateError('Unable to locate Khmer boundary date for Gregorian year $year.');
 }
 
-({String khmerMonth, int monthDay}) _newYearAnchor(int e) {
-  final t = _ow(e);
-  if (t >= 6) {
-    return (khmerMonth: 'ចេត្រ', monthDay: t + (_cw(e - 1) == 3 && _aw(e) != 0 ? 1 : 0));
-  }
-  return (khmerMonth: 'ពិសាខ', monthDay: t + 1);
-}
+/// Traditional day count (aharkun) up to Leung Sak of the new year in [year].
+int _leungSakCount(int year) => (((year - 638) * 292207 + 373) / 800).floor();
+
+/// Leung Sak, counted in days from the known one on 16 April 2026. The month and day labels of the
+/// lunar calendar slip against this count in far years, so they cannot be used to find it.
+DateTime _leungSak(int year) => DateTime(2026, 4, 16 + _leungSakCount(year) - _leungSakCount(2026));
 
 ({DateTime gregorianStartDate, int totalDays}) _khmerNewYear(int e) {
   final hit = _newYearCache[e];
   if (hit != null) return (gregorianStartDate: _dateOnly(hit.gregorianStartDate), totalDays: hit.totalDays);
   final n = _newYearLengthHint(e);
-  final anchor = _newYearAnchor(e);
   final r = (
-    gregorianStartDate: _addDays(_locate(e, anchor.khmerMonth, anchor.monthDay), -(n + 1)),
+    gregorianStartDate: _addDays(_leungSak(e), -(n + 1)),
     totalDays: n + 2,
   );
   _newYearCache[e] = r;
@@ -668,8 +668,8 @@ void _applyLunarHolidays(List<Holiday> list, LunarDay t, String n) {
     'ចូលព្រះវស្សា',
     'Entering Vassa',
     HolidayType.religious,
-    _lunarMatches(t, month: 'អាសាឍ', status: _waxing, days: const [15]) ||
-        _lunarMatches(t, month: 'ទុតិយាសាឍ', status: _waxing, days: const [15]),
+    _lunarMatches(t, month: 'អាសាឍ', status: _waning, days: const [1]) ||
+        _lunarMatches(t, month: 'ទុតិយាសាឍ', status: _waning, days: const [1]),
   );
   add(
     'បុណ្យអាសាឡ្ហបូជា',
@@ -695,21 +695,10 @@ void _applyLunarHolidays(List<Holiday> list, LunarDay t, String n) {
 }
 
 void _applyChineseHolidays(List<Holiday> list, DateTime gregorian, String iso) {
-  final lunar = solarToChineseLunar(gregorian.year, gregorian.month, gregorian.day);
-  if (lunar == null) return;
-
   void add(String km, String en, bool ok) {
     if (ok) {
       _pushHoliday(list, Holiday(date: iso, nameKm: km, nameEn: en, type: HolidayType.traditional));
     }
-  }
-
-  if (!lunar.isLeap) {
-    add('សែនដកជើងធូប', 'Kitchen God Festival', lunar.month == 12 && lunar.day == 24);
-    add('បុណ្យចូលឆ្នាំចិន', 'Chinese New Year', lunar.month == 1 && lunar.day >= 1 && lunar.day <= 3);
-    add('សែននំចាំង', 'Sticky Rice Festival', lunar.month == 5 && lunar.day == 5);
-    add('សែនក្បាលទឹក', 'Hungry Ghost Festival', lunar.month == 7 && lunar.day == 15);
-    add('បុណ្យសែនព្រះខែ', 'Mid-Autumn Festival', lunar.month == 8 && lunar.day == 15);
   }
 
   final next = _addDays(gregorian, 1);
@@ -719,12 +708,46 @@ void _applyChineseHolidays(List<Holiday> list, DateTime gregorian, String iso) {
     "Chinese New Year's Eve",
     tomorrow != null && tomorrow.month == 1 && tomorrow.day == 1 && !tomorrow.isLeap,
   );
+
+  final lunar = solarToChineseLunar(gregorian.year, gregorian.month, gregorian.day);
+  if (lunar == null) return;
+
+  if (!lunar.isLeap) {
+    add('សែនដកជើងធូប', 'Kitchen God Festival', lunar.month == 12 && lunar.day == 24);
+    add('បុណ្យចូលឆ្នាំចិន', 'Chinese New Year', lunar.month == 1 && lunar.day >= 1 && lunar.day <= 3);
+    add('សែននំចាំង', 'Sticky Rice Festival', lunar.month == 5 && lunar.day == 5);
+    add('សែនក្បាលទឹក', 'Hungry Ghost Festival', lunar.month == 7 && lunar.day == 15);
+    add('បុណ្យសែនព្រះខែ', 'Mid-Autumn Festival', lunar.month == 8 && lunar.day == 15);
+  }
 }
 
-int _qingmingAprilDay(int year) {
-  final y = year % 100;
-  final c = year >= 2000 ? 4.81 : 5.59;
-  return (y * 0.2422 + c).floor() - (y ~/ 4);
+/// Ecliptic longitude of the sun in degrees at the Julian day [jd] (Meeus, low precision).
+double _sunLongitude(double jd) {
+  final t = (jd - 2451545) / 36525;
+  final mean = 280.46646 + 36000.76983 * t + 0.0003032 * t * t;
+  final m = (357.52911 + 35999.05029 * t - 0.0001537 * t * t) * pi / 180;
+  final c = (1.914602 - 0.004817 * t) * sin(m) + (0.019993 - 0.000101 * t) * sin(2 * m) + 0.000289 * sin(3 * m);
+  return (mean + c - 0.00569) % 360;
+}
+
+/// Qingming: the day in China (UTC+8) on which the sun reaches 15 degrees of longitude.
+DateTime _qingming(int year) {
+  var low = DateTime.utc(year, 3, 20).millisecondsSinceEpoch / 86400000 + 2440587.5;
+  var high = low + 36;
+  for (var i = 0; i < 30; i += 1) {
+    final mid = (low + high) / 2;
+    if ((_sunLongitude(mid) - 15 + 180) % 360 < 180) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  // Delta T: how far the astronomical time scale runs ahead of clock time.
+  final u = (year - 1820) / 100;
+  final deltaT = (-20 + 32 * u * u) / 86400;
+  final unixMs = ((low - deltaT - 2440587.5) * 86400000).round();
+  final china = DateTime.fromMillisecondsSinceEpoch(unixMs + 8 * 3600 * 1000, isUtc: true);
+  return DateTime(china.year, china.month, china.day);
 }
 
 DateTime _winterSolsticeIct(int year) {
@@ -749,7 +772,7 @@ List<Holiday> _movableInternational(int e) {
   final father = _nthWeekdayOfMonth(e, 6, DateTime.sunday, 3);
   return [
     Holiday(
-      date: toIso(DateTime(e, 4, _qingmingAprilDay(e))),
+      date: toIso(_qingming(e)),
       nameKm: 'សែនផ្នូរ',
       nameEn: 'Tomb-Sweeping Day',
       type: HolidayType.international,
