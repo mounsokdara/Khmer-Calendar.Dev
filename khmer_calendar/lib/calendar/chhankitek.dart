@@ -1,7 +1,6 @@
 
 
-import 'dart:math';
-
+import 'astronomy.dart';
 import 'chinese_lunar.dart';
 
 enum HolidayType { public, religious, traditional, international }
@@ -706,11 +705,10 @@ void _applyChineseHolidays(List<Holiday> list, DateTime gregorian, String iso) {
   add(
     'សែនចូលឆ្នាំចិន',
     "Chinese New Year's Eve",
-    tomorrow != null && tomorrow.month == 1 && tomorrow.day == 1 && !tomorrow.isLeap,
+    tomorrow.month == 1 && tomorrow.day == 1 && !tomorrow.isLeap,
   );
 
   final lunar = solarToChineseLunar(gregorian.year, gregorian.month, gregorian.day);
-  if (lunar == null) return;
 
   if (!lunar.isLeap) {
     add('សែនដកជើងធូប', 'Kitchen God Festival', lunar.month == 12 && lunar.day == 24);
@@ -721,33 +719,10 @@ void _applyChineseHolidays(List<Holiday> list, DateTime gregorian, String iso) {
   }
 }
 
-/// Ecliptic longitude of the sun in degrees at the Julian day [jd] (Meeus, low precision).
-double _sunLongitude(double jd) {
-  final t = (jd - 2451545) / 36525;
-  final mean = 280.46646 + 36000.76983 * t + 0.0003032 * t * t;
-  final m = (357.52911 + 35999.05029 * t - 0.0001537 * t * t) * pi / 180;
-  final c = (1.914602 - 0.004817 * t) * sin(m) + (0.019993 - 0.000101 * t) * sin(2 * m) + 0.000289 * sin(3 * m);
-  return (mean + c - 0.00569) % 360;
-}
-
-/// Qingming: the day in China (UTC+8) on which the sun reaches 15 degrees of longitude.
+/// Qingming: the day in China on which the sun reaches 15 degrees of longitude.
 DateTime _qingming(int year) {
-  var low = DateTime.utc(year, 3, 20).millisecondsSinceEpoch / 86400000 + 2440587.5;
-  var high = low + 36;
-  for (var i = 0; i < 30; i += 1) {
-    final mid = (low + high) / 2;
-    if ((_sunLongitude(mid) - 15 + 180) % 360 < 180) {
-      low = mid;
-    } else {
-      high = mid;
-    }
-  }
-  // Delta T: how far the astronomical time scale runs ahead of clock time.
-  final u = (year - 1820) / 100;
-  final deltaT = (-20 + 32 * u * u) / 86400;
-  final unixMs = ((low - deltaT - 2440587.5) * 86400000).round();
-  final china = DateTime.fromMillisecondsSinceEpoch(unixMs + 8 * 3600 * 1000, isUtc: true);
-  return DateTime(china.year, china.month, china.day);
+  final date = DateTime.fromMillisecondsSinceEpoch(chinaDayOfSunLongitude(15, year, 3, 20) * 86400000, isUtc: true);
+  return DateTime(date.year, date.month, date.day);
 }
 
 DateTime _winterSolsticeIct(int year) {

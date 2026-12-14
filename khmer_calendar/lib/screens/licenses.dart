@@ -86,7 +86,7 @@ const _other = [
   _Credit('Zodiac artwork', 'Khmer animal-year marks'),
   _Credit(
     'Chinese lunar year table',
-    'Traditional festival dates for 1900–2100. Same packed civil-lunar encoding used by KhmerDates and other open lunar calendars.',
+    'Traditional festival dates for 1900–2100, with astronomical estimates for other years. Same packed civil-lunar encoding used by KhmerDates and other open lunar calendars.',
     url: 'https://github.com/ksx9999/KhmerDates',
   ),
 ];
