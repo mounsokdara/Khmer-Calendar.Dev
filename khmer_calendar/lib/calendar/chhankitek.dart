@@ -236,87 +236,56 @@ String khmerNum(Object v) {
   return b.toString();
 }
 
-List<int> _normHms(int e, int t, int n) {
-  var r = e, i = t, a = n;
-  while (a >= 60) {
-    a -= 60;
-    i += 1;
-  }
-  while (a < 0) {
-    a += 60;
-    i -= 1;
-  }
-  while (i >= 30) {
-    i -= 30;
-    r += 1;
-  }
-  while (i < 0) {
-    i += 30;
-    r -= 1;
-  }
-  r = _mod(r, 12);
-  return [r, i, a];
-}
-
-List<int> _addHms(List<int> e, List<int> t) => _normHms(e[0] + t[0], e[1] + t[1], e[2] + t[2]);
-List<int> _subHms(List<int> e, List<int> t) => _normHms(e[0] - t[0], e[1] - t[1], e[2] - t[2]);
-
 int _wc(int e) => 800 - _mod(e * 292207 + 373, 800);
 
-List<int> _gc(int e, int t) {
-  final n = t * 800 + e;
-  final r = n ~/ 24350;
-  final i = n % 24350;
-  final a = i ~/ 811;
-  final o = i % 811;
-  return [r, a, o ~/ 14 - 3];
-}
+/// Position of the true sun, in angsar (a thirtieth of a sign), on day number [sotin] of the
+/// Chhankitek solar count (Surya Siddhanta) for Javanese year [jsYear].
+int _sunAngsar(int jsYear, int sotin) {
+  final reasey = (800 * sotin + _wc(jsYear - 1)) ~/ 24350;
+  final rest = (800 * sotin + _wc(jsYear - 1)) % 24350;
+  final angsar = rest ~/ 811;
+  final libda = (rest % 811) ~/ 14 - 3;
+  final average = 1800 * reasey + 60 * angsar + libda;
 
-List<int> _kc(List<int> e) {
-  final t = e[0] - 2;
-  final n = [t, e[1] - 20, e[2]];
-  late List<int> r;
-  switch (t) {
-    case 0:
-    case 1:
-    case 2:
-      r = [t, 0, 0];
-      break;
-    case 3:
-    case 4:
-    case 5:
-      r = _subHms([5, 29, 60], n);
-      break;
-    case 6:
-    case 7:
-    case 8:
-      r = _subHms(n, [6, 0, 0]);
-      break;
-    default:
-      r = _subHms([11, 29, 60], n);
+  var leftOver = average - (1800 * 2 + 60 * 20);
+  if (average < 1800 * 2 + 60 * 20) leftOver += 1800 * 12;
+  final kaen = leftOver ~/ 1800;
+  final int remainder;
+  if (kaen <= 2) {
+    remainder = kaen;
+  } else if (kaen <= 5) {
+    remainder = 1800 * 6 - leftOver;
+  } else if (kaen <= 8) {
+    remainder = leftOver - 1800 * 6;
+  } else {
+    remainder = (1800 * 11 + 60 * 29 + 60) - leftOver;
   }
-  final i = r[0] * 2 + 1;
-  final a = ((r[1] - 15) * 60 + 30) * i;
-  final o = a ~/ 900 + 129;
-  return [0, o ~/ 60, o % 60];
-}
+  final lastReasey = remainder ~/ 1800;
+  final lastAngsar = (remainder % 1800) ~/ 60;
+  final lastLibda = remainder % 60;
 
-bool _hasDup(List<List<int>> e) {
-  final t = <int, int>{};
-  for (final n in e) {
-    t[n[1]] = (t[n[1]] ?? 0) + 1;
+  final int khan;
+  final int pouichalip;
+  if (lastAngsar >= 15) {
+    khan = 2 * lastReasey + 1;
+    pouichalip = 60 * (lastAngsar - 15) + lastLibda;
+  } else {
+    khan = 2 * lastReasey;
+    pouichalip = 60 * lastAngsar + lastLibda;
   }
-  return t.values.any((e) => e > 1);
+  const multiplicity = [35, 32, 27, 22, 13, 5];
+  const chhaya = [0, 35, 67, 94, 116, 129];
+  final phol = khan <= 5 ? (pouichalip * multiplicity[khan]) ~/ 900 + chhaya[khan] : 134;
+  final inauguration = kaen <= 5 ? average - phol : average + phol;
+  return (inauguration % 1800) ~/ 60;
 }
 
+/// 2 when Khmer New Year lasts four days (two Vanabat days), 1 when it lasts three: it is four
+/// when the sun reaches the start of Aries (angsar 0) on the first of the four candidate days.
 int _newYearLengthHint(int e) {
-  final t = _wc(e - 638 - 1);
-  final n = <List<int>>[];
-  for (var i = 0; i < 4; i += 1) {
-    final r = _gc(t, 363 + i);
-    n.add(_addHms(r, _kc(r)));
-  }
-  return _hasDup(n) ? 2 : 1;
+  final jsYear = e - 638;
+  final first = _wc(jsYear - 1) <= 207 ? 363 : 362;
+  return _sunAngsar(jsYear, first) == 0 ? 2 : 1;
 }
 
 int _beOf(int e) => e + 544;
