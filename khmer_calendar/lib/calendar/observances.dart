@@ -2,6 +2,7 @@ import '../dates.dart';
 import '../i18n.dart';
 import '../store.dart';
 import 'chhankitek.dart';
+import 'date_limits.dart';
 
 enum Kind { holiday, sil, event }
 
@@ -29,9 +30,6 @@ class Observance {
   final String? eventId;
 }
 
-final _kanCache = <int, List<Observance>>{};
-final _ktCache = <int, List<Observance>>{};
-
 // Years 1 to 9999: keep these per-year caches bounded (emptied when full, refilled on demand).
 void _capYearCache(Map<Object?, Object?> cache, [int max = 400]) {
   if (cache.length >= max) cache.clear();
@@ -39,127 +37,106 @@ void _capYearCache(Map<Object?, Object?> cache, [int max = 400]) {
 
 List<DateTime> _eachDay(DateTime start, DateTime end) {
   final out = <DateTime>[];
-  var d = DateTime(start.year, start.month, start.day);
+  var day = DateTime(start.year, start.month, start.day);
   final last = DateTime(end.year, end.month, end.day);
-  while (!d.isAfter(last)) {
-    out.add(d);
-    d = addDays(d, 1);
+  while (!day.isAfter(last)) {
+    out.add(day);
+    day = addDays(day, 1);
   }
   return out;
 }
 
 const _pchumBenKm = 'ភ្ជុំបិណ្ឌ';
 const _pchumBenFestivalKm = 'ព្រះរាជពិធីបុណ្យភ្ជុំបិណ្ឌ';
+const _bhadrapadaKm = 'ភទ្របទ';
+const _waxingKm = 'កើត';
+const _waningKm = 'រោច';
 
-DateTime? _pchumBenDate(int year) {
-  final list = holidaysOfYear(year);
-  final h = list.cast<Holiday?>().firstWhere(
-        (x) => x!.nameKm == 'ភ្ជុំបិណ្ឌ' && x.type == HolidayType.religious,
-        orElse: () => list.cast<Holiday?>().firstWhere(
-              (x) => x!.nameEn == 'Pchum Ben' && x.type == HolidayType.religious,
-              orElse: () => null,
-            ),
-      );
-  return h == null ? null : fromIso(h.date);
-}
-
-List<Observance> kanBenOf(int year) {
-  final hit = _kanCache[year];
-  if (hit != null) return hit;
-  final pb = _pchumBenDate(year);
-  if (pb == null) {
-    _capYearCache(_kanCache);
-    _kanCache[year] = [];
-    return [];
-  }
-  final list = <Observance>[];
-  for (var i = 1; i <= 14; i += 1) {
-    final iso = isoOf(addDays(pb, -(15 - i)));
-    list.add(Observance(
+/// Kan Ben and Sen Kantong, read straight from the Khmer date of one day.
+///
+/// Kan Ben 1 to 14 are the first 14 waning days of Bhadrapada (Pchum Ben itself is the 15th) and
+/// Sen Kantong is waxing day 14 of the same month. Nothing here looks at the Gregorian year, so the
+/// days stay correct when Pchum Ben falls in January or December, or twice in one Gregorian year.
+Observance? _bhadrapadaObservance(String iso, LunarDay info) {
+  if (info.khmerMonth != _bhadrapadaKm) return null;
+  if (info.moonStatus == _waningKm && info.moonDay >= 1 && info.moonDay <= 14) {
+    return Observance(
       id: 'kanben-$iso',
       date: iso,
-      title: 'បិណ្ឌ ${khmerNum(i)}',
-      titleEn: 'Kan Ben $i',
+      title: 'បិណ្ឌ ${khmerNum(info.moonDay)}',
+      titleEn: 'Kan Ben ${info.moonDay}',
       subtitle: 'ពិធីបុណ្យភ្ជុំបិណ្ឌ',
       subtitleEn: 'Pchum Ben',
       kind: Kind.holiday,
       holidayType: HolidayType.traditional,
-    ));
+    );
   }
-  _capYearCache(_kanCache);
-  _kanCache[year] = list;
-  return list;
+  if (info.moonStatus == _waxingKm && info.moonDay == 14) {
+    return Observance(
+      id: 'kantong-$iso',
+      date: iso,
+      title: 'សែនកន្ទោងទឹក',
+      titleEn: 'Sen Kantong',
+      subtitle: 'ពិធីបុណ្យភ្ជុំបិណ្ឌ',
+      subtitleEn: 'Pchum Ben',
+      kind: Kind.holiday,
+      holidayType: HolidayType.traditional,
+    );
+  }
+  return null;
 }
 
-List<Observance> senKantongOf(int year) {
-  final hit = _ktCache[year];
+typedef _BhadrapadaYear = ({List<Observance> kanBen, List<Observance> senKantong});
+
+final _bhadrapadaCache = <int, _BhadrapadaYear>{};
+
+_BhadrapadaYear _bhadrapadaOfYear(int year) {
+  if (!isSupportedYear(year)) return (kanBen: const <Observance>[], senKantong: const <Observance>[]);
+  final hit = _bhadrapadaCache[year];
   if (hit != null) return hit;
-  final list = <Observance>[];
-  // The whole year: the Khmer dates slowly move against the Gregorian ones, so Pchum Ben leaves Aug to Nov in far years.
-  for (final d in _eachDay(DateTime(year, 1, 1), DateTime(year, 12, 31))) {
-    final iso = isoOf(d);
-    final L = lunarOf(d);
-    if (L.khmerMonth == 'ភទ្របទ' && L.moonDay == 14 && L.moonStatus == 'កើត') {
-      list.add(Observance(
-        id: 'kantong-$iso',
-        date: iso,
-        title: 'សែនកន្ទោងទឹក',
-        titleEn: 'Sen Kantong',
-        subtitle: 'ពិធីបុណ្យភ្ជុំបិណ្ឌ',
-        subtitleEn: 'Pchum Ben',
-        kind: Kind.holiday,
-        holidayType: HolidayType.traditional,
-      ));
-    }
+  final kanBen = <Observance>[];
+  final senKantong = <Observance>[];
+  for (final day in _eachDay(DateTime(year, 1, 1), DateTime(year, 12, 31))) {
+    final iso = isoOf(day);
+    final found = _bhadrapadaObservance(iso, lunarOf(day));
+    if (found == null) continue;
+    (found.id.startsWith('kanben-') ? kanBen : senKantong).add(found);
   }
-  _capYearCache(_ktCache);
-  _ktCache[year] = list;
-  return list;
+  _capYearCache(_bhadrapadaCache);
+  return _bhadrapadaCache[year] = (kanBen: kanBen, senKantong: senKantong);
 }
 
-// The store replaces `events` with a new list on every change (never mutates
-// it in place), so list identity is a cheap and safe cache key.
-List<CalendarEvent>? _eventObsSource;
-List<Observance> _eventObsCached = const [];
-List<CalendarEvent>? _monthObsSource;
-final _monthObsCache = <int, List<Observance>>{};
+/// Kan Ben days that fall inside the Gregorian [year].
+List<Observance> kanBenOf(int year) => _bhadrapadaOfYear(year).kanBen;
 
-List<Observance> _eventObservances(List<CalendarEvent> events) {
-  if (events.isEmpty) return const [];
-  if (!identical(events, _eventObsSource)) {
-    _eventObsSource = events;
-    _eventObsCached = _buildEventObservances(events);
-  }
-  return _eventObsCached;
+/// Sen Kantong days that fall inside the Gregorian [year].
+List<Observance> senKantongOf(int year) => _bhadrapadaOfYear(year).senKantong;
+
+String _eventSubtitle(CalendarEvent n, Lang lang) {
+  if (n.allDay == true) return t(lang, 'allDay');
+  if (n.startTime == null) return '';
+  return '${n.startTime}${n.endTime != null ? '-${n.endTime}' : ''}';
 }
 
-List<Observance> _buildEventObservances(List<CalendarEvent> events) {
+/// The days of every event that fall between [windowStart] and [windowEnd] (both inside the calendar).
+///
+/// Only the requested window is expanded, so an event that lasts for centuries costs the same as a
+/// one day event. An event whose date is not a real date inside years 1 to 9999 is left out; it can
+/// no longer move to another month, break the list or hide the other events.
+List<Observance> _eventObservancesIn(List<CalendarEvent> events, DateTime windowStart, DateTime windowEnd) {
   final out = <Observance>[];
   for (final n in events) {
-    if (n.date.isEmpty) {
-      out.add(Observance(
-        id: 'evt-${n.id}',
-        date: '',
-        title: n.title,
-        titleEn: n.title,
-        subtitle: n.startTime != null && n.allDay != true ? n.startTime : '',
-        subtitleEn: n.startTime != null && n.allDay != true ? n.startTime : '',
-        kind: Kind.event,
-        eventId: n.id,
-      ));
-      continue;
-    }
-    final start = fromIso(n.date);
-    var end = fromIso(n.endDate ?? n.date);
-    if (end.isBefore(start)) end = start;
-    final sub = n.allDay == true
-        ? t(Lang.km, 'allDay')
-        : (n.startTime != null ? '${n.startTime}${n.endTime != null ? '-${n.endTime}' : ''}' : '');
-    final subEn = n.allDay == true
-        ? t(Lang.en, 'allDay')
-        : (n.startTime != null ? '${n.startTime}${n.endTime != null ? '-${n.endTime}' : ''}' : '');
-    for (final d in _eachDay(start, end)) {
-      final iso = isoOf(d);
+    final first = parseIsoStrict(n.date);
+    if (first == null) continue;
+    var last = parseIsoStrict(n.endDate ?? n.date) ?? first;
+    if (last.isBefore(first)) last = first;
+    final from = first.isBefore(windowStart) ? windowStart : first;
+    final to = last.isAfter(windowEnd) ? windowEnd : last;
+    if (to.isBefore(from)) continue;
+    final sub = _eventSubtitle(n, Lang.km);
+    final subEn = _eventSubtitle(n, Lang.en);
+    for (final day in _eachDay(from, to)) {
+      final iso = isoOf(day);
       out.add(Observance(
         id: 'evt-${n.id}-$iso',
         date: iso,
@@ -184,19 +161,17 @@ String holidayTypeLabel(HolidayType type, Lang lang) {
   return t(lang, 'holidayTraditional');
 }
 
+/// Everything that happens from [start] to [end], in date order.
+///
+/// The range is cut to years 1 to 9999 first, so a request that reaches past the limit returns
+/// what is inside it (or nothing) and never builds days for years the calendar does not have.
 List<Observance> rangeObservances(DateTime start, DateTime end, List<CalendarEvent> events) {
-  final days = _eachDay(start, end);
-  final years = days.map((d) => d.year).toSet();
-  final extra = <String, List<Observance>>{};
-  for (final y in years) {
-    for (final o in [...kanBenOf(y), ...senKantongOf(y)]) {
-      extra.putIfAbsent(o.date, () => []).add(o);
-    }
-  }
+  final span = clampToCalendar(start, end);
+  if (span == null) return <Observance>[];
   final out = <Observance>[];
   final seen = <String, int>{};
-  for (final d in days) {
-    final iso = isoOf(d);
+  for (final day in _eachDay(span.start, span.end)) {
+    final iso = isoOf(day);
     final info = dayInfo(iso);
     final hols = (info.holidays != null && info.holidays!.isNotEmpty) ? info.holidays! : holidaysOn(iso);
     // The royal Pchum Ben festival already covers the Pchum Ben day itself, so
@@ -224,9 +199,10 @@ List<Observance> rangeObservances(DateTime start, DateTime end, List<CalendarEve
         holidayType: h.type,
       ));
     }
-    out.addAll(extra[iso] ?? const []);
+    final bhadrapada = _bhadrapadaObservance(iso, info);
+    if (bhadrapada != null) out.add(bhadrapada);
     if (info.isSilDay) {
-      final wax = info.moonStatus == 'កើត' ? 'waxing' : 'waning';
+      final wax = info.moonStatus == _waxingKm ? 'waxing' : 'waning';
       out.add(Observance(
         id: 'sil-$iso',
         date: iso,
@@ -238,14 +214,12 @@ List<Observance> rangeObservances(DateTime start, DateTime end, List<CalendarEve
       ));
     }
   }
-  final startIso = isoOf(start);
-  final endIso = isoOf(end);
-  out.addAll(_eventObservances(events).where((e) => e.date.isNotEmpty && e.date.compareTo(startIso) >= 0 && e.date.compareTo(endIso) <= 0));
+  out.addAll(_eventObservancesIn(events, span.start, span.end));
   out.sort((a, b) {
-    final d = a.date.compareTo(b.date);
-    if (d != 0) return d;
-    final k = _kindRank(a.kind) - _kindRank(b.kind);
-    if (k != 0) return k;
+    final byDate = a.date.compareTo(b.date);
+    if (byDate != 0) return byDate;
+    final byKind = _kindRank(a.kind) - _kindRank(b.kind);
+    if (byKind != 0) return byKind;
     return a.title.compareTo(b.title);
   });
   return out;
@@ -254,23 +228,29 @@ List<Observance> rangeObservances(DateTime start, DateTime end, List<CalendarEve
 List<Observance> yearObservances(int year, [List<CalendarEvent> events = const []]) =>
     rangeObservances(DateTime(year, 1, 1), DateTime(year, 12, 31), events);
 
+// The store replaces `events` with a new list on every change (never mutates
+// it in place), so list identity is a cheap and safe cache key.
+List<CalendarEvent>? _monthObsSource;
+final _monthObsCache = <int, List<Observance>>{};
+
 List<Observance> monthObservances(DateTime month, List<CalendarEvent> events) {
   if (!identical(events, _monthObsSource)) {
     _monthObsSource = events;
     _monthObsCache.clear();
   }
-  final key = month.year * 12 + month.month - 1;
+  final first = DateTime(month.year, month.month, 1);
+  if (!isSupportedYear(first.year)) return const <Observance>[];
+  final key = first.year * 12 + first.month - 1;
   if (_monthObsCache.length >= 600 && !_monthObsCache.containsKey(key)) _monthObsCache.clear();
-  return _monthObsCache[key] ??= () {
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 0);
-    return List<Observance>.unmodifiable(rangeObservances(start, end, events));
-  }();
+  return _monthObsCache[key] ??= List<Observance>.unmodifiable(
+    rangeObservances(first, DateTime(first.year, first.month + 1, 0), events),
+  );
 }
 
 List<Observance> observancesOn(String iso, List<CalendarEvent> events) {
-  final d = fromIso(iso);
-  return rangeObservances(d, d, events);
+  final day = parseIsoStrict(iso);
+  if (day == null) return <Observance>[];
+  return rangeObservances(day, day, events);
 }
 
 String obsTitle(Observance o, Lang lang) => lang == Lang.en && o.titleEn.isNotEmpty ? o.titleEn : o.title;
@@ -317,15 +297,14 @@ final _holidayTypeCache = <String, Set<HolidayType>>{};
 
 /// Every holiday type that falls on [iso], from the same sources [rangeObservances] uses
 /// (calendar holidays plus Kan Ben and Sen Kantong), so colours, lists, reminders and
-/// widgets can never disagree.
+/// widgets can never disagree. A date outside years 1 to 9999 has none.
 Set<HolidayType> holidayTypesOn(String iso) {
   final hit = _holidayTypeCache[iso];
   if (hit != null) return hit;
+  final day = parseIsoStrict(iso);
+  if (day == null) return const <HolidayType>{};
   final types = <HolidayType>{for (final h in holidaysOn(iso)) h.type};
-  final y = fromIso(iso).year;
-  if (kanBenOf(y).any((o) => o.date == iso) || senKantongOf(y).any((o) => o.date == iso)) {
-    types.add(HolidayType.traditional);
-  }
+  if (_bhadrapadaObservance(iso, lunarOf(day)) != null) types.add(HolidayType.traditional);
   if (_holidayTypeCache.length > 4000) _holidayTypeCache.clear();
   return _holidayTypeCache[iso] = types;
 }
@@ -344,20 +323,52 @@ List<Observance> holidayObservancesOfYear(int year) =>
 
 String dayTone(String iso, bool inMonth) {
   if (!inMonth) return 'muted';
-  final d = fromIso(iso);
+  final day = parseIsoStrict(iso);
+  if (day == null) return 'muted';
   if (isPublicHoliday(iso)) return 'sunday';
   if (isObservanceHoliday(iso)) return 'holiday';
-  if (d.weekday % 7 == 0) return 'sunday';
+  if (day.weekday % 7 == 0) return 'sunday';
   return 'default';
 }
 
+// An event of a few weeks or months marks every one of its days; a very long one is kept as a
+// range so it does not fill the set with thousands of dates.
+const _markSetLimitDays = 400;
+
 List<CalendarEvent>? _markSource;
 Set<String> _markDates = const {};
+List<({int first, int last})> _markRanges = const [];
+
+void _rebuildMarks(List<CalendarEvent> events) {
+  final dates = <String>{};
+  final ranges = <({int first, int last})>[];
+  for (final e in events) {
+    final first = parseIsoStrict(e.date);
+    if (first == null) continue;
+    var last = parseIsoStrict(e.endDate ?? e.date) ?? first;
+    if (last.isBefore(first)) last = first;
+    final length = dayIndexOf(last) - dayIndexOf(first) + 1;
+    if (length <= _markSetLimitDays) {
+      for (final day in _eachDay(first, last)) {
+        dates.add(isoOf(day));
+      }
+    } else {
+      ranges.add((first: dayIndexOf(first), last: dayIndexOf(last)));
+    }
+  }
+  _markDates = dates;
+  _markRanges = ranges;
+}
 
 bool hasDayMark(String iso, List<CalendarEvent> events) {
   if (!identical(events, _markSource)) {
     _markSource = events;
-    _markDates = {for (final e in events) e.date};
+    _rebuildMarks(events);
   }
-  return _markDates.contains(iso);
+  if (_markDates.contains(iso)) return true;
+  if (_markRanges.isEmpty) return false;
+  final day = parseIsoStrict(iso);
+  if (day == null) return false;
+  final index = dayIndexOf(day);
+  return _markRanges.any((r) => index >= r.first && index <= r.last);
 }
