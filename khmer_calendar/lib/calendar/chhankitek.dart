@@ -149,7 +149,7 @@ const _monthsKm = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេ
 const _khmerDigits = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩'];
 
 const _epoch = 1900;
-// The cursor table is anchored at _epoch but walked backwards for earlier years.
+// The Khmer year starts are anchored at 1 Jan of _epoch and counted forwards and backwards from there.
 const _minYear = 1;
 const _epochMonth = 2;
 const _epochDay = 1;
@@ -167,10 +167,10 @@ final _newYearCache = <int, ({DateTime gregorianStartDate, int totalDays})>{};
 final _vesak16 = <int, DateTime>{};
 final _dayCache = <String, LunarDay>{};
 final _lunarCache = <String, LunarDay>{};
-final _yearCursorCache = <int, ({int month, int day})>{};
+final _lunarYearStarts = <int, int>{};
 final _cwCache = <int, int>{};
 final _yearTypeCache = <int, String>{};
-final _yearTableCache = <int, List<({int month, int day, int length})>>{};
+final _yearTableCache = <int, List<_LunarSlot>>{};
 
 int _mod(int e, int t) => (e % t + t) % t;
 
@@ -188,6 +188,9 @@ DateTime _addDays(DateTime e, int t) => DateTime(e.year, e.month, e.day + t);
 bool _onOrAfter(DateTime e, DateTime t) => !_dateOnly(e).isBefore(_dateOnly(t));
 
 int _jsWeekday(DateTime d) => d.weekday % 7;
+
+/// The year as 4 digits, like every other date text here (year 5 is 0005). A year left unpadded never matches a date lookup.
+String _yearText(int year) => year.toString().padLeft(4, '0');
 
 String toIso(DateTime e) {
   final y = e.year.toString().padLeft(4, '0');
@@ -315,8 +318,6 @@ int _newYearLengthHint(int e) {
   return _hasDup(n) ? 2 : 1;
 }
 
-bool _isLeapGregorian(int e) => e % 4 == 0 && (e % 100 != 0 || e % 400 == 0);
-int _gregorianLength(int e) => _isLeapGregorian(e) ? 366 : 365;
 int _beOf(int e) => e + 544;
 int _iw(int e) => ((_beOf(e) * 292207 + 499) ~/ 800) + 4;
 int _aw(int e) => (11 * _iw(e) + 25) % 692;
@@ -383,90 +384,97 @@ int _monthLength(int e, int t) {
   return n % 2 == 0 ? _bigMonth : _smallMonth;
 }
 
-int _dayOfYear(DateTime e) => e.difference(DateTime(e.year, 1, 1)).inDays;
+int _dayOfYear(DateTime e) => DateTime.utc(e.year, e.month, e.day).difference(DateTime.utc(e.year, 1, 1)).inDays;
+
+/// Day number of 1 Jan of [year] in the Gregorian calendar (1 Jan of year 1 is 0).
+int _jan1(int year) => 365 * (year - 1) + (year - 1) ~/ 4 - (year - 1) ~/ 100 + (year - 1) ~/ 400;
+
+/// Day number of the first day of the Khmer year [year] (the 1st of the first month).
+///
+/// Every Khmer year has its own length (354, 355 or 384 days), so the starts are counted from the
+/// one known date at [_epoch]. The Khmer year and the Gregorian year are tracked apart: early in a
+/// Gregorian year the date can still belong to the previous Khmer year, and that must not change
+/// the month names and lengths. Works for every year in the calendar range.
+int _lunarYearStart(int year) {
+  final hit = _lunarYearStarts[year];
+  if (hit != null) return hit;
+  if (_lunarYearStarts[_epoch] == null) {
+    var first = _jan1(_epoch) - (_epochDay - 1);
+    for (var m = 1; m < _epochMonth; m += 1) {
+      first -= _monthLength(m, _epoch);
+    }
+    _lunarYearStarts[_epoch] = first;
+    final again = _lunarYearStarts[year];
+    if (again != null) return again;
+  }
+  if (year > _epoch) {
+    var from = year - 1;
+    while (_lunarYearStarts[from] == null) {
+      from -= 1;
+    }
+    for (var y = from; y < year; y += 1) {
+      _lunarYearStarts[y + 1] = _lunarYearStarts[y]! + _yearLength(y);
+    }
+  } else {
+    var from = year + 1;
+    while (_lunarYearStarts[from] == null) {
+      from += 1;
+    }
+    for (var y = from - 1; y >= year; y -= 1) {
+      _lunarYearStarts[y] = _lunarYearStarts[y + 1]! - _yearLength(y);
+    }
+  }
+  return _lunarYearStarts[year]!;
+}
+
+/// The Khmer year, month and day of the day number [day]. [hint] is a Khmer year close to it.
+({int year, int month, int day}) _lunarAt(int day, int hint) {
+  var year = hint;
+  while (_lunarYearStart(year) > day) {
+    year -= 1;
+  }
+  while (_lunarYearStart(year + 1) <= day) {
+    year += 1;
+  }
+  var left = day - _lunarYearStart(year);
+  var month = 1;
+  while (left >= _monthLength(month, year)) {
+    left -= _monthLength(month, year);
+    month += 1;
+  }
+  return (year: year, month: month, day: left + 1);
+}
+
+typedef _LunarSlot = ({String name, int day, int length});
 
 /// One entry per day of the Gregorian [year] (index = day of year, 0-based):
-/// the Khmer month, day-in-month and month length. Built once per year so a
+/// the Khmer month name, day-in-month and month length. Built once per year so a
 /// date lookup is O(1) instead of walking up to 365 days with repeated
 /// leap-year maths on every call.
-List<({int month, int day, int length})> _yearTable(int year) {
+List<_LunarSlot> _yearTable(int year) {
   final hit = _yearTableCache[year];
   if (hit != null) return hit;
-  final start = _cursorOf(year);
+  final start = _lunarAt(_jan1(year), year);
+  var ly = start.year;
   var m = start.month;
   var d = start.day;
-  var len = _monthLength(m, year);
-  final out = <({int month, int day, int length})>[(month: m, day: d, length: len)];
-  for (var k = 0; k < 366; k += 1) {
+  var len = _monthLength(m, ly);
+  final out = <_LunarSlot>[];
+  for (var k = 0; k < 367; k += 1) {
+    out.add((name: _monthName(m, ly), day: d, length: len));
     d += 1;
     if (d > len) {
       d = 1;
-      m = _wrapMonth(m + 1, year);
-      len = _monthLength(m, year);
+      m += 1;
+      if (m > _monthCount(ly)) {
+        m = 1;
+        ly += 1;
+      }
+      len = _monthLength(m, ly);
     }
-    out.add((month: m, day: d, length: len));
   }
   _capCache(_yearTableCache, 200);
   _yearTableCache[year] = out;
-  return out;
-}
-
-({int month, int day}) _cursorOf(int e) {
-  final hit = _yearCursorCache[e];
-  if (hit != null) return hit;
-  if (e < _epoch) {
-    // Walk backwards from the nearest known year: the exact inverse of the forward step below.
-    var t = _epochMonth;
-    var n = _epochDay;
-    var from = _epoch;
-    for (var y = e + 1; y < _epoch; y += 1) {
-      final next = _yearCursorCache[y];
-      if (next != null) {
-        from = y;
-        t = next.month;
-        n = next.day;
-        break;
-      }
-    }
-    for (var r = from - 1; r >= e; r -= 1) {
-      n -= _gregorianLength(r) - _yearLength(r);
-      while (n <= 0) {
-        t = _wrapMonth(t - 1, r);
-        n += _monthLength(t, r);
-      }
-      while (n > _monthLength(t, r)) {
-        n -= _monthLength(t, r);
-        t = _wrapMonth(t + 1, r);
-      }
-      _yearCursorCache[r] = (month: t, day: n);
-    }
-    return _yearCursorCache[e]!;
-  }
-  var t = _epochMonth;
-  var n = _epochDay;
-  var from = _epoch;
-  for (var y = e - 1; y > _epoch; y -= 1) {
-    final prev = _yearCursorCache[y];
-    if (prev != null) {
-      from = y;
-      t = prev.month;
-      n = prev.day;
-      break;
-    }
-  }
-  for (var r = from; r < e; r += 1) {
-    n += _gregorianLength(r) - _yearLength(r);
-    while (n > _monthLength(t, r)) {
-      n -= _monthLength(t, r);
-      t = _wrapMonth(t + 1, r);
-    }
-    while (n <= 0) {
-      t = _wrapMonth(t - 1, r);
-      n += _monthLength(t, r);
-    }
-  }
-  final out = (month: t, day: n);
-  _yearCursorCache[e] = out;
   return out;
 }
 
@@ -474,7 +482,7 @@ List<({int month, int day, int length})> _yearTable(int year) {
   final t = e.year;
   final r = _yearTable(t)[_dayOfYear(e)];
   return (
-    khmerMonth: _monthName(r.month, t),
+    khmerMonth: r.name,
     monthDay: r.day,
     monthLength: r.length,
     yearType: _yearType(t),
@@ -489,7 +497,7 @@ List<({int month, int day, int length})> _yearTable(int year) {
 int _driftDays(int year) => ((year - 2000) * 0.01625).round();
 
 DateTime _locate(int year, String khmerMonth, int monthDay) {
-  final center = DateTime(year, 5, 13).difference(DateTime(year, 1, 1)).inDays + _driftDays(year);
+  final center = DateTime.utc(year, 5, 13).difference(DateTime.utc(year, 1, 1)).inDays + _driftDays(year);
   DateTime? best;
   var bestGap = 1 << 30;
   var n = DateTime(year, 1, 1);
@@ -512,7 +520,7 @@ DateTime _locate(int year, String khmerMonth, int monthDay) {
 ({String khmerMonth, int monthDay}) _newYearAnchor(int e) {
   final t = _ow(e);
   if (t >= 6) {
-    return (khmerMonth: 'ចេត្រ', monthDay: t + (_cw(e - 1) == 3 ? 1 : 0));
+    return (khmerMonth: 'ចេត្រ', monthDay: t + (_cw(e - 1) == 3 && _aw(e) != 0 ? 1 : 0));
   }
   return (khmerMonth: 'ពិសាខ', monthDay: t + 1);
 }
@@ -783,73 +791,73 @@ List<Holiday> _khmerNewYearDays(int e) {
 }
 
 List<Holiday> _internationalEvents(int e) => [
-      Holiday(date: '$e-02-14', nameKm: 'ថ្ងៃបុណ្យនៃសេចក្តីស្រលាញ់', nameEn: "Valentine's Day", type: HolidayType.international),
-      Holiday(date: '$e-02-21', nameKm: 'ទិវាជាតិសុខភាពមាតា និងទារក', nameEn: 'National Day on Maternal, Newborn and Child Health', type: HolidayType.international),
-      Holiday(date: '$e-02-24', nameKm: 'ទិវាជាតិយល់ដឹងពីមីន', nameEn: 'National Mine Awareness Day', type: HolidayType.international),
-      Holiday(date: '$e-03-03', nameKm: 'ទិវាវប្បធម៌ជាតិ', nameEn: 'National Culture Day', type: HolidayType.international),
-      Holiday(date: '$e-03-04', nameKm: 'ទិវានយោបាយទឹក', nameEn: 'Water Policy Day', type: HolidayType.international),
-      Holiday(date: '$e-03-06', nameKm: 'គោរពវិញ្ញាណក្ខន្ធសម្តេចព្រះសុរាម្រឹត', nameEn: 'Commemoration of King Suramarit', type: HolidayType.international),
-      Holiday(date: '$e-03-21', nameKm: 'សមរាត្រីនិទាឃរដូវអង្គរ', nameEn: 'Angkor Spring Equinox', type: HolidayType.international),
-      Holiday(date: '$e-03-21', nameKm: 'ទិវាលុបបំបាត់ការរើសអើងពូជសាសន៍', nameEn: 'International Day for the Elimination of Racial Discrimination', type: HolidayType.international),
-      Holiday(date: '$e-03-22', nameKm: 'ទិវាពិភពលោកទឹក', nameEn: 'World Water Day', type: HolidayType.international),
-      Holiday(date: '$e-03-24', nameKm: 'ទិវាពិភពលោកកំចាត់ជម្ងឺរបេង', nameEn: 'World Tuberculosis Day', type: HolidayType.international),
-      Holiday(date: '$e-04-07', nameKm: 'ទិវាសុខភាពពិភពលោក', nameEn: 'World Health Day', type: HolidayType.international),
-      Holiday(date: '$e-04-22', nameKm: 'ទិវាផែនដី', nameEn: 'Earth Day', type: HolidayType.international),
-      Holiday(date: '$e-04-28', nameKm: 'ទិវាសុវត្ថិភាព និងសុខភាពការងារ', nameEn: 'World Day for Safety and Health at Work', type: HolidayType.international),
-      Holiday(date: '$e-05-03', nameKm: 'ទិវាសេរីភាពសារព័ត៌មានពិភពលោក', nameEn: 'World Press Freedom Day', type: HolidayType.international),
-      Holiday(date: '$e-05-08', nameKm: 'ទិវាកាកបាទក្រហម', nameEn: 'World Red Cross Day', type: HolidayType.international),
-      Holiday(date: '$e-05-20', nameKm: 'ទិវាជាតិនៃការចងចាំ', nameEn: 'National Day of Remembrance', type: HolidayType.international),
-      Holiday(date: '$e-05-31', nameKm: 'ទិវាគ្មានថ្នាំជក់ពិភពលោក', nameEn: 'World No Tobacco Day', type: HolidayType.international),
-      Holiday(date: '$e-06-01', nameKm: 'ទិវាកុមារអន្តរជាតិ', nameEn: "International Children's Day", type: HolidayType.international),
-      Holiday(date: '$e-06-05', nameKm: 'ទិវាបរិស្ថានពិភពលោក', nameEn: 'World Environment Day', type: HolidayType.international),
-      Holiday(date: '$e-06-12', nameKm: 'ទិវាពិភពលោកប្រឆាំងពលកម្មកុមារ', nameEn: 'World Day Against Child Labour', type: HolidayType.international),
-      Holiday(date: '$e-06-26', nameKm: 'ទិវាអន្តរជាតិប្រឆាំងគ្រឿងញៀន', nameEn: 'International Day against Drug Abuse', type: HolidayType.international),
-      Holiday(date: '$e-07-01', nameKm: 'ទិវាត្រីជាតិ', nameEn: 'National Fish Day', type: HolidayType.international),
-      Holiday(date: '$e-07-03', nameKm: 'កម្ពុជាចូលជាសមាជិកអង្គការយូណេស្កូ', nameEn: 'Cambodia UNESCO Membership Day', type: HolidayType.international),
-      Holiday(date: '$e-07-07', nameKm: 'ខួបបេតិកភណ្ឌពិភពលោក ប្រាសាទព្រះវិហារ', nameEn: 'Preah Vihear World Heritage Day', type: HolidayType.international),
-      Holiday(date: '$e-07-08', nameKm: 'ខួបបេតិកភណ្ឌពិភពលោក សំបូរព្រៃគុក', nameEn: 'Sambor Prei Kuk World Heritage Day', type: HolidayType.international),
-      Holiday(date: '$e-07-09', nameKm: 'ទិវាដាំដើមឈើ', nameEn: 'Arbor Day', type: HolidayType.international),
-      Holiday(date: '$e-07-11', nameKm: 'ទិវាប្រជាជនពិភពលោក', nameEn: 'World Population Day', type: HolidayType.international),
-      Holiday(date: '$e-07-31', nameKm: 'ទិវាអាស៊ាន', nameEn: 'ASEAN Day', type: HolidayType.international),
-      Holiday(date: '$e-08-09', nameKm: 'ទិវាជនជាតិដើមអន្តរជាតិ', nameEn: "International Day of the World's Indigenous Peoples", type: HolidayType.international),
-      Holiday(date: '$e-08-12', nameKm: 'ទិវាយុវជនអន្តរជាតិ', nameEn: 'International Youth Day', type: HolidayType.international),
-      Holiday(date: '$e-09-08', nameKm: 'ទិវាអក្ខរកម្មអន្តរជាតិ', nameEn: 'International Literacy Day', type: HolidayType.international),
-      Holiday(date: '$e-09-15', nameKm: 'ទិវាប្រជាធិបតេយ្យអន្តរជាតិ', nameEn: 'International Day of Democracy', type: HolidayType.international),
-      Holiday(date: '$e-09-16', nameKm: 'ទិវាអន្តរជាតិអភិរក្សស្រទាប់អូហ្សូន', nameEn: 'International Day for the Preservation of the Ozone Layer', type: HolidayType.international),
-      Holiday(date: '$e-09-17', nameKm: 'ខួបបេតិកភណ្ឌពិភពលោក កោះកេរ', nameEn: 'Koh Ker World Heritage Day', type: HolidayType.international),
-      Holiday(date: '$e-09-21', nameKm: 'ទិវាសន្តិភាពអន្តរជាតិ', nameEn: 'International Day of Peace', type: HolidayType.international),
-      Holiday(date: '$e-09-22', nameKm: 'សមរាត្រីសរទរដូវអង្គរ', nameEn: 'Angkor Autumn Equinox', type: HolidayType.international),
-      Holiday(date: '$e-09-27', nameKm: 'ទិវាទេសចរណ៍ពិភពលោក', nameEn: 'World Tourism Day', type: HolidayType.international),
-      Holiday(date: '$e-10-05', nameKm: 'ទិវាគ្រូបង្រៀនពិភពលោក', nameEn: "World Teachers' Day", type: HolidayType.international),
-      Holiday(date: '$e-10-23', nameKm: 'ទិវាកិច្ចព្រមព្រៀងសន្តិភាពទីក្រុងប៉ារីស', nameEn: 'Paris Peace Agreements Day', type: HolidayType.international),
-      Holiday(date: '$e-10-24', nameKm: 'ទិវាអង្គការសហប្រជាជាតិ', nameEn: 'United Nations Day', type: HolidayType.international),
-      Holiday(date: '$e-10-31', nameKm: 'បុណ្យហាឡូវីន', nameEn: 'Halloween', type: HolidayType.international),
-      Holiday(date: '$e-11-20', nameKm: 'ទិវាសិទ្ធិកុមារ', nameEn: "Universal Children's Day", type: HolidayType.international),
-      Holiday(date: '$e-11-25', nameKm: 'ទិវាអន្តរជាតិលុបបំបាត់អំពើហិង្សាលើស្ត្រី', nameEn: 'International Day for the Elimination of Violence against Women', type: HolidayType.international),
-      Holiday(date: '$e-12-01', nameKm: 'ទិវាពិភពលោកប្រយុទ្ធនឹងជំងឺអេដស៍', nameEn: 'World AIDS Day', type: HolidayType.international),
-      Holiday(date: '$e-12-03', nameKm: 'ទិវាជនពិការអន្តរជាតិ', nameEn: 'International Day of Persons with Disabilities', type: HolidayType.international),
-      Holiday(date: '$e-12-07', nameKm: 'ទិវាអាកាសចរណ៍ស៊ីវិលអន្តរជាតិ', nameEn: 'International Civil Aviation Day', type: HolidayType.international),
-      Holiday(date: '$e-12-09', nameKm: 'ទិវាប្រឆាំងអំពើពុករលួយអន្តរជាតិ', nameEn: 'International Anti-Corruption Day', type: HolidayType.international),
-      Holiday(date: '$e-12-10', nameKm: 'ទិវាសិទ្ធិមនុស្សអន្តរជាតិ', nameEn: 'Human Rights Day', type: HolidayType.international),
-      Holiday(date: '$e-12-12', nameKm: 'ទិវាអន្តរជាតិអព្យាក្រឹតភាព', nameEn: 'International Day of Neutrality', type: HolidayType.international),
-      Holiday(date: '$e-12-14', nameKm: 'ខួបបេតិកភណ្ឌពិភពលោក អង្គរ', nameEn: 'Angkor World Heritage Day', type: HolidayType.international),
-      Holiday(date: '$e-12-25', nameKm: 'បុណ្យណូអែល', nameEn: 'Christmas Day', type: HolidayType.international),
-      Holiday(date: '$e-12-31', nameKm: 'ថ្ងៃឆ្លងឆ្នាំសកល', nameEn: "New Year's Eve", type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-02-14', nameKm: 'ថ្ងៃបុណ្យនៃសេចក្តីស្រលាញ់', nameEn: "Valentine's Day", type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-02-21', nameKm: 'ទិវាជាតិសុខភាពមាតា និងទារក', nameEn: 'National Day on Maternal, Newborn and Child Health', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-02-24', nameKm: 'ទិវាជាតិយល់ដឹងពីមីន', nameEn: 'National Mine Awareness Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-03-03', nameKm: 'ទិវាវប្បធម៌ជាតិ', nameEn: 'National Culture Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-03-04', nameKm: 'ទិវានយោបាយទឹក', nameEn: 'Water Policy Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-03-06', nameKm: 'គោរពវិញ្ញាណក្ខន្ធសម្តេចព្រះសុរាម្រឹត', nameEn: 'Commemoration of King Suramarit', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-03-21', nameKm: 'សមរាត្រីនិទាឃរដូវអង្គរ', nameEn: 'Angkor Spring Equinox', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-03-21', nameKm: 'ទិវាលុបបំបាត់ការរើសអើងពូជសាសន៍', nameEn: 'International Day for the Elimination of Racial Discrimination', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-03-22', nameKm: 'ទិវាពិភពលោកទឹក', nameEn: 'World Water Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-03-24', nameKm: 'ទិវាពិភពលោកកំចាត់ជម្ងឺរបេង', nameEn: 'World Tuberculosis Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-04-07', nameKm: 'ទិវាសុខភាពពិភពលោក', nameEn: 'World Health Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-04-22', nameKm: 'ទិវាផែនដី', nameEn: 'Earth Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-04-28', nameKm: 'ទិវាសុវត្ថិភាព និងសុខភាពការងារ', nameEn: 'World Day for Safety and Health at Work', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-05-03', nameKm: 'ទិវាសេរីភាពសារព័ត៌មានពិភពលោក', nameEn: 'World Press Freedom Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-05-08', nameKm: 'ទិវាកាកបាទក្រហម', nameEn: 'World Red Cross Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-05-20', nameKm: 'ទិវាជាតិនៃការចងចាំ', nameEn: 'National Day of Remembrance', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-05-31', nameKm: 'ទិវាគ្មានថ្នាំជក់ពិភពលោក', nameEn: 'World No Tobacco Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-06-01', nameKm: 'ទិវាកុមារអន្តរជាតិ', nameEn: "International Children's Day", type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-06-05', nameKm: 'ទិវាបរិស្ថានពិភពលោក', nameEn: 'World Environment Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-06-12', nameKm: 'ទិវាពិភពលោកប្រឆាំងពលកម្មកុមារ', nameEn: 'World Day Against Child Labour', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-06-26', nameKm: 'ទិវាអន្តរជាតិប្រឆាំងគ្រឿងញៀន', nameEn: 'International Day against Drug Abuse', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-07-01', nameKm: 'ទិវាត្រីជាតិ', nameEn: 'National Fish Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-07-03', nameKm: 'កម្ពុជាចូលជាសមាជិកអង្គការយូណេស្កូ', nameEn: 'Cambodia UNESCO Membership Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-07-07', nameKm: 'ខួបបេតិកភណ្ឌពិភពលោក ប្រាសាទព្រះវិហារ', nameEn: 'Preah Vihear World Heritage Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-07-08', nameKm: 'ខួបបេតិកភណ្ឌពិភពលោក សំបូរព្រៃគុក', nameEn: 'Sambor Prei Kuk World Heritage Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-07-09', nameKm: 'ទិវាដាំដើមឈើ', nameEn: 'Arbor Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-07-11', nameKm: 'ទិវាប្រជាជនពិភពលោក', nameEn: 'World Population Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-07-31', nameKm: 'ទិវាអាស៊ាន', nameEn: 'ASEAN Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-08-09', nameKm: 'ទិវាជនជាតិដើមអន្តរជាតិ', nameEn: "International Day of the World's Indigenous Peoples", type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-08-12', nameKm: 'ទិវាយុវជនអន្តរជាតិ', nameEn: 'International Youth Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-09-08', nameKm: 'ទិវាអក្ខរកម្មអន្តរជាតិ', nameEn: 'International Literacy Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-09-15', nameKm: 'ទិវាប្រជាធិបតេយ្យអន្តរជាតិ', nameEn: 'International Day of Democracy', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-09-16', nameKm: 'ទិវាអន្តរជាតិអភិរក្សស្រទាប់អូហ្សូន', nameEn: 'International Day for the Preservation of the Ozone Layer', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-09-17', nameKm: 'ខួបបេតិកភណ្ឌពិភពលោក កោះកេរ', nameEn: 'Koh Ker World Heritage Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-09-21', nameKm: 'ទិវាសន្តិភាពអន្តរជាតិ', nameEn: 'International Day of Peace', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-09-22', nameKm: 'សមរាត្រីសរទរដូវអង្គរ', nameEn: 'Angkor Autumn Equinox', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-09-27', nameKm: 'ទិវាទេសចរណ៍ពិភពលោក', nameEn: 'World Tourism Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-10-05', nameKm: 'ទិវាគ្រូបង្រៀនពិភពលោក', nameEn: "World Teachers' Day", type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-10-23', nameKm: 'ទិវាកិច្ចព្រមព្រៀងសន្តិភាពទីក្រុងប៉ារីស', nameEn: 'Paris Peace Agreements Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-10-24', nameKm: 'ទិវាអង្គការសហប្រជាជាតិ', nameEn: 'United Nations Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-10-31', nameKm: 'បុណ្យហាឡូវីន', nameEn: 'Halloween', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-11-20', nameKm: 'ទិវាសិទ្ធិកុមារ', nameEn: "Universal Children's Day", type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-11-25', nameKm: 'ទិវាអន្តរជាតិលុបបំបាត់អំពើហិង្សាលើស្ត្រី', nameEn: 'International Day for the Elimination of Violence against Women', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-12-01', nameKm: 'ទិវាពិភពលោកប្រយុទ្ធនឹងជំងឺអេដស៍', nameEn: 'World AIDS Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-12-03', nameKm: 'ទិវាជនពិការអន្តរជាតិ', nameEn: 'International Day of Persons with Disabilities', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-12-07', nameKm: 'ទិវាអាកាសចរណ៍ស៊ីវិលអន្តរជាតិ', nameEn: 'International Civil Aviation Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-12-09', nameKm: 'ទិវាប្រឆាំងអំពើពុករលួយអន្តរជាតិ', nameEn: 'International Anti-Corruption Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-12-10', nameKm: 'ទិវាសិទ្ធិមនុស្សអន្តរជាតិ', nameEn: 'Human Rights Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-12-12', nameKm: 'ទិវាអន្តរជាតិអព្យាក្រឹតភាព', nameEn: 'International Day of Neutrality', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-12-14', nameKm: 'ខួបបេតិកភណ្ឌពិភពលោក អង្គរ', nameEn: 'Angkor World Heritage Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-12-25', nameKm: 'បុណ្យណូអែល', nameEn: 'Christmas Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-12-31', nameKm: 'ថ្ងៃឆ្លងឆ្នាំសកល', nameEn: "New Year's Eve", type: HolidayType.international),
     ];
 
 List<Holiday> _fixedHolidays(int e) => [
-      Holiday(date: '$e-01-01', nameKm: 'បុណ្យចូលឆ្នាំសកល', nameEn: "International New Year's Day", type: HolidayType.public),
-      Holiday(date: '$e-01-07', nameKm: 'ទិវាជ័យជម្នះលើរបបប្រល័យពូជសាសន៍', nameEn: 'Victory over Genocide Day', type: HolidayType.public),
-      Holiday(date: '$e-03-08', nameKm: 'ទិវានារីអន្តរជាតិ', nameEn: "International Women's Day", type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-01-01', nameKm: 'បុណ្យចូលឆ្នាំសកល', nameEn: "International New Year's Day", type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-01-07', nameKm: 'ទិវាជ័យជម្នះលើរបបប្រល័យពូជសាសន៍', nameEn: 'Victory over Genocide Day', type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-03-08', nameKm: 'ទិវានារីអន្តរជាតិ', nameEn: "International Women's Day", type: HolidayType.public),
       ..._khmerNewYearDays(e),
-      Holiday(date: '$e-05-01', nameKm: 'ទិវាពលកម្មអន្តរជាតិ', nameEn: 'International Labour Day', type: HolidayType.public),
-      Holiday(date: '$e-05-14', nameKm: 'ព្រះរាជពិធីចម្រើនព្រះជន្ម ព្រះមហាក្សត្រ', nameEn: "King's Birthday", type: HolidayType.public),
-      Holiday(date: '$e-06-18', nameKm: 'ព្រះរាជពិធីចម្រើនព្រះជន្ម ព្រះមហាក្សត្រី', nameEn: "Queen Mother's Birthday", type: HolidayType.public),
-      Holiday(date: '$e-09-24', nameKm: 'ទិវារដ្ឋធម្មនុញ្ញ', nameEn: 'Constitution Day', type: HolidayType.public),
-      Holiday(date: '$e-10-15', nameKm: 'ទិវាគោរពព្រះវិញ្ញាណក្ខន្ធ ព្រះបរមរតនកោដ្ឋ', nameEn: "Commemoration Day of King's Father", type: HolidayType.public),
-      Holiday(date: '$e-10-29', nameKm: 'ព្រះរាជពិធីគ្រងរាជ្យ', nameEn: 'Coronation Day', type: HolidayType.public),
-      Holiday(date: '$e-11-09', nameKm: 'បុណ្យឯករាជ្យជាតិ', nameEn: 'Independence Day', type: HolidayType.public),
-      Holiday(date: '$e-12-29', nameKm: 'ទិវាសន្តិភាពនៅកម្ពុជា', nameEn: 'Peace Day in Cambodia', type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-05-01', nameKm: 'ទិវាពលកម្មអន្តរជាតិ', nameEn: 'International Labour Day', type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-05-14', nameKm: 'ព្រះរាជពិធីចម្រើនព្រះជន្ម ព្រះមហាក្សត្រ', nameEn: "King's Birthday", type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-06-18', nameKm: 'ព្រះរាជពិធីចម្រើនព្រះជន្ម ព្រះមហាក្សត្រី', nameEn: "Queen Mother's Birthday", type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-09-24', nameKm: 'ទិវារដ្ឋធម្មនុញ្ញ', nameEn: 'Constitution Day', type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-10-15', nameKm: 'ទិវាគោរពព្រះវិញ្ញាណក្ខន្ធ ព្រះបរមរតនកោដ្ឋ', nameEn: "Commemoration Day of King's Father", type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-10-29', nameKm: 'ព្រះរាជពិធីគ្រងរាជ្យ', nameEn: 'Coronation Day', type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-11-09', nameKm: 'បុណ្យឯករាជ្យជាតិ', nameEn: 'Independence Day', type: HolidayType.public),
+      Holiday(date: '${_yearText(e)}-12-29', nameKm: 'ទិវាសន្តិភាពនៅកម្ពុជា', nameEn: 'Peace Day in Cambodia', type: HolidayType.public),
       ..._internationalEvents(e),
       ..._movableInternational(e),
       ..._solarTraditional(e),

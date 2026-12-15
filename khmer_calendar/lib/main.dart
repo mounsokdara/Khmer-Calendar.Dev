@@ -28,6 +28,7 @@ import 'screens/today.dart';
 import 'screens/weather_page.dart';
 import 'screens/widget_pick.dart';
 import 'screens/widget_config.dart';
+import 'widgets/global_horizontal_wheel.dart';
 import 'store.dart';
 import 'widgets/stroke_text.dart';
 import 'theme.dart';
@@ -379,4 +380,12 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
         PointerDeviceKind.stylus,
         PointerDeviceKind.trackpad,
       };
+
+  /// Global horizontal wheel / Alt + wheel: every horizontal scrollable gets it from here.
+  @override
+  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {
+    final bar = super.buildScrollbar(context, child, details);
+    if (axisDirectionToAxis(details.direction) != Axis.horizontal) return bar;
+    return GlobalHorizontalWheel(child: bar);
+  }
 }
