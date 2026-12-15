@@ -1,5 +1,6 @@
 
 
+import 'astronomy.dart';
 import 'chinese_lunar.dart';
 
 enum HolidayType { public, religious, traditional, international }
@@ -754,21 +755,11 @@ void _applyChineseHolidays(List<Holiday> list, DateTime gregorian, String iso) {
   );
 }
 
-int _qingmingAprilDay(int year) {
-  final y = year % 100;
-  final c = year >= 2000 ? 4.81 : 5.59;
-  return (y * 0.2422 + c).floor() - (y ~/ 4);
-}
-
-DateTime _winterSolsticeIct(int year) {
-  final y = (year - 2000) / 1000.0;
-  final y2 = y * y;
-  final y3 = y2 * y;
-  final y4 = y2 * y2;
-  final jde = 2451900.05952 + 365242.74049 * y - 0.06223 * y2 - 0.00823 * y3 + 0.00032 * y4;
-  final unixMs = ((jde - 2440587.5) * 86400000).round();
-  final ict = DateTime.fromMillisecondsSinceEpoch(unixMs + 7 * 3600 * 1000, isUtc: true);
-  return DateTime(ict.year, ict.month, ict.day);
+/// The calendar day (in China, where these festivals are fixed) on which the sun reaches [degrees].
+DateTime _solarTermDate(int year, double degrees) {
+  final day = solarTermDay(year, degrees, chinaOffsetHours(year));
+  final date = DateTime.utc(1970, 1, 1).add(Duration(days: day));
+  return DateTime(date.year, date.month, date.day);
 }
 
 DateTime _nthWeekdayOfMonth(int year, int month, int weekday, int n) {
@@ -782,7 +773,7 @@ List<Holiday> _movableInternational(int e) {
   final father = _nthWeekdayOfMonth(e, 6, DateTime.sunday, 3);
   return [
     Holiday(
-      date: toIso(DateTime(e, 4, _qingmingAprilDay(e))),
+      date: toIso(_solarTermDate(e, 15)),
       nameKm: 'សែនផ្នូរ',
       nameEn: 'Tomb-Sweeping Day',
       type: HolidayType.international,
@@ -793,9 +784,14 @@ List<Holiday> _movableInternational(int e) {
 }
 
 List<Holiday> _solarTraditional(int e) {
-  final winter = _winterSolsticeIct(e);
+  final winter = _solarTermDate(e, 270);
+  // The sun rises over the central tower of Angkor Wat on the day of the equinox in Cambodia.
+  final spring = seasonDate(e, 0, cambodiaOffsetHours);
+  final autumn = seasonDate(e, 2, cambodiaOffsetHours);
   return [
     Holiday(date: toIso(winter), nameKm: 'សែននំអ៊ី', nameEn: 'Winter Solstice', type: HolidayType.traditional),
+    Holiday(date: toIso(spring), nameKm: 'សមរាត្រីនិទាឃរដូវអង្គរ', nameEn: 'Angkor Spring Equinox', type: HolidayType.international),
+    Holiday(date: toIso(autumn), nameKm: 'សមរាត្រីសរទរដូវអង្គរ', nameEn: 'Angkor Autumn Equinox', type: HolidayType.international),
   ];
 }
 
@@ -830,7 +826,6 @@ List<Holiday> _internationalEvents(int e) => [
       Holiday(date: '${_yearText(e)}-03-03', nameKm: 'ទិវាវប្បធម៌ជាតិ', nameEn: 'National Culture Day', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-03-04', nameKm: 'ទិវានយោបាយទឹក', nameEn: 'Water Policy Day', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-03-06', nameKm: 'គោរពវិញ្ញាណក្ខន្ធសម្តេចព្រះសុរាម្រឹត', nameEn: 'Commemoration of King Suramarit', type: HolidayType.international),
-      Holiday(date: '${_yearText(e)}-03-21', nameKm: 'សមរាត្រីនិទាឃរដូវអង្គរ', nameEn: 'Angkor Spring Equinox', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-03-21', nameKm: 'ទិវាលុបបំបាត់ការរើសអើងពូជសាសន៍', nameEn: 'International Day for the Elimination of Racial Discrimination', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-03-22', nameKm: 'ទិវាពិភពលោកទឹក', nameEn: 'World Water Day', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-03-24', nameKm: 'ទិវាពិភពលោកកំចាត់ជម្ងឺរបេង', nameEn: 'World Tuberculosis Day', type: HolidayType.international),
@@ -851,7 +846,7 @@ List<Holiday> _internationalEvents(int e) => [
       Holiday(date: '${_yearText(e)}-07-08', nameKm: 'ខួបបេតិកភណ្ឌពិភពលោក សំបូរព្រៃគុក', nameEn: 'Sambor Prei Kuk World Heritage Day', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-07-09', nameKm: 'ទិវាដាំដើមឈើ', nameEn: 'Arbor Day', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-07-11', nameKm: 'ទិវាប្រជាជនពិភពលោក', nameEn: 'World Population Day', type: HolidayType.international),
-      Holiday(date: '${_yearText(e)}-07-31', nameKm: 'ទិវាអាស៊ាន', nameEn: 'ASEAN Day', type: HolidayType.international),
+      Holiday(date: '${_yearText(e)}-08-08', nameKm: 'ទិវាអាស៊ាន', nameEn: 'ASEAN Day', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-08-09', nameKm: 'ទិវាជនជាតិដើមអន្តរជាតិ', nameEn: "International Day of the World's Indigenous Peoples", type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-08-12', nameKm: 'ទិវាយុវជនអន្តរជាតិ', nameEn: 'International Youth Day', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-09-08', nameKm: 'ទិវាអក្ខរកម្មអន្តរជាតិ', nameEn: 'International Literacy Day', type: HolidayType.international),
@@ -859,7 +854,6 @@ List<Holiday> _internationalEvents(int e) => [
       Holiday(date: '${_yearText(e)}-09-16', nameKm: 'ទិវាអន្តរជាតិអភិរក្សស្រទាប់អូហ្សូន', nameEn: 'International Day for the Preservation of the Ozone Layer', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-09-17', nameKm: 'ខួបបេតិកភណ្ឌពិភពលោក កោះកេរ', nameEn: 'Koh Ker World Heritage Day', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-09-21', nameKm: 'ទិវាសន្តិភាពអន្តរជាតិ', nameEn: 'International Day of Peace', type: HolidayType.international),
-      Holiday(date: '${_yearText(e)}-09-22', nameKm: 'សមរាត្រីសរទរដូវអង្គរ', nameEn: 'Angkor Autumn Equinox', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-09-27', nameKm: 'ទិវាទេសចរណ៍ពិភពលោក', nameEn: 'World Tourism Day', type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-10-05', nameKm: 'ទិវាគ្រូបង្រៀនពិភពលោក', nameEn: "World Teachers' Day", type: HolidayType.international),
       Holiday(date: '${_yearText(e)}-10-23', nameKm: 'ទិវាកិច្ចព្រមព្រៀងសន្តិភាពទីក្រុងប៉ារីស', nameEn: 'Paris Peace Agreements Day', type: HolidayType.international),
@@ -896,6 +890,65 @@ List<Holiday> _fixedHolidays(int e) => [
       ..._solarTraditional(e),
     ];
 
+// What the government calendar counted as a public holiday has changed over the years, and the
+// events of a recent person or place cannot be listed before they existed. Sources: sub-decree
+// 112 of 2 August 2019 (from 2020 Meak Bochea, 20 May, 1 June, 23 October and 10 December stopped
+// being public holidays and the King's birthday went from three days to one) and the sub-decrees
+// for 2024 to 2027 (Peace Day on 29 December became a public holiday in 2024).
+const _firstYearOf = <String, int>{
+  'Victory over Genocide Day': 1979,
+  'Constitution Day': 1993,
+  'Independence Day': 1953,
+  'Coronation Day': 2004,
+  "King's Birthday": 2004,
+  "Queen Mother's Birthday": 2004,
+  "Commemoration Day of King's Father": 2013,
+  'Paris Peace Agreements Day': 1991,
+  'Peace Day in Cambodia': 1998,
+  'ASEAN Day': 1967,
+  'Cambodia UNESCO Membership Day': 1951,
+  'Angkor World Heritage Day': 1992,
+  'Preah Vihear World Heritage Day': 2008,
+  'Sambor Prei Kuk World Heritage Day': 2017,
+  'Koh Ker World Heritage Day': 2023,
+};
+
+const _publicUntil2019 = <String>{
+  'Paris Peace Agreements Day',
+  "International Children's Day",
+  'Human Rights Day',
+};
+
+void _applyOfficialStatus(List<Holiday> list, int e) {
+  list.removeWhere((h) => (_firstYearOf[h.nameEn] ?? 0) > e);
+  for (var i = 0; i < list.length; i += 1) {
+    final h = list[i];
+    final before2020 = e < 2020;
+    final becamePublic = h.nameEn == 'Peace Day in Cambodia' && e < 2024;
+    final publicUntil = before2020 && (_publicUntil2019.contains(h.nameEn) || (h.nameEn == 'National Day of Remembrance' && e >= 2018));
+    if (becamePublic) {
+      list[i] = Holiday(date: h.date, nameKm: h.nameKm, nameEn: h.nameEn, type: HolidayType.international);
+    } else if (publicUntil) {
+      list[i] = Holiday(date: h.date, nameKm: h.nameKm, nameEn: h.nameEn, type: HolidayType.public);
+    }
+  }
+  if (e < 2020) {
+    final extra = <Holiday>[];
+    for (final h in list) {
+      if (h.nameEn == 'Meak Bochea') {
+        extra.add(Holiday(date: h.date, nameKm: h.nameKm, nameEn: 'Meak Bochea Day', type: HolidayType.public));
+      }
+      if (h.nameEn == "King's Birthday" && h.type == HolidayType.public) {
+        final day = DateTime.parse(h.date);
+        for (final shift in const [-1, 1]) {
+          extra.add(Holiday(date: toIso(_addDays(day, shift)), nameKm: h.nameKm, nameEn: h.nameEn, type: HolidayType.public));
+        }
+      }
+    }
+    list.addAll(extra);
+  }
+}
+
 List<Holiday> holidaysOfYear(int e) {
   if (e < _minYear) throw ArgumentError('Year must be $_minYear or later.');
   final hit = _yearHolidays[e];
@@ -908,6 +961,7 @@ List<Holiday> holidaysOfYear(int e) {
     _applyChineseHolidays(t, n, toIso(n));
     n = _addDays(n, 1);
   }
+  _applyOfficialStatus(t, e);
   t.sort((a, b) => a.date.compareTo(b.date));
   _capCache(_yearHolidays, 400);
   _yearHolidays[e] = t;

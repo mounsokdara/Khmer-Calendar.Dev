@@ -1,12 +1,4 @@
-
-
-
-
-
-
-
-
-
+import 'astronomy.dart';
 class ChineseLunar {
   const ChineseLunar({
     required this.year,
@@ -65,7 +57,7 @@ int _yearDays(int year) {
 }
 
 
-ChineseLunar? solarToChineseLunar(int year, int month, int day) {
+ChineseLunar? chineseLunarFromTable(int year, int month, int day) {
   if (year < 1900 || year > 2100) return null;
   var offset = DateTime.utc(year, month, day).difference(DateTime.utc(1900, 1, 31)).inDays;
   if (offset < 0) return null;
@@ -100,4 +92,94 @@ ChineseLunar? solarToChineseLunar(int year, int month, int day) {
   }
 
   return ChineseLunar(year: lunarYear, month: lunarMonth, day: offset + 1, isLeap: isLeap);
+}
+
+class _Interval {
+  _Interval(this.starts, this.labels);
+
+  /// First day of each month from the one that holds the December solstice of the year before,
+  /// and one more entry: the first day of the month that holds the next December solstice.
+  final List<int> starts;
+
+  /// Month number, leap flag and Chinese year of every month in [starts] (but the last).
+  final List<({int year, int month, bool leap})> labels;
+}
+
+final _intervals = <int, _Interval>{};
+
+/// The months between the December solstice of [solsticeYear] - 1 and that of [solsticeYear].
+/// A Chinese month starts on the day of a new moon; the month that holds the solstice is month 11;
+/// when there are 13 months between two solstices the first one without a principal solar term
+/// (the sun passing a multiple of 30 degrees) is the leap month.
+_Interval _intervalOf(int solsticeYear) {
+  final hit = _intervals[solsticeYear];
+  if (hit != null) return hit;
+  final zone = chinaOffsetHours(solsticeYear);
+  final first = newMoonOnOrBefore(solarTermDay(solsticeYear - 1, 270, zone), zone);
+  final last = newMoonOnOrBefore(solarTermDay(solsticeYear, 270, zone), zone);
+  final count = last - first;
+  final starts = [for (var k = first; k <= last; k += 1) newMoonDay(k, zone)];
+
+  // Days of the principal terms 270, 300, ... 240 (twelve of them) after the first solstice.
+  final terms = <int>[];
+  for (var i = 0; i < 12; i += 1) {
+    final degrees = (270 + 30 * i) % 360;
+    final termYear = (270 + 30 * i) >= 360 ? solsticeYear : solsticeYear - 1;
+    terms.add(solarTermDay(termYear, degrees.toDouble(), zone));
+  }
+
+  var leapAt = -1;
+  if (count == 13) {
+    for (var i = 1; i < count; i += 1) {
+      final has = terms.any((day) => day >= starts[i] && day < starts[i + 1]);
+      if (!has) {
+        leapAt = i;
+        break;
+      }
+    }
+  }
+
+  final labels = <({int year, int month, bool leap})>[];
+  var month = 11;
+  var year = solsticeYear - 1;
+  for (var i = 0; i < count; i += 1) {
+    if (i == 0) {
+      labels.add((year: year, month: month, leap: false));
+      continue;
+    }
+    if (i == leapAt) {
+      labels.add((year: year, month: month, leap: true));
+      continue;
+    }
+    month = month == 12 ? 1 : month + 1;
+    if (month == 1) year += 1;
+    labels.add((year: year, month: month, leap: false));
+  }
+  return _intervals[solsticeYear] = _Interval(starts, labels);
+}
+
+/// The Chinese date worked out from the sun and the moon, for years the table does not cover.
+ChineseLunar chineseLunarByAstronomy(int year, int month, int day) {
+  final number = DateTime.utc(year, month, day).millisecondsSinceEpoch ~/ 86400000;
+  var interval = _intervalOf(year);
+  if (number >= interval.starts.last) interval = _intervalOf(year + 1);
+  var index = interval.labels.length - 1;
+  for (var i = 0; i < interval.labels.length; i += 1) {
+    if (number < interval.starts[i + 1]) {
+      index = i;
+      break;
+    }
+  }
+  final label = interval.labels[index];
+  return ChineseLunar(year: label.year, month: label.month, day: number - interval.starts[index] + 1, isLeap: label.leap);
+}
+
+/// The Chinese date of a day: from the 1900-2100 table where it has one, from the sky otherwise.
+ChineseLunar? solarToChineseLunar(int year, int month, int day) {
+  if (year >= 1900 && year <= 2100) {
+    final fromTable = chineseLunarFromTable(year, month, day);
+    if (fromTable != null) return fromTable;
+  }
+  if (year < 1 || year > 9999) return null;
+  return chineseLunarByAstronomy(year, month, day);
 }
