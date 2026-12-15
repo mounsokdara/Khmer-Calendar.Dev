@@ -348,7 +348,38 @@ int _cwCompute(int e) {
   return 0;
 }
 
-String _yearType(int e) => _yearTypeCache[e] ??= _yearTypeCompute(e);
+// The leap-month rule above follows the sidereal year (365.25875 days), so on its own the Khmer
+// months slide against the seasons by about one day every 62 years: by year 9999 Khmer New Year
+// would land in August. Inside the years the rule is meant for it is used as it is. Outside them
+// the leap month is placed so the start of each Khmer year stays at the same distance from 1 January
+// as it is across those years, which keeps every month and festival in its own season.
+const _tableFirstYear = 1800;
+const _tableLastYear = 2200;
+int? _startOffsetCache;
+
+int _startOffset() => _startOffsetCache ??= () {
+      var total = 0;
+      for (var year = _tableFirstYear; year <= _tableLastYear; year += 1) {
+        total += _lunarYearStart(year) - _jan1(year);
+      }
+      return (total / (_tableLastYear - _tableFirstYear + 1)).round();
+    }();
+
+String _yearType(int e) => _yearTypeCache[e] ??= (e >= _tableFirstYear && e <= _tableLastYear) ? _yearTypeCompute(e) : _outsideTableYearType(e);
+
+String _outsideTableYearType(int e) {
+  final plain = (_cw(e) == 2 || _cw(e - 1) == 3) ? 'leap-day' : 'normal';
+  final plainLength = plain == 'leap-day' ? _leapDayYear : _normalYear;
+  final offset = _startOffset();
+  if (e > _tableLastYear) {
+    final start = _lunarYearStart(e);
+    final target = _jan1(e + 1) + offset;
+    return (start + _leapMonthYear - target).abs() < (start + plainLength - target).abs() ? 'leap-month' : plain;
+  }
+  final next = _lunarYearStart(e + 1);
+  final target = _jan1(e) + offset;
+  return (next - _leapMonthYear - target).abs() < (next - plainLength - target).abs() ? 'leap-month' : plain;
+}
 
 String _yearTypeCompute(int e) {
   final t = _cw(e);
@@ -494,7 +525,7 @@ List<_LunarSlot> _yearTable(int year) {
 // one Gregorian year; take the occurrence closest to where it falls in the modern era,
 // shifted by the estimated drift. For 1900-2100 this is the same date the old fixed
 // April 10 - June 15 window gave.
-int _driftDays(int year) => ((year - 2000) * 0.01625).round();
+int _driftDays(int year) => ((year.clamp(_tableFirstYear, _tableLastYear) - 2000) * 0.01625).round();
 
 DateTime _locate(int year, String khmerMonth, int monthDay) {
   final center = DateTime.utc(year, 5, 13).difference(DateTime.utc(year, 1, 1)).inDays + _driftDays(year);
@@ -529,11 +560,13 @@ DateTime _locate(int year, String khmerMonth, int monthDay) {
   final hit = _newYearCache[e];
   if (hit != null) return (gregorianStartDate: _dateOnly(hit.gregorianStartDate), totalDays: hit.totalDays);
   final n = _newYearLengthHint(e);
-  final anchor = _newYearAnchor(e);
-  final r = (
-    gregorianStartDate: _addDays(_locate(e, anchor.khmerMonth, anchor.monthDay), -(n + 1)),
-    totalDays: n + 2,
-  );
+  // Khmer New Year is the day the sun enters Aries, a solar date. Inside the years the Khmer
+  // date rule is meant for, it is found from that rule; outside them it stays on 13 April.
+  final inTable = e >= _tableFirstYear && e <= _tableLastYear;
+  final start = inTable
+      ? _addDays(_locate(e, _newYearAnchor(e).khmerMonth, _newYearAnchor(e).monthDay), -(n + 1))
+      : DateTime(e, 4, 13);
+  final r = (gregorianStartDate: start, totalDays: n + 2);
   _newYearCache[e] = r;
   return (gregorianStartDate: _dateOnly(r.gregorianStartDate), totalDays: r.totalDays);
 }
