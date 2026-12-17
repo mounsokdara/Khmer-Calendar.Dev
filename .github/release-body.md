@@ -18,3 +18,4 @@
 - Events: the year button now follows the list while you scroll.
 - English text said Silas day instead of Sil day.
 - Task: Save with an empty title did nothing. The field border now turns red until you type.
+- Windows uninstaller could not remove the app while the app or its background helper was running. It now closes them first and removes the autostart entry.

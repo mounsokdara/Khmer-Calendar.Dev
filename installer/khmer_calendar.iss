@@ -85,3 +85,73 @@ Type: files; Name: "{app}\Privacy Policy.url"
 
 [Run]
 Filename: "{app}\khmer_calendar.exe"; Description: "{cm:LaunchProgram,Khmer Calendar}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  ApprovedRunKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
+  ApprovedFolderKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder';
+  AutostartName = 'KhmerCalendar';
+
+function SetEnvironmentVariableW(Name, Value: String): Boolean;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
+
+{ The app keeps a hidden copy running (--autostart) and a background helper, so files stay locked
+  even when no window is open. Close every program that runs from the install folder. }
+procedure StopAppProcesses;
+var
+  Ps, Script: String;
+  Code, I: Integer;
+  Images: array of String;
+begin
+  SetEnvironmentVariableW('KC_APPDIR', RemoveBackslash(ExpandConstant('{app}')));
+  Script :=
+    'for ($i = 0; $i -lt 10; $i++) { ' +
+    '$p = @(Get-Process -Name khmer-calendar-bg,update-windows,khmer_calendar -ErrorAction SilentlyContinue | ' +
+    'Where-Object { $_.Path -and $_.Path.StartsWith($env:KC_APPDIR + [char]92, [StringComparison]::OrdinalIgnoreCase) }); ' +
+    'if ($p.Count -eq 0) { break }; ' +
+    '$p | Stop-Process -Force -ErrorAction SilentlyContinue; ' +
+    'Start-Sleep -Milliseconds 500 }';
+  { The uninstaller is a 32-bit program: use the 64-bit PowerShell so it can read the path of 64-bit processes. }
+  Ps := ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe');
+  if not FileExists(Ps) then
+    Ps := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  if FileExists(Ps) and
+     Exec(Ps, '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Script + '"', '',
+          SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+    Exit;
+  { No usable PowerShell: close by program name instead. }
+  SetArrayLength(Images, 3);
+  Images[0] := 'khmer-calendar-bg.exe';
+  Images[1] := 'update-windows.exe';
+  Images[2] := 'khmer_calendar.exe';
+  for I := 0 to 2 do
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM ' + Images[I], '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(500);
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  StopAppProcesses;
+  Result := True;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Value: String;
+begin
+  if CurUninstallStep = usUninstall then
+    StopAppProcesses  { once more in case the app was started while the wizard was open }
+  else if CurUninstallStep = usPostUninstall then
+  begin
+    { Remove the autostart entry only when it points into this install. }
+    if RegQueryStringValue(HKCU, RunKey, AutostartName, Value) and
+       (Pos(Lowercase(RemoveBackslash(ExpandConstant('{app}'))), Lowercase(Value)) > 0) then
+    begin
+      RegDeleteValue(HKCU, RunKey, AutostartName);
+      RegDeleteValue(HKCU, ApprovedRunKey, AutostartName);
+      RegDeleteValue(HKCU, ApprovedFolderKey, 'Khmer Calendar.lnk');
+      RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\AppUserModelId\MounSokdara.KhmerCalendar');
+    end;
+  end;
+end;
