@@ -2,9 +2,11 @@
 # Usage: ./test-installer.ps1 -Setup <KhmerCalendar-windows-x64-setup.exe | -universal-setup.exe>
 param([Parameter(Mandatory = $true)][string]$Setup)
 $ErrorActionPreference = 'Stop'
+try {
 $dir = Join-Path $env:RUNNER_TEMP 'kc-install-test'
 if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
 $log = Join-Path $env:RUNNER_TEMP 'kc-setup.log'
+$ulog = Join-Path $env:RUNNER_TEMP 'kc-uninstall.log'
 
 $p = Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"", "/LOG=`"$log`"" -Wait -PassThru
 if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "setup exited with $($p.ExitCode)" }
@@ -28,8 +30,11 @@ $locker = Start-Process $helper -ArgumentList '-t', '127.0.0.1' -WindowStyle Hid
 Start-Sleep -Seconds 2
 if ($locker.HasExited) { $problems += "test helper did not start" }
 
-$u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
-if ($u.ExitCode -ne 0) { $problems += "uninstaller exited with $($u.ExitCode)" }
+$u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`\"$ulog`\"" -Wait -PassThru
+if ($u.ExitCode -ne 0) {
+  $problems += "uninstaller exited with $($u.ExitCode)"
+  if (Test-Path $ulog) { Write-Host "::error title=Uninstall log::$((Get-Content $ulog -Tail 25) -join '%0A')" }
+}
 Start-Sleep -Seconds 3
 if (Test-Path (Join-Path $dir 'khmer_calendar.exe')) { $problems += "uninstall left khmer_calendar.exe behind" }
 if (Test-Path $lnk) { $problems += "uninstall left the Start menu shortcut" }
@@ -44,3 +49,7 @@ $msg = if ($problems) { "FAILED: " + ($problems -join "; ") } else { "install, s
 Write-Host "::notice title=Installer test::$msg"
 if ($problems) { throw ($problems -join "; ") }
 Write-Host "OK: $msg"
+} catch {
+  Write-Host "::error title=Installer test::$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
+  throw
+}
