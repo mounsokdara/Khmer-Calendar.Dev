@@ -30,7 +30,7 @@ $locker = Start-Process $helper -ArgumentList '-t', '127.0.0.1' -WindowStyle Hid
 Start-Sleep -Seconds 2
 if ($locker.HasExited) { $problems += "test helper did not start" }
 
-$u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`\"$ulog`\"" -Wait -PassThru
+$u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$ulog`"" -Wait -PassThru
 if ($u.ExitCode -ne 0) {
   $problems += "uninstaller exited with $($u.ExitCode)"
   if (Test-Path $ulog) { Write-Host "::error title=Uninstall log::$((Get-Content $ulog -Tail 25) -join '%0A')" }
