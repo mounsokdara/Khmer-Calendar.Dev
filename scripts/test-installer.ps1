@@ -23,6 +23,7 @@ Write-Host "installed files: $((Get-ChildItem $dir -Recurse -File).Count)"
 
 # A program still running from the install folder (like the app's hidden background helper) must not block the uninstall.
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $runKey)) { New-Item -Path $runKey -Force | Out-Null }
 New-ItemProperty -Path $runKey -Name 'KhmerCalendar' -Value "`"$dir\khmer_calendar.exe`" --autostart" -PropertyType String -Force | Out-Null
 $helper = Join-Path $dir 'khmer-calendar-bg.exe'
 Copy-Item (Join-Path $env:SystemRoot 'System32\ping.exe') $helper -Force
