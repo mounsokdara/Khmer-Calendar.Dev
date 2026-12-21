@@ -12,6 +12,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'trash.g.dart'; // made by tools/icons/generate.sh
+
 const _appName = 'Khmer Calendar';
 const _taskName = 'KhmerCalendarUninstall';
 const _uninstallKey =
@@ -51,7 +53,8 @@ function New-Window($heading, $text) {
   $f.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96); $f.AutoScaleMode = 'Dpi'
   $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($env:KC_ICON_EXE)
   $f.Icon = $icon
-  $f.Controls.Add((New-Object System.Windows.Forms.PictureBox -Property @{ Image = $icon.ToBitmap(); SizeMode = 'Zoom'; Location = '24,22'; Size = '40,40' }))
+  $art = [System.Drawing.Image]::FromStream((New-Object System.IO.MemoryStream(,[Convert]::FromBase64String($env:KC_ART))))
+  $f.Controls.Add((New-Object System.Windows.Forms.PictureBox -Property @{ Image = $art; SizeMode = 'Zoom'; Location = '24,20'; Size = '44,44' }))
   $f.Controls.Add((New-Object System.Windows.Forms.Label -Property @{ Text = $heading; Font = (New-Object System.Drawing.Font('Segoe UI Semibold', 14)); Location = '76,28'; AutoSize = $true }))
   $l = New-Object System.Windows.Forms.Label -Property @{ Text = $text; Location = '24,82'; AutoSize = $true; MaximumSize = '512,0' }
   $f.Controls.Add($l)
@@ -87,6 +90,7 @@ String? _shot;
 Future<ProcessResult> _window(String script, [Map<String, String> env = const {}]) => _ps('$_ui$script', {
       ...env,
       'KC_ICON_EXE': Platform.resolvedExecutable,
+      'KC_ART': trashPng,
       if (_shot != null) 'KC_SHOT': _shot!,
     });
 
@@ -94,8 +98,10 @@ Future<ProcessResult> _window(String script, [Map<String, String> env = const {}
 Future<int> _preview(String folder) async {
   Directory(folder).createSync(recursive: true);
   final windows = <String, Future<void> Function()>{
-    'confirm': () => _confirm([r'C:\Users\you\AppData\Roaming\mounsokdara\khmer_calendar']),
-    'another-app': () => _askAnotherApp('  - notepad.exe', true, true),
+    'confirm': () => _confirm([r'C:\Users\you\AppData\Roaming\mounsokdara\khmer_calendar'], const []),
+    'leftovers': () => _confirm(const [], [r'HKCU\Software\Classes\AppUserModelId\MounSokdara.KhmerCalendar']),
+    'already-uninstalled': () => _alreadyUninstalled(),
+    'another-app': () => _askAnotherApp('  - notepad.exe', true),
     'progress': () async {
       final file = File('$folder\\progress.txt')..writeAsStringSync('60|Deleting program files...');
       final r = await _progressWindow(file);
@@ -173,12 +179,40 @@ Future<int> _prepare(List<String> args) async {
     return r.exitCode;
   }
 
-  final data = [for (final d in _dataFolders(appDir)) if (Directory(d).existsSync()) d];
-  _say('app: $appDir, data: ${data.join(', ')}');
+  // This folder is ours only if the app is in it or "Installed apps" points here.
+  final installed = await _installLocations();
+  final here = File('$appDir\\khmer_calendar.exe').existsSync();
+  final ours = here || installed.any((d) => _samePath(d, appDir));
+  final data = [
+    for (final d in _dataFolders(appDir))
+      if ((ours || !d.startsWith(appDir)) && Directory(d).existsSync()) d,
+  ];
+  var leftovers = const <String>[];
+  if (!here) {
+    final other = [
+      for (final d in installed)
+        if (!_samePath(d, appDir) && File('$d\\khmer_calendar.exe').existsSync()) d,
+    ];
+    if (other.isNotEmpty) {
+      _say('installed somewhere else: ${other.first}');
+      if (!silent) {
+        await _message('Wrong folder',
+            '$_appName is installed in:\r\n${other.first}\r\n\r\nRun uninstall.exe from that folder, or use "Installed apps".');
+      }
+      return 1;
+    }
+    leftovers = _lines(await _integration(appDir, remove: false));
+    if (leftovers.isEmpty && data.isEmpty && !ours) {
+      _say('already uninstalled');
+      if (!silent) await _alreadyUninstalled();
+      return 0;
+    }
+  }
+  _say('app: $appDir (present: $here), data: ${data.join(', ')}, leftovers: ${leftovers.join(', ')}');
 
   var deleteData = flags.contains('/DELETEUSERDATA');
   if (!silent) {
-    final answer = await _confirm(data);
+    final answer = await _confirm(data, leftovers);
     if (answer == 1) {
       await _message('Uninstall cancelled', 'Nothing was deleted.');
       return 1;
@@ -191,6 +225,7 @@ Future<int> _prepare(List<String> args) async {
   final plan = File('${work.path}\\plan.json')
     ..writeAsStringSync(jsonEncode({
       'appDir': appDir,
+      'ours': ours,
       'data': deleteData ? data : <String>[],
       'silent': silent,
       'parent': pid,
@@ -223,20 +258,29 @@ Start-ScheduledTask -TaskName $env:KC_TASK
 }
 
 /// 0 = keep data, 20 = delete data, 1 = cancel.
-Future<int> _confirm(List<String> data) async {
+Future<int> _confirm(List<String> data, List<String> leftovers) async {
   final r = await _window(r'''
-$f = New-Window 'Uninstall Khmer Calendar?' "This removes Khmer Calendar from this computer.`r`n`r`nYour data is stored in:`r`n$env:KC_DATA"
+if ($env:KC_LEFT) {
+  $f = New-Window 'Clean up leftovers?' "Khmer Calendar is already removed, but these are still here:`r`n`r`n$env:KC_LEFT`r`n`r`nSaved data:`r`n$env:KC_DATA"
+  $action = 'Clean up'
+} else {
+  $f = New-Window 'Uninstall Khmer Calendar?' "This removes Khmer Calendar from this computer.`r`n`r`nYour data is stored in:`r`n$env:KC_DATA"
+  $action = 'Uninstall'
+}
 $c = New-Object System.Windows.Forms.CheckBox -Property @{ Text = 'Also delete my data (settings, reminders, events and saved sounds)'; Checked = $true; AutoSize = $true }
 $c.Location = New-Object System.Drawing.Point(24, ($script:body.GetPreferredSize('512,0').Height + 100))
 $f.Controls.Add($c)
 $no = Add-Button 'Cancel' 1
-$ok = Add-Button 'Uninstall' 0
+$ok = Add-Button $action 0
 $f.AcceptButton = $ok; $f.CancelButton = $no
 Show-Window $f ($c.Top + 104)
 if ($global:r -ne 0) { exit 1 }
 if ($c.Checked) { exit 20 }
 exit 0
-''', {'KC_DATA': data.isEmpty ? '(no saved data found)' : data.join('\r\n')});
+''', {
+    'KC_DATA': data.isEmpty ? '(no saved data found)' : data.join('\r\n'),
+    'KC_LEFT': leftovers.take(8).join('\r\n'),
+  });
   return r.exitCode == 0 || r.exitCode == 20 ? r.exitCode : 1;
 }
 
@@ -252,16 +296,16 @@ Future<void> _remove(File planFile) async {
     final appDir = plan['appDir'] as String;
     final data = (plan['data'] as List).cast<String>();
     silent = plan['silent'] as bool;
-    if (!File('$appDir\\khmer_calendar.exe').existsSync()) throw 'This is not a Khmer Calendar folder: $appDir';
+    final ours = plan['ours'] as bool;
 
     if (!silent) await progress.open();
     progress.set(5, 'Preparing...');
     await _ps(r"Wait-Process -Id $env:KC_PID -Timeout 30 -ErrorAction SilentlyContinue",
         {'KC_PID': '${plan['parent']}'});
     progress.set(15, 'Closing Khmer Calendar...');
-    await _closeOwnProcesses(appDir);
+    if (ours) await _closeOwnProcesses(appDir);
     progress.set(30, 'Checking for other open apps...');
-    if (!await _waitForOtherApps(appDir, data, silent)) {
+    if (ours && !await _waitForOtherApps(appDir, data, silent)) {
       await progress.close();
       await _message('Uninstall cancelled', 'Nothing was deleted.');
       return;
@@ -273,13 +317,13 @@ Future<void> _remove(File planFile) async {
       await _delete(Directory(data[i]), left);
       if (!data[i].startsWith(appDir)) _removeIfEmpty(Directory(data[i]).parent);
     }
-    await _deleteProgram(appDir, left, progress);
-    progress.set(90, 'Removing shortcuts...');
-    final integration = await _deleteIntegration(appDir);
-    if (integration.exitCode != 0) {
-      _say('shortcuts: ${integration.stderr}');
-      left.add('Some shortcuts or the "Installed apps" entry');
-    }
+    if (ours) await _deleteProgram(appDir, left, progress);
+    progress.set(90, 'Cleaning shortcuts and registry...');
+    final integration = await _integration(appDir, remove: true);
+    if (integration.exitCode != 0) _say('registry: ${integration.stderr}');
+    _say('removed: ${_lines(integration).join(', ')}');
+    // Look again: anything still found could not be removed.
+    left.addAll(_lines(await _integration(appDir, remove: false)));
     progress.set(95, 'Cleaning temporary files...');
     for (final name in ['khmer_update_dl', 'khmer_update_stage', 'khmer_calendar_fired']) {
       await _delete(Directory('$_temp\\$name'), []);
@@ -418,7 +462,6 @@ const _protected = {
 };
 
 Future<bool> _waitForOtherApps(String appDir, List<String> data, bool silent) async {
-  var forced = false;
   for (var round = 0;; round++) {
     final r = await _ps(_findScript,
         {'KC_DIRS': [appDir, ...data].join('|'), 'KC_APP': '$appDir\\', 'KC_SELF': '$pid'});
@@ -439,11 +482,9 @@ Future<bool> _waitForOtherApps(String appDir, List<String> data, bool silent) as
       await _close(ids, false);
       continue;
     }
-    final choice = await _askAnotherApp(
-        found.values.map((n) => '  - $n.exe').join('\r\n'), ids.isNotEmpty, forced);
+    final choice = await _askAnotherApp(found.values.map((n) => '  - $n.exe').join('\r\n'), ids.isNotEmpty);
     if (choice == 2 || choice == 3) {
       await _close(ids, choice == 3);
-      forced = true;
     } else if (choice != 0) {
       return false;
     }
@@ -466,16 +507,22 @@ Future<void> _close(List<int> ids, bool admin) async {
 }
 
 /// 0 = try again, 2 = force close, 3 = force close as admin, anything else = cancel.
-Future<int> _askAnotherApp(String names, bool canForce, bool canAdmin) async {
+Future<int> _askAnotherApp(String names, bool canForce) async {
   final r = await _window(r'''
 $f = New-Window 'Another app is open' "These apps are using Khmer Calendar files:`r`n`r`n$env:KC_NAMES`r`n`r`nClose them, then click Try again. Force close loses unsaved work."
 [void](Add-Button 'Cancel' 1)
-if ($env:KC_ADMIN -eq '1') { [void](Add-Button 'Force close as admin' 3) }
-if ($env:KC_FORCE -eq '1') { [void](Add-Button 'Force close' 2) }
+if ($env:KC_FORCE -eq '1') {
+  $c = New-Object System.Windows.Forms.CheckBox -Property @{ Text = 'Force close as admin'; AutoSize = $true }
+  $c.Location = New-Object System.Drawing.Point(24, ($script:body.GetPreferredSize('512,0').Height + 100))
+  $f.Controls.Add($c)
+  $x = Add-Button 'Force close' 2
+  $x.Add_Click({ if ($c.Checked) { $global:r = 3 } })
+}
 $f.AcceptButton = Add-Button 'Try again' 0
-Show-Window $f ($script:body.GetPreferredSize('512,0').Height + 164)
+$extra = if ($c) { 36 } else { 0 }
+Show-Window $f ($script:body.GetPreferredSize('512,0').Height + 164 + $extra)
 exit $global:r
-''', {'KC_NAMES': names, 'KC_FORCE': canForce ? '1' : '0', 'KC_ADMIN': canForce && canAdmin ? '1' : '0'});
+''', {'KC_NAMES': names, 'KC_FORCE': canForce ? '1' : '0'});
   return r.exitCode;
 }
 
@@ -519,30 +566,73 @@ Future<void> _deleteProgram(String appDir, List<String> left, _Progress progress
   _removeIfEmpty(dir);
 }
 
-/// Shortcuts, autostart, toast identity and the "Installed apps" entry.
-Future<ProcessResult> _deleteIntegration(String appDir) => _ps(r'''
+Future<void> _alreadyUninstalled() => _message(
+    'Already uninstalled', 'There are no $_appName files or registry entries left to remove on this computer.');
+
+bool _samePath(String a, String b) {
+  String clean(String p) => p.replaceAll(RegExp(r'\\+$'), '').toLowerCase();
+  return clean(a) == clean(b);
+}
+
+List<String> _lines(ProcessResult r) =>
+    '${r.stdout}'.split(RegExp(r'[\r\n]+')).map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+
+/// Folders that "Installed apps" says the app is in.
+Future<List<String>> _installLocations() async => _lines(await _ps(r'''
+foreach ($hive in 'HKCU:', 'HKLM:') {
+  (Get-ItemProperty -Path "$hive\$env:KC_KEY" -ErrorAction SilentlyContinue).InstallLocation
+}
+''', {'KC_KEY': _uninstallKey}));
+
+/// Everything the app and its setup leave outside the program folder: shortcuts and registry
+/// entries. Prints one line per item found, and deletes it when [remove] is true.
+Future<ProcessResult> _integration(String appDir, {required bool remove}) => _ps(r'''
+$dir = $env:KC_DIR
+function Found($name, $delete) { $name; if ($env:KC_REMOVE -eq '1') { & $delete } }
+# A command or shortcut is ours if it points into this folder, or at a program that is gone.
+function Test-Ours($target) {
+  if (-not $target) { return $true }
+  $exe = if ($target -match '^"([^"]+)"') { $Matches[1] } else { $target }
+  $exe.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $exe)
+}
 $shell = New-Object -ComObject WScript.Shell
 foreach ($root in [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('CommonPrograms')) {
-  if ($root) { Remove-Item -LiteralPath (Join-Path $root 'Khmer Calendar'), (Join-Path $root 'Khmer Calendar.lnk') -Recurse -Force -ErrorAction SilentlyContinue }
+  if (-not $root) { continue }
+  foreach ($p in (Join-Path $root 'Khmer Calendar'), (Join-Path $root 'Khmer Calendar.lnk')) {
+    if (Test-Path -LiteralPath $p) { Found $p { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue } }
+  }
 }
 foreach ($root in [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory'), [Environment]::GetFolderPath('Startup')) {
   if (-not $root) { continue }
   $lnk = Join-Path $root 'Khmer Calendar.lnk'
-  if ((Test-Path -LiteralPath $lnk) -and $shell.CreateShortcut($lnk).TargetPath.StartsWith($env:KC_DIR, [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $lnk -Force }
+  if ((Test-Path -LiteralPath $lnk) -and (Test-Ours $shell.CreateShortcut($lnk).TargetPath)) { Found $lnk { Remove-Item -LiteralPath $lnk -Force -ErrorAction SilentlyContinue } }
 }
-$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$v = (Get-ItemProperty -Path $run -Name KhmerCalendar -ErrorAction SilentlyContinue).KhmerCalendar
-if ($v -and $v.ToLower().Contains($env:KC_DIR.ToLower())) {
-  Remove-ItemProperty -Path $run -Name KhmerCalendar -ErrorAction SilentlyContinue
-  Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' -Name KhmerCalendar -ErrorAction SilentlyContinue
-  Remove-Item -Path 'HKCU:\Software\Classes\AppUserModelId\MounSokdara.KhmerCalendar' -Recurse -Force -ErrorAction SilentlyContinue
+$windows = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
+$run = (Get-ItemProperty -Path "$windows\Run" -Name KhmerCalendar -ErrorAction SilentlyContinue).KhmerCalendar
+$ourRun = Test-Ours $run
+if ($run -and $ourRun) { Found 'Startup entry (Run\KhmerCalendar)' { Remove-ItemProperty -Path "$windows\Run" -Name KhmerCalendar -ErrorAction SilentlyContinue } }
+foreach ($v in @(@('Run', 'KhmerCalendar'), @('StartupFolder', 'Khmer Calendar.lnk'))) {
+  $key = "$windows\Explorer\StartupApproved\$($v[0])"
+  if ($ourRun -and (Get-ItemProperty -Path $key -Name $v[1] -ErrorAction SilentlyContinue)) {
+    Found "StartupApproved\$($v[0])\$($v[1])" { Remove-ItemProperty -Path $key -Name $v[1] -ErrorAction SilentlyContinue }
+  }
+}
+# Notification identity: written by the app and by its notification plugin.
+foreach ($key in 'HKCU:\Software\Classes\AppUserModelId\MounSokdara.KhmerCalendar',
+  'HKCU:\Software\Classes\CLSID\{c4e8f1a2-9b7d-4c3e-8f16-2a91d05b6e44}',
+  "$windows\Notifications\Settings\MounSokdara.KhmerCalendar") {
+  if (Test-Path -LiteralPath $key) { Found $key { Remove-Item -LiteralPath $key -Recurse -Force -ErrorAction SilentlyContinue } }
 }
 foreach ($hive in 'HKCU', 'HKLM') {
-  $key = "$hive\$env:KC_KEY"
-  $where = (Get-ItemProperty -Path "Registry::$($key -replace '^HKCU','HKEY_CURRENT_USER' -replace '^HKLM','HKEY_LOCAL_MACHINE')" -ErrorAction SilentlyContinue).InstallLocation
-  if ($where -and $where.TrimEnd('\') -eq $env:KC_DIR.TrimEnd('\')) { reg.exe delete $key /f /reg:64 | Out-Null }
+  $entry = Get-ItemProperty -Path "${hive}:\$env:KC_KEY" -ErrorAction SilentlyContinue
+  if (-not $entry) { continue }
+  $where = "$($entry.InstallLocation)".TrimEnd('\')
+  if ($where -eq $dir.TrimEnd('\') -or -not (Test-Path -LiteralPath "$where\khmer_calendar.exe")) {
+    Found "$hive Installed apps entry" { reg.exe delete "$hive\$env:KC_KEY" /f /reg:64 | Out-Null }
+  }
 }
-''', {'KC_DIR': '$appDir\\', 'KC_KEY': _uninstallKey});
+exit 0
+''', {'KC_DIR': '$appDir\\', 'KC_KEY': _uninstallKey, 'KC_REMOVE': remove ? '1' : '0'});
 
 Future<void> _message(String heading, String text) async {
   final r = await _window(r'''

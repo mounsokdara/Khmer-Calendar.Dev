@@ -16,7 +16,7 @@ and bg, <name>.ico (16-256, Windows) for all three. Needs Pillow and resvg:
 Run from anywhere:  python3 tools/icons/make_icons.py
 Options:  --base FILE  --out DIR
 """
-import argparse, io, os, struct
+import argparse, base64, io, os, struct
 import resvg_py
 from PIL import Image
 
@@ -77,3 +77,12 @@ for kind, name in (('update', 'update'), ('bg', 'bg'), ('uninstall', 'uninstall'
     if kind != 'uninstall':            # the uninstaller is Windows only
         render(kind, 512).save(os.path.join(HERE, name + '.png'), optimize=True)
     print('wrote', name)
+
+
+# The large picture inside the uninstaller windows (trash can only), built into uninstall.exe.
+with open(os.path.join(SVG, 'trash.svg'), encoding='utf-8') as f:
+    art = base64.b64encode(bytes(resvg_py.svg_to_bytes(svg_string=f.read(), width=128, height=128))).decode()
+with open(os.path.join(HERE, '..', 'uninstaller', 'trash.g.dart'), 'w', encoding='utf-8') as f:
+    f.write("// Drawn from tools/icons/svg/trash.svg by tools/icons/make_icons.py. Do not commit.\n"
+            f"const trashPng = '{art}';\n")
+print('wrote trash.g.dart')

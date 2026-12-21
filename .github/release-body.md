@@ -2,6 +2,8 @@
 **Khmer Calendar V1.0.5.1:**
 
 ## Added:
+- Windows: a new Khmer Calendar uninstaller with its own trash can icon, a progress bar, and success, failed, cancelled and "already uninstalled" messages.
+- Windows uninstaller: "Another app is open" window with a "Force close as admin" checkbox.
 - Weather: a city opens as a full screen page with its photo behind light see-through cards.
 - Add city: each city shows a photo preview.
 - Day view: sticky day header. Tap it to jump to the start of the day.
@@ -9,11 +11,15 @@
 - Add widget (More): adds the widget to the home screen. The Today widget opens its edit screen first.
 
 ## Improved:
+- Windows uninstaller removes leftover registry entries (startup, notifications, Installed apps) and shortcuts.
+- The updater, background service and uninstaller icons are drawn from SVG files during the build.
 - Max width on wide screens: settings, week, day, years, tasks, tools, licenses, changelog, weather and the widget editor.
 - Notifications: today, tomorrow, Sil day, holiday and task reminders all use the same short sentences. The last line gives the weekday, the date and the lunar day, for example "Sunday 13 Dec, 2026, 4 Kert Kadek". Nothing is sent on empty days.
 - Web: theme color and splash follow the app surface.
 
 ## Fixed:
+- Windows: a second Start menu shortcut appeared outside the Khmer Calendar folder.
+- Portable Windows copy saved settings, reminders and events in Roaming app data instead of its userdata folder.
 - Events list disappeared while pinching the calendar on wide screens.
 - Events: the year button now follows the list while you scroll.
 - English text said Silas day instead of Sil day.

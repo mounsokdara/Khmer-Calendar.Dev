@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Trash can only: the large picture in the uninstaller windows</title>
+  <g fill="#d13438">
+    <path d="M22 9q0-5 5-5h10q5 0 5 5v4h-6v-3h-8v3h-6z"/>
+    <rect x="7" y="13" width="50" height="8" rx="3"/>
+    <path d="M12 25h40l-3 31q-.6 5-6 5H21q-5.400 0-6-5z"/>
+  </g>
+  <path fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" d="M23 33v20M32 33v20M41 33v20"/>
+</svg>
