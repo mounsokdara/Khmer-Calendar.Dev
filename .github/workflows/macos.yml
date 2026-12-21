@@ -25,6 +25,15 @@ jobs:
         working-directory: khmer_calendar
       - run: flutter build macos --release
         working-directory: khmer_calendar
+      - name: Put the full version.txt name into Info.plist
+        # pubspec.yaml (and so Flutter's FLUTTER_BUILD_NAME) only holds three parts; version.txt is
+        # the single source of truth and can have any number of dots, same as Android and Windows.
+        run: |
+          APP=$(find khmer_calendar/build/macos -name "*.app" | head -1)
+          NAME=$(sed -n 's/^versionName=//p' version.txt | head -1 | tr -d '\r')
+          CODE=$(sed -n 's/^versionCode=//p' version.txt | head -1 | tr -d '\r')
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $NAME" "$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $CODE" "$APP/Contents/Info.plist"
       - name: Install arch-independent background helper into the .app
         run: |
           APP=$(find khmer_calendar/build/macos -name "*.app" | head -1)
