@@ -381,7 +381,13 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
         PointerDeviceKind.trackpad,
       };
 
-  /// Global horizontal wheel / Alt + wheel: every horizontal scrollable gets it from here.
+  @override
+  Set<LogicalKeyboardKey> get pointerAxisModifiers => {
+        ...super.pointerAxisModifiers,
+        LogicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.altRight,
+      };
+
   @override
   Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) {
     final bar = super.buildScrollbar(context, child, details);

@@ -2,9 +2,11 @@
 # Usage: ./test-installer.ps1 -Setup <KhmerCalendar-windows-x64-setup.exe | -universal-setup.exe>
 param([Parameter(Mandatory = $true)][string]$Setup)
 $ErrorActionPreference = 'Stop'
+try {
 $dir = Join-Path $env:RUNNER_TEMP 'kc-install-test'
 if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
 $log = Join-Path $env:RUNNER_TEMP 'kc-setup.log'
+$ulog = Join-Path $env:RUNNER_TEMP 'kc-uninstall.log'
 
 $p = Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"", "/LOG=`"$log`"" -Wait -PassThru
 if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "setup exited with $($p.ExitCode)" }
@@ -19,14 +21,36 @@ $lnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Khmer Calen
 if (-not (Test-Path $lnk)) { $problems += "Start menu shortcut missing" }
 Write-Host "installed files: $((Get-ChildItem $dir -Recurse -File).Count)"
 
-$u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
-if ($u.ExitCode -ne 0) { $problems += "uninstaller exited with $($u.ExitCode)" }
+# A program still running from the install folder (like the app's hidden background helper) must not block the uninstall.
+$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $runKey)) { New-Item -Path $runKey -Force | Out-Null }
+New-ItemProperty -Path $runKey -Name 'KhmerCalendar' -Value "`"$dir\khmer_calendar.exe`" --autostart" -PropertyType String -Force | Out-Null
+$helper = Join-Path $dir 'khmer-calendar-bg.exe'
+Copy-Item (Join-Path $env:SystemRoot 'System32\ping.exe') $helper -Force
+$locker = Start-Process $helper -ArgumentList '-t', '127.0.0.1' -WindowStyle Hidden -PassThru
+Start-Sleep -Seconds 2
+if ($locker.HasExited) { $problems += "test helper did not start" }
+
+$u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$ulog`"" -Wait -PassThru
+if ($u.ExitCode -ne 0) {
+  $problems += "uninstaller exited with $($u.ExitCode)"
+  if (Test-Path $ulog) { Write-Host "::error title=Uninstall log::$((Get-Content $ulog -Tail 25) -join '%0A')" }
+}
 Start-Sleep -Seconds 3
 if (Test-Path (Join-Path $dir 'khmer_calendar.exe')) { $problems += "uninstall left khmer_calendar.exe behind" }
 if (Test-Path $lnk) { $problems += "uninstall left the Start menu shortcut" }
 if (Test-Path $pol) { $problems += "uninstall left the Privacy Policy link" }
 
+if (-not $locker.HasExited) { Start-Sleep -Seconds 2 }
+if (-not $locker.HasExited) { $problems += "uninstall did not close the running program"; Stop-Process -Id $locker.Id -Force -ErrorAction SilentlyContinue }
+if (Test-Path $helper) { $problems += "uninstall left a program that was running" }
+if (Get-ItemProperty -Path $runKey -Name 'KhmerCalendar' -ErrorAction SilentlyContinue) { $problems += "uninstall left the autostart entry" }
+
 $msg = if ($problems) { "FAILED: " + ($problems -join "; ") } else { "install, shortcut and uninstall all OK" }
 Write-Host "::notice title=Installer test::$msg"
 if ($problems) { throw ($problems -join "; ") }
 Write-Host "OK: $msg"
+} catch {
+  Write-Host "::error title=Installer test::$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
+  throw
+}

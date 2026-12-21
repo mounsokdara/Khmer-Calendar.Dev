@@ -188,6 +188,10 @@ class _CarouselSliderState extends State<CarouselSlider> {
       onPointerSignal: _onPointerSignal,
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(
+          pointerAxisModifiers: {
+            LogicalKeyboardKey.shiftLeft,
+            LogicalKeyboardKey.shiftRight,
+          },
           dragDevices: {
             PointerDeviceKind.touch,
             PointerDeviceKind.mouse,
