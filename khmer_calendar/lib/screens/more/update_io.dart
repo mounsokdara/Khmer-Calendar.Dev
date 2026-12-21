@@ -27,17 +27,17 @@ const _packageByDigit = <int, String>{0: 'universal', 1: 'arm32', 2: 'arm64', 3:
 const _headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'khmer-calendar-updater'};
 
 int _compareVersions(String a, String b) {
-  // Accepts 1.0.5, v1.0.5, 1.0.5.2, 1.0.5-dev (suffixes are ignored).
+  // Accepts 1.0.5, v1.0.5, 1.0.5.2.7, 1.0.5-dev (any number of dots, suffixes are ignored).
   List<int> parts(String value) {
-    final m = RegExp(r'^\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?').firstMatch(value);
-    if (m == null) return const [0, 0, 0, 0];
-    return [for (var i = 1; i <= 4; i++) int.tryParse(m.group(i) ?? '') ?? 0];
+    final m = RegExp(r'^\s*v?(\d+(?:\.\d+)*)').firstMatch(value);
+    if (m == null) return const [0];
+    return [for (final p in m.group(1)!.split('.')) int.tryParse(p) ?? 0];
   }
 
   final aa = parts(a);
   final bb = parts(b);
-  for (var i = 0; i < 4; i++) {
-    final c = aa[i].compareTo(bb[i]);
+  for (var i = 0; i < aa.length || i < bb.length; i++) {
+    final c = (i < aa.length ? aa[i] : 0).compareTo(i < bb.length ? bb[i] : 0);
     if (c != 0) return c;
   }
   return 0;
