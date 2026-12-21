@@ -5,9 +5,6 @@ import '../dates.dart';
 import '../i18n.dart';
 import '../store.dart';
 
-/// The month + year scroll picker dialog. Returns the first day of the chosen month, or null if cancelled.
-///
-/// [minYear]/[maxYear] bound the year column (defaults to the full calendar range).
 Future<DateTime?> pickMonthYearWheel(
   BuildContext context, {
   required Lang lang,
@@ -48,7 +45,6 @@ Future<DateTime?> pickMonthYearWheel(
 }
 
 
-/// Day + month + year scroll picker. Returns the chosen date, or null if cancelled.
 Future<DateTime?> pickDayMonthYearWheel(
   BuildContext context, {
   required Lang lang,

@@ -85,8 +85,6 @@ NotificationDetails _detailsFor(String channel) {
         icon: 'ic_stat_notify',
       ),
   };
-  // Windows needs its own details object; without it the plugin gets null and
-  // never shows a toast (common cause of "Windows can't send notification").
   const windows = WindowsNotificationDetails(
     duration: WindowsNotificationDuration.long,
   );
@@ -145,7 +143,6 @@ Future<void> initReminderEngine() async {
     const windows = WindowsInitializationSettings(
       appName: 'Khmer Calendar',
       appUserModelId: 'MounSokdara.KhmerCalendar',
-      // Stable GUID for the toast activator (must stay fixed across releases).
       guid: 'c4e8f1a2-9b7d-4c3e-8f16-2a91d05b6e44',
     );
     const settings = InitializationSettings(
@@ -173,7 +170,6 @@ Future<void> initReminderEngine() async {
   }
 }
 
-/// Shows one notification right now (used for the new update alert).
 Future<void> showNowNotification(String key, String title, String body, {String channel = 'updates'}) async {
   if (kIsWeb) {
     if (webnotify.isBrowserNotificationGranted()) webnotify.showBrowserNotification(title, body, tag: key);
@@ -276,12 +272,8 @@ void _armWeb(List<ReminderShot> shots) {
   _fireWebDue();
 }
 
-/// Windows / Linux: the plugin cannot schedule future notifications there, so
-/// while a process is alive (window or --autostart helper) it shows each
-/// reminder itself when due.
 Future<void> _showDesktop(ReminderShot p) async {
   final body = p.resolveBody();
-  // Prefer native plugin first (more reliable when AUMID is registered).
   var shown = false;
   try {
     await _plugin.show(
@@ -294,7 +286,6 @@ Future<void> _showDesktop(ReminderShot p) async {
   } catch (e) {
     debugPrint('desktop plugin show ${p.key}: $e');
   }
-  // Also try PowerShell toast as a second path for unpackaged Windows builds.
   if (defaultTargetPlatform == TargetPlatform.windows) {
     try {
       await showWindowsToast(p.title, body);
@@ -313,9 +304,6 @@ void _fireDesktopDue() {
   for (final p in _desktopShots) {
     if (_fired.contains(p.key)) continue;
     if (p.when.isAfter(now.add(const Duration(seconds: 15)))) continue;
-    // Too old (app was closed): drop instead of spamming a burst of toasts.
-    // daily / sil / holidays: same calendar day is still OK.
-    // tasks: up to 2 hours late (matches collect catch-up).
     final sameDay = p.when.year == now.year &&
         p.when.month == now.month &&
         p.when.day == now.day;
@@ -327,7 +315,6 @@ void _fireDesktopDue() {
     }
     if (tooOld) continue;
     _fired.add(p.key);
-    // Window and background helper may both be running: only one shows it.
     if (!claimReminder(p.key)) continue;
     unawaited(_showDesktop(p));
   }
@@ -374,8 +361,6 @@ Future<void> _scheduleNative(ReminderShot shot, int id, bool exact) async {
   }
 }
 
-// Changes at midnight so reminders that only queue the next occurrence
-// (the daily 7:00 one) are collected again every day.
 String _dayKey() {
   final n = DateTime.now();
   return '${n.year}-${n.month}-${n.day}';
@@ -434,9 +419,6 @@ Future<void> syncReminders(AppStore store) async {
       await _scheduleNative(shot, id++, store.backgroundOn);
     }
   }
-  // Keep a local timer on desktop so reminders still fire while the process
-  // is alive (windowed or --autostart), which is more reliable on unpackaged
-  // Windows builds.
   if (_isDesktop) {
     _armDesktop(shots);
   }

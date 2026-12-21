@@ -26,10 +26,8 @@ class CarouselSlider extends StatefulWidget {
 class _CarouselSliderState extends State<CarouselSlider> {
   late final PageController _controller;
 
-  /// Ignore tiny wheel ticks so trackpads/mice do not spam pages.
   static const double _wheelThreshold = 20;
 
-  /// Guard against overlapping animateToPage calls from rapid wheel events.
   bool _paging = false;
 
   @override
@@ -71,7 +69,6 @@ class _CarouselSliderState extends State<CarouselSlider> {
     widget.onIndexChanged?.call(i);
   }
 
-  /// Ctrl / Cmd + wheel changes the calendar view, so it must not page the months.
   bool get _zoomHeld {
     final keys = HardwareKeyboard.instance.logicalKeysPressed;
     return keys.contains(LogicalKeyboardKey.controlLeft) ||
@@ -86,11 +83,6 @@ class _CarouselSliderState extends State<CarouselSlider> {
         keys.contains(LogicalKeyboardKey.altRight);
   }
 
-  /// True if a vertical scrollable ancestor can still move in the direction of [dy].
-  ///
-  /// Positive [dy] = scroll down (increase offset); negative = scroll up.
-  /// Walks ancestors from this widget outward, so the horizontal PageView
-  /// (a descendant) is never considered.
   bool _verticalParentCanScroll(double dy) {
     if (dy == 0) return false;
 
@@ -101,7 +93,7 @@ class _CarouselSliderState extends State<CarouselSlider> {
         final dir = state.axisDirection;
         if (dir == AxisDirection.down || dir == AxisDirection.up) {
           vertical = state;
-          return false; // stop at nearest vertical scrollable
+          return false;
         }
       }
       return true;
@@ -112,15 +104,12 @@ class _CarouselSliderState extends State<CarouselSlider> {
       return false;
     }
 
-    // dy > 0 → user scrolled down → needs room below (pixels < max)
-    // dy < 0 → user scrolled up   → needs room above (pixels > min)
     if (dy > 0) {
       return pos.pixels < pos.maxScrollExtent - 0.5;
     }
     return pos.pixels > pos.minScrollExtent + 0.5;
   }
 
-  /// Page by one step from [delta]. Positive → next, negative → previous.
   Future<void> _pageBy(double delta) async {
     if (_paging || !_controller.hasClients) return;
     final page = _controller.page ?? widget.index.toDouble();
@@ -150,14 +139,6 @@ class _CarouselSliderState extends State<CarouselSlider> {
     final dy = event.scrollDelta.dy;
     final alt = _altHeld;
 
-    // Decide whether this wheel event should drive horizontal month paging.
-    //
-    //   Alt held  → always claim the signal for horizontal paging and block
-    //               the parent vertical ListView (PointerSignalResolver).
-    //   No Alt    → horizontal delta pages months;
-    //               vertical delta pages months only when the vertical parent
-    //               cannot scroll further (or there is none).
-    //
     double? delta;
 
     if (alt) {
@@ -174,9 +155,6 @@ class _CarouselSliderState extends State<CarouselSlider> {
 
     final useDelta = delta;
 
-    // Claim exclusive handling so Scrollable ancestors do not also apply the
-    // delta. Required when Alt is held (block vertical) and when we steal a
-    // vertical wheel that the parent cannot use.
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
       _pageBy(useDelta);
     });

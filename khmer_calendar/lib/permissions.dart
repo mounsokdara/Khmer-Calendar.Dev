@@ -84,8 +84,6 @@ Future<void> _syncNativeFlags(AppStore store) async {
   });
 }
 
-/// Desktop: start the headless background helper now. This must NOT touch the
-/// login-startup registration; that belongs to the separate auto launch toggle.
 Future<void> _desktopBackgroundOn() async {
   if (!_desktop) return;
   try {
@@ -391,7 +389,6 @@ Future<bool> requestBackground(AppStore store, {BuildContext? context}) async {
   await _syncNativeFlags(store);
   if (ok) {
     await initReminderEngine();
-    // Desktop: start the bg helper now. Auto launch stays independent.
     await _desktopBackgroundOn();
   }
   return ok;
@@ -556,8 +553,6 @@ Future<void> applyStoredPermissions(AppStore store) async {
     Future<void>.delayed(
         const Duration(milliseconds: 120), () => syncReminders(store));
   }
-  // On every launch: login startup is registered only when auto launch is on.
-  // A headless instance is kept running if either toggle is on.
   if (_desktop) {
     try {
       if (store.autoLaunchOn) await autostart.enableDesktopAutostart();

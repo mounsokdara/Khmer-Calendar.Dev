@@ -187,7 +187,7 @@ bool BackgroundAlreadyRunning() {
   return true;
 }
 
-}  // namespace
+}
 
 bool KhmerAutostartEnable() {
   std::wstring cmd = BackgroundCommand();

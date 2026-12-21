@@ -13,11 +13,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 
-/**
- * Today widget. What it shows, in which order and how it looks comes from the per-widget
- * [TodayConfig]. Date lines are read from the cached 90-day `days` map, so they stay correct
- * after midnight even when the app has not synced yet.
- */
 class TodayWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (id in appWidgetIds) appWidgetManager.updateAppWidget(id, build(context, id))
@@ -115,7 +110,6 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 val name = order.getString(i)
                 val section = cfg.optJSONObject(name) ?: continue
                 if (!section.optBoolean("on", false)) continue
-                // The first section is always drawn so a small widget is never blank.
                 val room = if (added == 0) Int.MAX_VALUE / 2 else budget
                 val sec = when (name) {
                     "clock" -> clockSection(context, pal, section, scale, align)
@@ -139,20 +133,16 @@ class TodayWidgetProvider : AppWidgetProvider() {
             views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sp)
         }
 
-        // Only LinearLayout.setGravity is remotable, so alignment is set on containers whose text children wrap their content.
         private fun alignBox(views: RemoteViews, id: Int, gravity: Int) {
             views.setInt(id, "setGravity", gravity)
         }
 
-        /** Usable height in dp for the sections (an estimate; Int.MAX_VALUE/2 when the launcher gives no size). */
         private fun heightBudget(context: Context, id: Int, showTitle: Boolean, scale: Float): Int {
             val h = AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
                 .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
             if (h <= 0) return Int.MAX_VALUE / 2
             return h - 28 - (if (showTitle) (18 * scale).toInt() else 0)
         }
-
-        // ---- data helpers ----
 
         private fun todayFields(context: Context): (String) -> String {
             val p = WidgetStore.prefs(context)

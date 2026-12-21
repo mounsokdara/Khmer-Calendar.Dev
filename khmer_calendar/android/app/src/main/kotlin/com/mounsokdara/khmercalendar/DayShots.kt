@@ -8,7 +8,6 @@ import kotlin.math.abs
 
 private const val OTHERS_BLUE = 0xFF1E88E5.toInt()
 
-/** One scheduler for every upcoming shot Flutter listed in notify_items. */
 object DayShots {
     const val LIST = "notify_items"
     private const val COUNT_KEY = "notify_items_alarm_n"
@@ -80,7 +79,6 @@ object DayShots {
     fun showAt(context: Context, iso: String, hour: Int, minute: Int) {
         if (!WidgetStore.masterNotifyOn(context)) return
         val items = parse(context).filter { it.d == iso && it.h == hour && it.m == minute }
-        // Every notification is a complete sentence from Flutter (title and text): post it as it is.
         for (item in items) {
             val channel =
                 when (item.ch) {

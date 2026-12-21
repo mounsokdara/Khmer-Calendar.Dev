@@ -1,19 +1,4 @@
 #!/bin/bash
-# Khmer Calendar dev updater for macOS (same job as update.dart, but the package is a .dmg with the .app inside).
-#
-# 1) Started by the app (About > Check for updates):
-#   update-macos.sh --pid 123 --app-dir "/Applications/Khmer Calendar.app" --archive KhmerCalendar-macos-arm64.dmg \
-#                   [--stamp <file> --built-at <iso time> --sha <commit>]
-#
-# 2) Standalone (download KhmerCalendar-Updater-macos.command from the release and open it, the app does not
-#    need to be started). It finds the installed app (or asks), checks the installed version against the latest,
-#    downloads the right .dmg, closes the app and updates it:
-#   KhmerCalendar-Updater-macos.command [--app-dir "<path to .app>"] [--force-update 1]
-#
-# Waits for the app to quit, tells the user which program is still running from the app (Retry / Force close /
-# Force as administrator / Cancel), replaces the .app bundle, writes the stamp file, opens the new app.
-# If something fails the old app is opened again and <stamp folder>/update_result.json tells the app why.
-# Log: $TMPDIR/khmer_update.log
 set -u
 LOG="${TMPDIR:-/tmp}/khmer_update.log"
 REPO="mounsokdara/Khmer-Calendar"
@@ -33,11 +18,8 @@ STANDALONE=0
 [ -z "$PID" ] && [ -z "$ARCHIVE" ] && STANDALONE=1
 
 MNT=""
-BLOCKED=""   # lines "pid|name" of programs that kept the update from running
+BLOCKED=""
 
-# ---------------------------------------------------------------- dialogs
-# dialog "<message>" <mode>  ->  prints retry | force | admin | cancel
-# mode 0 = Retry / Cancel, 1 = adds Force close, 2 = adds Force as administrator (a normal force close failed)
 dialog() {
   local out buttons
   case "${2:-0}" in
@@ -51,7 +33,6 @@ dialog() {
   case "$out" in Retry) echo retry ;; "Force close") echo force ;; "Force as administrator") echo admin ;; *) echo cancel ;; esac
 }
 
-# confirm "<message>"  ->  exit 0 for Reinstall, 1 for Cancel
 confirm() {
   osascript -e 'on run argv' \
     -e 'display dialog (item 1 of argv) with title (item 2 of argv) buttons {"Cancel", "Reinstall"} default button "Cancel" with icon note' \
@@ -64,13 +45,12 @@ notify() {
     -e 'end run' "$1" "$TITLE" >/dev/null 2>&1 || true
 }
 
-# ---------------------------------------------------------------- failure report for the app
 RESULT=""
 [ -n "$STAMP" ] && RESULT="$(dirname "$STAMP")/update_result.json"
 
 json_str() { printf '%s' "$1" | tr -d '"\\' | tr '\n\t' '  '; }
 
-write_result() { # <reason: locked|error> <detail>
+write_result() {
   [ -n "$RESULT" ] || return 0
   local procs="" line first=1
   while IFS= read -r line; do
@@ -101,8 +81,6 @@ Your current version is unchanged."
   exit 1
 }
 
-# ---------------------------------------------------------------- which program is using the app?
-# Programs running from inside the app bundle (for example a second copy), never this script.
 app_users() {
   local p name
   for p in $(pgrep -f "$APP/Contents/" 2>/dev/null); do
@@ -112,9 +90,6 @@ app_users() {
   done
 }
 
-# Wait until nothing runs from the app; otherwise show which program it is and let the user
-# close it (Retry), have it closed (Force close, then Force as administrator if that was not
-# enough) or stop (Cancel). Returns 1 when it gave up.
 ensure_free() {
   local asked=0 users names choice p mode ids force_tried=0 stuck note
   while :; do
@@ -153,9 +128,6 @@ Close it and click Retry, or have the updater close it for you (unsaved work in 
   done
 }
 
-# ---------------------------------------------------------------- version check
-# prints -1, 0 or 1 for "$1 compared with $2" (dotted versions)
-# Any number of dots: 1.0.5 and 1.0.5.1.2 both work.
 vcmp() {
   local a b i x y
   IFS=. read -r -a a <<< "${1#v}"
@@ -170,7 +142,6 @@ vcmp() {
 
 curl_text() { curl -fsSL --max-time 30 -A khmer-calendar-updater "$@"; }
 
-# ---------------------------------------------------------------- standalone: find, check, download
 standalone_prepare() {
   say "--- standalone update start"
   local c
@@ -202,9 +173,6 @@ Open the updater again and select Khmer Calendar.app, or start it with --app-dir
   code="$(printf '%s\n' "$vt" | sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*//p' | head -1 | tr -d '\r ')"
   [ -n "$ver" ] || fail "version.txt has no versionName."
 
-  # Is there anything newer than what is installed?
-  # version.txt inside the app is the source (full name, any number of dots). Older builds only
-  # have the three part name in Info.plist.
   local own="$APP/Contents/Resources/version.txt"
   if [ -f "$own" ]; then
     inst_v="$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*//p' "$own" | head -1 | tr -d '\r ')"
@@ -221,7 +189,6 @@ Open the updater again and select Khmer Calendar.app, or start it with --app-dir
       elif [ -n "$inst_c" ] && [ -n "$code" ] && [ "$code" -lt "$inst_c" ] 2>/dev/null; then
         notify "Your build ($inst_c) is newer than the published one ($code). No update is needed."; exit 0
       else
-        # same version and build: ask before reinstalling
         say "same version (v$inst_v), asking to reinstall"
         confirm "You already have the latest version (v$inst_v).
 
@@ -236,7 +203,7 @@ Do you want to reinstall it anyway?" || { say "reinstall declined"; exit 0; }
     if [ -n "$rel" ]; then
       url="$(printf '%s' "$rel" | grep -o "\"browser_download_url\": *\"[^\"]*KhmerCalendar-macos-$cand\.dmg\"" | head -1 | sed 's/.*: *"//; s/"$//')"
     else
-      url="https://github.com/$REPO/releases/download/v$ver/KhmerCalendar-macos-$cand.dmg" # API rate limited: direct link
+      url="https://github.com/$REPO/releases/download/v$ver/KhmerCalendar-macos-$cand.dmg"
     fi
     [ -n "$url" ] && got="$cand" && break
   done
@@ -249,7 +216,6 @@ Do you want to reinstall it anyway?" || { say "reinstall declined"; exit 0; }
   curl -fL --max-time 900 -A khmer-calendar-updater -o "$ARCHIVE" "$url" || fail "Download failed. Check your internet connection and try again."
   BUILT_AT="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 
-  # Ask the app to quit nicely; ensure_free below handles anything still running.
   local appname
   appname="$(basename "$APP" .app)"
   if [ -n "$(app_users)" ]; then
@@ -259,7 +225,6 @@ Do you want to reinstall it anyway?" || { say "reinstall declined"; exit 0; }
   fi
 }
 
-# ---------------------------------------------------------------- main
 [ "$STANDALONE" = "1" ] && standalone_prepare
 [ -n "$APP" ] && [ -n "$ARCHIVE" ] || { say "missing arguments"; exit 2; }
 say "--- update start: pid=${PID:-none} app=$APP archive=$ARCHIVE"

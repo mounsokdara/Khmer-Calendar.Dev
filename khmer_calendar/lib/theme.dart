@@ -423,7 +423,6 @@ const otherHolidayFill = religiousColor;
 
 const wideBreak = 840.0;
 const contentMaxWidth = 960.0;
-/// Narrower cap for settings / segmented lists / form columns.
 const listMaxWidth = 560.0;
 
 BoxConstraints contentBoxConstraints({double? maxWidth}) =>
@@ -432,8 +431,6 @@ BoxConstraints contentBoxConstraints({double? maxWidth}) =>
 BoxConstraints listBoxConstraints({double? maxWidth}) =>
     BoxConstraints(maxWidth: maxWidth ?? listMaxWidth);
 
-/// Side padding that centers a full-width scroll view's content under [maxWidth],
-/// so the scrollable area keeps the whole width and only the content is capped.
 EdgeInsets centeredPagePadding(
   double width, {
   double maxWidth = contentMaxWidth,
@@ -446,10 +443,8 @@ EdgeInsets centeredPagePadding(
 const mediumBreak = 720.0;
 const xlBreak = 1180.0;
 
-// Synced from version.txt by scripts/set-version.sh --apply (CI runs this before every build).
 const appVersion = '1.0.5.1';
 const appBuildNumber = 7;
-// CPU build type of this package (Arm64, Arm32, X64, Arm32_64, Universal); set by CI with --dart-define=BUILD_TYPE=...
 const appBuildType = String.fromEnvironment('BUILD_TYPE');
 const appAuthor = 'Moun Sokdara';
 const appSourceUrl = 'https://github.com/mounsokdara/Khmer-Calendar';
@@ -495,8 +490,6 @@ Color todayOnFill(BuildContext context) {
   return cs.onPrimaryContainer;
 }
 
-/// Today's highlight keeps its own fill colour; the date number keeps its red (public holiday /
-/// Sunday) or blue (other observance) colour instead of switching to the highlight text colour.
 ({Color fill, Color onFill}) todayColors(BuildContext context, String tone) {
   final fill = todayFill(context);
   if (tone == 'sunday' || tone == 'holiday') {

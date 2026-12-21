@@ -19,8 +19,6 @@ class SlideSnackBar {
   SlideSnackBar._();
 
   static OverlayEntry? _entry;
-  // Every mounted host, oldest first. The newest one belongs to the page on top, so a snackbar
-  // always appears in the screen the user is looking at (a settings page, not the shell below it).
   static final List<_SlideSnackBarHostState> _hosts = <_SlideSnackBarHostState>[];
   static _SlideSnackBarHostState? get _host => _hosts.isEmpty ? null : _hosts.last;
 
@@ -66,8 +64,6 @@ class SlideSnackBar {
     final OverlayState overlay = Overlay.of(context, rootOverlay: true);
     late final OverlayEntry entry;
     entry = OverlayEntry(
-      // Recomputed on every build so the snackbar follows the host when the
-      // window is rotated or resized while it is showing.
       builder: (BuildContext context) => build(const ValueKey('snack'), _hostInsets(context), () {
         if (_entry == entry) {
           _entry = null;

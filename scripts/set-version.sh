@@ -1,18 +1,4 @@
 #!/usr/bin/env bash
-# Single source of truth: version.txt
-#
-#   scripts/set-version.sh 1.0.6 7          # write version.txt and sync the rest
-#   scripts/set-version.sh --apply          # read version.txt -> pubspec.yaml + theme.dart
-#   scripts/set-version.sh --check          # fail if anything drifts
-#   scripts/set-version.sh --tag            # create/move local tag v<versionName> at HEAD
-#   scripts/set-version.sh --tag-push       # same + force-push the tag to origin
-#   scripts/set-version.sh 1.0.6 7 --tag    # bump, then tag
-#
-# Files:
-#   version.txt                         versionName= / versionCode=
-#   khmer_calendar/pubspec.yaml         version: NAME+CODE
-#   khmer_calendar/lib/theme.dart       appVersion + appBuildNumber (About screen)
-#   fastlane/.../changelogs/CODE.txt    stub created if missing (only on bump)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -40,8 +26,6 @@ read_state() {
 apply_from_txt() {
   read_txt
   [[ "$TXT_NAME" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "versionName must look like 1.2.3 or 1.2.3.1.4 (any number of dots)" >&2; exit 1; }
-  # Flutter / pub only accept three parts (1.2.3), so pubspec.yaml gets the first three; a fourth
-  # part (1.2.3.1 = small update) is kept in version.txt and theme.dart.
   PUB_TXT_NAME=$(printf '%s' "$TXT_NAME" | cut -d. -f1-3)
   [[ "$TXT_CODE" =~ ^[0-9]+$ ]] || { echo "versionCode must be a number" >&2; exit 1; }
 
@@ -81,7 +65,6 @@ check() {
   echo "OK: all version files agree"
 }
 
-# Create (or move) local annotated tag v<versionName> at HEAD.
 tag_local() {
   read_txt
   TAG="v${TXT_NAME}"
@@ -94,7 +77,6 @@ tag_local() {
   echo "tagged $TAG at $(git rev-parse --short HEAD)"
 }
 
-# Force-push the tag so origin points at the same commit.
 tag_push() {
   read_txt
   TAG="v${TXT_NAME}"
@@ -129,7 +111,6 @@ case "${1:-}" in
     ;;
   "")
     if [ "$DO_TAG" = 1 ]; then
-      # tag only, from current version.txt
       check || true
       tag_local
       if [ "$DO_TAG_PUSH" = 1 ]; then tag_push; fi

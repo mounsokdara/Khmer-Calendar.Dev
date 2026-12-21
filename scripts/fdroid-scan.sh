@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Scans the F-Droid-style APK the way F-Droid does. Used by .github/workflows/fdroid-check.yml
 set -euo pipefail
 APK=khmer_calendar/build/app/outputs/flutter-apk/app-release.apk
 test -f "$APK" || { echo "::error::$APK was not produced"; exit 1; }
@@ -9,8 +8,6 @@ echo "$BADGING" | head -n 1
 DEXDUMP=$(ls "$ANDROID_HOME"/build-tools/*/dexdump | sort -V | tail -1)
 rm -rf /tmp/dex && mkdir -p /tmp/dex
 unzip -q -o "$APK" 'classes*.dex' -d /tmp/dex
-# Same detection as F-Droid's scanner (fdroidserver scanner.get_embedded_classes): any class path
-# mentioned anywhere in the dexdump output counts, definitions AND references.
 DEXDUMP="$DEXDUMP" python3 - <<'PY'
 import glob, os, re, subprocess, sys
 BAD = ("com/google/android/gms", "com/google/android/play", "com/google/firebase",

@@ -41,7 +41,6 @@ jobs:
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo "ANDROID_KEYSTORE_BASE64 secret is missing"; exit 1; }
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/khmer-release.keystore"
-      # The NDK download from Google sometimes arrives corrupted ("Error reading Zip content"); retry it before Gradle needs it.
       - name: Install NDK (with retry)
         run: |
           NDK=28.2.13676358
@@ -56,11 +55,6 @@ jobs:
       - run: node tools/gen-assets.mjs khmer_calendar
       - run: flutter pub get
         working-directory: khmer_calendar
-      # --split-debug-info strips debug symbols from libapp.so; symbols are kept as an artifact.
-      # No --build-number: the version code is the one in pubspec.yaml (from version.txt), the same for every package.
-      # Maven Central / the Gradle plugin portal sometimes answer 429 (too many requests) or time out when
-      # Gradle downloads its artifacts. Only that kind of failure is retried, with a growing pause;
-      # a real compile error fails at once.
       - name: Build APK (retry on network errors)
         run: |
           set -o pipefail

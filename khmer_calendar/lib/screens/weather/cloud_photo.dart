@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../weather.dart';
 
-/// City photo. Set [small] for list previews: it loads a small thumbnail.
 class CloudPhoto extends StatefulWidget {
   const CloudPhoto({super.key, required this.city, this.small = false});
   final City city;

@@ -6,7 +6,6 @@ import 'haptics_platform.dart';
 
 enum HapticsMode { system, on, off }
 
-/// Vibration only exists on phones and the web app, never on desktop.
 bool get hapticsSupported =>
     kIsWeb ||
     defaultTargetPlatform == TargetPlatform.android ||
@@ -42,7 +41,6 @@ class Haptics {
 
   Future<void> tick() => _pulse(8, 40);
 
-  /// A heavier pulse, for hitting the end of a gesture (e.g. the last zoom level).
   Future<void> thud() => _pulse(22, 160);
 
   Future<void> _pulse(int duration, int amplitude) async {

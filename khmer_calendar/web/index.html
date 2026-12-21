@@ -42,8 +42,6 @@
   </div>
   <script>
     (function () {
-      // Browser haptics bridge for Flutter web. Feature detection is required:
-      // unsupported browsers simply return false and do nothing.
       window.__khmerHapticsTick = function () {
         if (!('vibrate' in navigator)) return false;
         try {
@@ -53,9 +51,6 @@
         }
       };
 
-      // Web "update": instead of sending people to GitHub, clear what the browser cached for this
-      // site (service workers, Cache Storage) and download the app files again. User data (settings,
-      // reminders) lives in localStorage and is not touched.
       window.__khmerRefresh = {
         deployedVersion: async function () {
           try {
@@ -91,9 +86,6 @@
         }
       };
 
-      // Settings > Clear data > Clear cache on the web: measure and delete the service worker's Cache
-      // Storage. Settings and reminders live in localStorage and are not touched. Both resolve to the
-      // byte count as a string.
       window.__khmerStorage = {
         cacheBytes: async function () {
           var total = 0;

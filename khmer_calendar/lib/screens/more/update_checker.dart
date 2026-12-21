@@ -2,7 +2,6 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme.dart' show appVersion;
-// Prefixed: package:flutter/services.dart also exports a symbol named appBuildNumber.
 import '../../theme.dart' as theme show appBuildNumber;
 import '../../web_refresh.dart';
 import 'update_types.dart' show updateRepo, updateVersionFileUrl;
@@ -15,15 +14,11 @@ class UpdateInfo {
   final String version;
   final String url;
 
-  /// versionCode from version.txt, when known.
   final int? build;
 }
 
-/// version.txt in the repo is the single source of truth for the latest version:
-/// two plain lines, `versionName=1.0.4` and `versionCode=5` (no JSON, no GitHub API rate limit).
 const versionFileUrl = updateVersionFileUrl;
 
-/// Reads `versionName` out of the text of a version.txt, or null if it is missing.
 String? parseVersionName(String text) {
   final m = RegExp(r'^\s*versionName\s*=\s*(\S+)\s*$', multiLine: true).firstMatch(text);
   return m?.group(1);
@@ -40,13 +35,11 @@ Future<UpdateInfo?> checkForAppUpdate() async {
   if (c < 0) return null;
   final code = _parseVersionCode(response.body);
   if (c == 0) {
-    // Same version name: only a higher build number (versionCode) counts as an update.
     if (code == null || code <= theme.appBuildNumber) return null;
   }
   return UpdateInfo(version: latest, url: latestReleaseUrl, build: code);
 }
 
-/// Web: compares against the version deployed on the site itself (no GitHub involved).
 Future<UpdateInfo?> checkForWebUpdate() async {
   final deployed = await deployedWebVersion();
   if (deployed == null || deployed.isEmpty) return null;
@@ -69,7 +62,6 @@ int _compareVersions(String a, String b) {
   return 0;
 }
 
-/// Any number of dots: 1.0.5, 1.0.5.1, 1.0.5.1.2 ...
 List<int> _parts(String value) {
   final match = RegExp(r'^\s*v?(\d+(?:\.\d+)*)').firstMatch(value);
   if (match == null) return const [0];

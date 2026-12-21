@@ -5,8 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../theme.dart' show appSourceUrl;
 
-/// Releases of the public repo, shown in About > Changelog.
-/// Dev and public builds read the same list, so the code is identical in both repos.
 const _releasesApi = 'https://api.github.com/repos/mounsokdara/Khmer-Calendar/releases?per_page=30';
 const releasesPageUrl = '$appSourceUrl/releases';
 
@@ -119,7 +117,6 @@ class ReleaseNotes {
   }
 }
 
-/// Release bodies are Markdown; drop link syntax and emphasis marks so they read as plain text.
 String plainNotes(String md) {
   var s = md;
   s = s.replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m.group(1)!);

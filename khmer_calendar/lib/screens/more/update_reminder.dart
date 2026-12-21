@@ -14,8 +14,6 @@ bool _checkedThisLaunch = false;
 
 String _s(bool km, String khmer, String english) => km ? khmer : english;
 
-/// Once per launch: if a newer version exists and "Remind me every new update" is on,
-/// send a system notification (once per version) and show the update popup.
 Future<void> maybeRemindUpdate(BuildContext context, AppStore store) async {
   if (_checkedThisLaunch || !store.remindUpdates || NetStatus.isOffline) return;
   _checkedThisLaunch = true;
@@ -60,7 +58,6 @@ Future<String> _releaseBody(String version) async {
   return '';
 }
 
-/// Release notes are markdown, so drop the marks and keep plain lines.
 String _plain(String md) => md.replaceAll('**', '').replaceAll(RegExp(r'^#+\s*', multiLine: true), '').trim();
 
 Future<void> _showDialog(BuildContext context, AppStore store, UpdateInfo info, String body, bool km) async {

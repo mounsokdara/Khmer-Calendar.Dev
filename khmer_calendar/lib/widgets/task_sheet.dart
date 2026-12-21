@@ -165,7 +165,6 @@ Future<void> showTaskSheet(
                     onPressed: () {
                       final raw = title.text.replaceAll('\r\n', '\n').trim();
                       if (raw.isEmpty) {
-                        // Red border until the user starts typing.
                         setSt(() => titleError = true);
                         return;
                       }

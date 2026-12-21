@@ -8,7 +8,6 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
-    <!-- In-app dev updater: lets the app open the system installer for the APK it downloaded -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
@@ -272,7 +271,6 @@
                 android:name="com.mounsokdara.khmercalendar.BootInitializer"
                 android:value="androidx.startup" />
         </provider>
-        <!-- Hands the downloaded dev-update APK to the system installer (see update_file_paths.xml) -->
         <provider
             android:name=".UpdateFileProvider"
             android:authorities="${applicationId}.updates"
@@ -311,7 +309,6 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/khmer_today_widget_info"/>
         </receiver>
-        <!-- Config screen for the Today widget (Flutter). Exported because the launcher starts it when the widget is added. -->
         <activity
             android:name=".TodayConfigActivity"
             android:exported="true"
@@ -328,7 +325,6 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
             </intent-filter>
         </activity>
-        <!-- Floating month/year scroll picker (Flutter, transparent) opened from the month widget. No intent filter and not exported: it cannot be launched from the launcher or by other apps. -->
         <activity
             android:name=".MonthPickActivity"
             android:exported="false"

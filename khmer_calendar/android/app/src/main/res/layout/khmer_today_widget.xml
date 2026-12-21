@@ -34,7 +34,6 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Sections (clock, weather, date, events) are added here in the user's order. -->
         <LinearLayout
             android:id="@+id/widget_content"
             android:layout_width="match_parent"

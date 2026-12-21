@@ -40,7 +40,6 @@ class MainFlutterWindow: NSWindow {
       self.isReleasedWhenClosed = false
       self.canHide = true
       self.isExcludedFromWindowsMenu = true
-      // Tiny frame so nothing flashes if orderOut is delayed.
       self.setFrame(NSRect(x: 0, y: 0, width: 1, height: 1), display: false)
     }
 
@@ -52,7 +51,6 @@ class MainFlutterWindow: NSWindow {
     let background =
       args.contains("--autostart") || args.contains("--background")
     if background {
-      // Do not close: keep the process (and Dart reminder loop) alive.
       self.orderOut(nil)
       return
     }

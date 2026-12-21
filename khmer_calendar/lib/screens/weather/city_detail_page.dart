@@ -9,7 +9,6 @@ import '../../widgets/overlay_page.dart';
 import 'cloud_photo.dart';
 import 'weather_icons.dart';
 
-/// Opens the city weather as a full screen page.
 Future<void> openCityDetail(
   BuildContext context, {
   required Lang lang,
@@ -45,7 +44,6 @@ class _CityDetailPageState extends State<CityDetailPage> {
     });
   }
 
-  /// Accent colors from the city photo. Always dark mode: the text sits on the photo.
   Future<void> _tint() async {
     final url = _url;
     if (url == null || url.isEmpty) return;
@@ -53,7 +51,6 @@ class _CityDetailPageState extends State<CityDetailPage> {
       final scheme = await ColorScheme.fromImageProvider(provider: NetworkImage(url), brightness: Brightness.dark);
       if (mounted) setState(() => _scheme = scheme);
     } catch (_) {
-      // Keep the app colors when the photo can not be read.
     }
   }
 
@@ -76,7 +73,6 @@ class _CityDetailPageState extends State<CityDetailPage> {
         fit: StackFit.expand,
         children: [
           CloudPhoto(city: city),
-          // Light dim so white text stays readable on bright photos.
           const ColoredBox(color: Colors.black38),
           Scaffold(
             backgroundColor: Colors.transparent,

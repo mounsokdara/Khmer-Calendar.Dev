@@ -1,9 +1,3 @@
-# Authenticode-sign every .exe and .dll in a Windows build folder.
-#
-# Usage: $env:PFX_B64=...; $env:PFX_PASS=...; ./sign-windows.ps1 -Dir <Release folder>
-#
-# The .pfx is written to a temp file and deleted afterwards.
-# Fails if the secret is missing or any file cannot be signed.
 param([Parameter(Mandatory = $true)][string]$Dir)
 $ErrorActionPreference = 'Stop'
 

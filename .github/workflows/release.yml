@@ -89,12 +89,8 @@ jobs:
       - name: Stage files
         run: |
           mkdir -p release-files
-          # Packages only: the updater stays inside each package, never a separate asset.
           find dist -type f -name 'KhmerCalendar-*' \
             ! -name 'KhmerCalendar-Updater-*' ! -name '*.idsig' -exec cp -t release-files {} +
-          # Portable universal Windows: one flat folder (x64 build).
-          # No x64/arm64 subfolders and no launcher — double-click khmer_calendar.exe.
-          # Works on ARM64 Windows via built-in x64 emulation.
           if [ -f dist/windows-x64/KhmerCalendar-windows-x64.zip ]; then
             mkdir -p u-win
             unzip -q dist/windows-x64/KhmerCalendar-windows-x64.zip -d u-win
@@ -172,7 +168,6 @@ jobs:
               --notes-file "$NOTES_FILE"
           }
           if gh release view "$TAG" >/dev/null 2>&1; then
-            # Target release already exists: keep it (tag, date, notes, latest flag) and only replace its assets.
             echo "Release ${TAG} exists: replacing its assets"
             for f in release-files/*; do
               retry gh release upload "$TAG" "$f" --clobber

@@ -14,11 +14,6 @@ import '../widgets/obs_row.dart';
 import '../widgets/overlay_page.dart' show ContentWidth;
 import '../widgets/sil_mark.dart';
 
-// ---------------------------------------------------------------------------
-// Years: vertical scrolling grid of mini months (like the iPhone calendar).
-// ---------------------------------------------------------------------------
-
-/// Lets the page ask the years grid to scroll to a given year.
 class YearsJump extends ChangeNotifier {
   int year = 0;
 
@@ -55,8 +50,6 @@ class YearsGridState extends State<YearsGrid> {
   static const _yearTitleH = 46.0;
   static const _monthTitleH = 20.0;
 
-  /// Widest the years grid gets: 4 columns of ~182px, so each mini month stays about square (1:1)
-  /// instead of turning into a wide, short strip on big screens.
   static const maxWidth = 2 * _pad + 3 * _gap + 4 * 182.0;
 
   ScrollController? _c;
@@ -65,12 +58,8 @@ class YearsGridState extends State<YearsGrid> {
 
   static int get _yearCount => calendarEndYear - calendarStartYear + 1;
 
-  /// How far the years list is scrolled, or null while it is not built yet.
   double? get scrollOffset => (_c != null && _c!.hasClients) ? _c!.offset : null;
 
-  /// Where the day numbers (the mini grid) of [month] sit inside a years view of [size], in that
-  /// view's own coordinates. [offset] is the scroll offset; null means the list is scrolled to
-  /// the top of [month]'s year. The grid morph resizes exactly this rectangle into the month grid.
   static Rect miniGridRect(Size size, DateTime month, double? offset) {
     final w = size.width > maxWidth ? maxWidth : size.width;
     final sideX = (size.width - w) / 2;
@@ -343,8 +332,6 @@ class _MiniMonth extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 3),
-          // One painter per month instead of ~42 Containers/Texts: far fewer widgets to build,
-          // lay out and paint while scrolling the years grid.
           RepaintBoundary(
             child: CustomPaint(
               size: Size(double.infinity, rowH * 6),
@@ -402,7 +389,6 @@ class _MiniGridPainter extends CustomPainter {
   final Color fill;
   final Color onFill;
 
-  // Day numbers repeat in every month, so each (number, colour, size, weight) is laid out once.
   static final _cache = <(int, int, double, bool), TextPainter>{};
 
   static TextPainter _label(int n, Color color, double size, bool bold) {
@@ -462,10 +448,6 @@ class _MiniGridPainter extends CustomPainter {
       o.onFill != onFill;
 }
 
-// ---------------------------------------------------------------------------
-// Weeks: one vertical scroll of weeks, one row per day with its holidays and tasks.
-// ---------------------------------------------------------------------------
-
 DateTime weekStartOf(DateTime d, int weekStartsOn) {
   final off = ((d.weekday % 7) - weekStartsOn + 7) % 7;
   return addDays(DateTime(d.year, d.month, d.day), -off);
@@ -489,8 +471,6 @@ int weekCount(int ws) {
   return b.difference(a).inDays ~/ 7 + 1;
 }
 
-/// Weeks: one continuous vertical scroll. Every week block has a fixed height so the
-/// scroll offset <-> week index maths stays O(1) over the whole calendar range.
 const double weekHeadH = 36;
 const double weekDayH = 112;
 const double weekBlockH = weekHeadH + 7 * weekDayH;
@@ -509,7 +489,7 @@ class WeekPager extends StatefulWidget {
 class _WeekPagerState extends State<WeekPager> {
   late ScrollController _c;
   late int _ws;
-  late int _reported; // week index the store cursor currently points at because of us
+  late int _reported;
 
   AppStore get store => widget.store;
 
@@ -548,13 +528,11 @@ class _WeekPagerState extends State<WeekPager> {
 
   @override
   Widget build(BuildContext context) {
-    // The week start setting changed: the index space moved, so re-anchor on the cursor.
     if (_ws != store.weekStartsOn) {
       _ws = store.weekStartsOn;
       _reported = _cursorWeek();
       _jumpTo(_reported);
     } else {
-      // The cursor moved for another reason (Today button, date picker): follow it.
       final want = _cursorWeek();
       if (want != _reported) {
         _reported = want;
@@ -584,8 +562,6 @@ String _weekRange(DateTime a, DateTime b, Lang lang) {
   return '${n(a.day)} – ${n(b.day)} ${m[a.month - 1]} ${n(b.year)}';
 }
 
-/// Observances for the 7 days from [start], taken from the per-month cache instead of
-/// recomputing a range every time a week page rebuilds while swiping.
 List<Observance> weekObservances(DateTime start, List<CalendarEvent> events) {
   final end = addDays(start, 6);
   final lo = isoOf(start);
@@ -603,7 +579,6 @@ List<Observance> weekObservances(DateTime start, List<CalendarEvent> events) {
   return out;
 }
 
-/// The range line ("5 - 11 Dec 2026") on top of a week.
 class WeekHead extends StatelessWidget {
   const WeekHead({super.key, required this.start, required this.lang, required this.isThisWeek});
 
@@ -636,7 +611,6 @@ class WeekHead extends StatelessWidget {
   }
 }
 
-/// The 7 day rows of the week starting [start], each [weekDayH] high, as the weeks view draws them.
 List<Widget> buildWeekDayRows(AppStore store, DateTime start, ValueChanged<Observance> onOpenObs, ValueChanged<DateTime> onOpenDay) {
   final heads = weekdaysStarting(store.lang, store.weekStartsOn);
   var items = <Observance>[];
@@ -883,17 +857,12 @@ class _ObsChip extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Day: days in one vertical scroll, each with its hours and minutes. The most zoomed-in grid.
-// ---------------------------------------------------------------------------
-
-/// A timed task placed on the day's time line.
 class _Slot {
   _Slot(this.event, this.obs, this.start, this.end);
 
   final CalendarEvent event;
   final Observance? obs;
-  final int start; // minutes since midnight
+  final int start;
   final int end;
   int col = 0;
   int cols = 1;
@@ -914,9 +883,6 @@ String _hhmm(int minutes) {
   return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 }
 
-/// Days are one continuous vertical scroll: scroll down for the next day, up for the previous
-/// one. Every day is a block of the same height (its header, its all day items and its 24 hours),
-/// so the scroll offset <-> day maths stays O(1) over the whole calendar range, like the weeks.
 class DayView extends StatefulWidget {
   const DayView({super.key, required this.store, required this.onOpenObs, required this.onOpenDay});
 
@@ -941,7 +907,7 @@ class _DayViewState extends State<DayView> {
   static final _count = DateTime.utc(calendarEndYear, 12, 31).difference(_epoch).inDays + 1;
 
   late final ScrollController _c;
-  late int _reported; // day index the store cursor currently points at because of us
+  late int _reported;
   Timer? _tick;
 
   AppStore get store => widget.store;
@@ -953,7 +919,6 @@ class _DayViewState extends State<DayView> {
   int _cursorIndex() => _indexOf(fromIso(store.cursor)).clamp(0, _count - 1).toInt();
 
   int _stickyIndex = 0;
-  /// Scroll-linked Y of the sticky head (0 = pinned, negative = pushed/hidden). No animated controllers.
   double _stickyY = 0;
   static const double _stickyH = _headH + _allDayH;
 
@@ -963,11 +928,9 @@ class _DayViewState extends State<DayView> {
     _reported = _cursorIndex();
     _stickyIndex = _reported;
     _c = ScrollController(initialScrollOffset: _offsetFor(_reported))..addListener(_onScroll);
-    // Keeps the "now" line on the right minute.
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
-    // Open / rebuild may already be scrolled into the day hours — show sticky immediately.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _syncStickyFromOffset();
     });
@@ -980,8 +943,6 @@ class _DayViewState extends State<DayView> {
     super.dispose();
   }
 
-  /// Where to scroll to show day [i]: its start, moved down to the hour that matters (now on
-  /// today, else the first timed task, else 8:00) when that hour is far down.
   double _offsetFor(int i) {
     final day = _dayAt(i);
     final iso = isoOf(day);
@@ -997,20 +958,16 @@ class _DayViewState extends State<DayView> {
     return i * _blockH + (inside > 0 ? inside : 0);
   }
 
-  /// Sticky position is driven only by scroll offset (open, jump, scroll) — no Animated* widgets.
   void _syncStickyFromOffset() {
     if (!_c.hasClients) return;
     final offset = _c.offset;
     final sticky = (offset / _blockH).floor().clamp(0, _count - 1).toInt();
     final start = sticky * _blockH;
     final next = (sticky + 1) * _blockH;
-    // Pinned at 0 while this day's body is under the top; pushed up by the next day head.
     var y = 0.0;
     if (offset <= start) {
-      // Day head still at or below the top — keep sticky fully above the viewport.
       y = -_stickyH;
     } else {
-      // Push out when the next day approaches (classic sticky hand-off).
       final push = next - _stickyH - offset;
       y = push < 0 ? push : 0.0;
       if (y < -_stickyH) y = -_stickyH;
@@ -1041,7 +998,6 @@ class _DayViewState extends State<DayView> {
     });
   }
 
-  /// All day items and timed tasks of [day].
   ({List<Observance> allDay, List<_Slot> slots}) _dayData(DateTime day) {
     final iso = isoOf(day);
     var items = <Observance>[];
@@ -1075,7 +1031,6 @@ class _DayViewState extends State<DayView> {
     return (allDay: allDay, slots: slots);
   }
 
-  /// Side by side columns for tasks that overlap in time.
   void _layout(List<_Slot> slots) {
     slots.sort((a, b) => a.start != b.start ? a.start.compareTo(b.start) : a.end.compareTo(b.end));
     var cluster = <_Slot>[];
@@ -1107,7 +1062,6 @@ class _DayViewState extends State<DayView> {
 
   @override
   Widget build(BuildContext context) {
-    // The cursor moved for another reason (Today button, date picker, a morph): follow it.
     final want = _cursorIndex();
     if (want != _reported) {
       _reported = want;
@@ -1138,7 +1092,6 @@ class _DayViewState extends State<DayView> {
                 child: Material(
                   elevation: _stickyY > -_stickyH + 0.5 ? 3 : 0,
                   color: Theme.of(context).colorScheme.surface,
-                  // Same UI as the day header inside the list (not a remake).
                   child: _dayHead(context, _stickyIndex),
                 ),
               ),
@@ -1150,8 +1103,6 @@ class _DayViewState extends State<DayView> {
     );
   }
 
-  /// Day header + all-day row — shared by list blocks and the sticky overlay.
-  /// Tapping anywhere on the head opens the Day tab for that date.
   Widget _dayHead(BuildContext context, int i) {
     final cs = Theme.of(context).colorScheme;
     final lang = store.lang;

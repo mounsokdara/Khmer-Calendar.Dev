@@ -5,18 +5,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// Reports a two-finger pinch (or a trackpad pinch) as a live gesture:
-/// [onStart] with the pinch centre (global), then [onUpdate] with the cumulative scale
-/// (1.0 = fingers where they started, >1 spread, <1 pinched together), then [onEnd].
-///
-/// Holding Ctrl (or Cmd) and turning the mouse wheel reports the same gesture: wheel up
-/// spreads, wheel down pinches. The wheel burst ends when the wheel has been still for a
-/// moment. A wheel burst starts with [onWheelStart] (falls back to [onStart]) so the receiver
-/// can pick a smooth transition rather than a finger-following zoom.
-///
-/// It only listens to raw pointer events, so it never competes with scrolling or swiping
-/// children in the gesture arena. While Ctrl is held, scrollables below it ignore the wheel so
-/// the lists do not scroll while the view changes.
 class PinchZoom extends StatefulWidget {
   const PinchZoom({
     super.key,
@@ -45,7 +33,6 @@ bool get _zoomKeyHeld {
       keys.contains(LogicalKeyboardKey.metaRight);
 }
 
-/// Stops scrollables from taking the wheel while the zoom key is held.
 class _ZoomKeyPhysics extends ScrollPhysics {
   const _ZoomKeyPhysics({super.parent});
 
@@ -57,10 +44,8 @@ class _ZoomKeyPhysics extends ScrollPhysics {
 }
 
 class _PinchZoomState extends State<PinchZoom> {
-  /// Wheel units that equal one step of the scale (one mouse notch is about 100 units).
   static const _wheelUnits = 200.0;
 
-  /// The wheel counts as stopped after this long without an event.
   static const _wheelIdle = Duration(milliseconds: 160);
 
   final _points = <int, Offset>{};
@@ -119,7 +104,6 @@ class _PinchZoomState extends State<PinchZoom> {
 
   void _padEnd(PointerPanZoomEndEvent e) => widget.onEnd();
 
-  /// Ctrl + wheel (desktop) arrives as a scroll signal; the web turns it into a scale signal.
   void _signal(PointerSignalEvent e) {
     if (e is PointerScrollEvent) {
       if (!_zoomKeyHeld) return;
@@ -133,7 +117,7 @@ class _PinchZoomState extends State<PinchZoom> {
   }
 
   void _wheel(Offset at, double factor) {
-    if (_active) return; // fingers are already driving the zoom
+    if (_active) return;
     if (!_wheelActive) {
       _wheelActive = true;
       _wheelScale = 1;

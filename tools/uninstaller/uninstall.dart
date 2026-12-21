@@ -1,18 +1,7 @@
-// Khmer Calendar uninstaller for Windows (uninstall.exe). Installed by the setup wizard only,
-// never part of the portable zip. No script files: PowerShell is only used in memory.
-//
-//   1. find where the data is, ask (with "Also delete my data")
-//   2. copy itself to %TEMP% and create a one-time scheduled task that runs the copy
-//   3. the copy closes the app, shows "Another app is open" while other programs hold files,
-//      then deletes the program files and the user data
-//
-//   uninstall.exe [/VERYSILENT] [/DELETEUSERDATA]
-//
-// Log: %TEMP%\khmer_calendar_uninstall.log
 import 'dart:convert';
 import 'dart:io';
 
-import 'trash.g.dart'; // made by tools/icons/generate.sh
+import 'trash.g.dart';
 
 const _appName = 'Khmer Calendar';
 const _taskName = 'KhmerCalendarUninstall';
@@ -40,7 +29,6 @@ Future<ProcessResult> _ps(String script, [Map<String, String> env = const {}]) {
   );
 }
 
-/// Shared look of every window: white page with the app icon and a heading, grey button bar.
 const _ui = r'''
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Kc -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
@@ -94,7 +82,6 @@ Future<ProcessResult> _window(String script, [Map<String, String> env = const {}
       if (_shot != null) 'KC_SHOT': _shot!,
     });
 
-/// `--preview <folder>` (CI): draw every window to a PNG; fails if one of them cannot be shown.
 Future<int> _preview(String folder) async {
   Directory(folder).createSync(recursive: true);
   final windows = <String, Future<void> Function()>{
@@ -123,7 +110,7 @@ Future<int> _preview(String folder) async {
 }
 
 Future<void> main(List<String> args) async {
-  if (args.length == 1 && args[0] == '--probe') exit(2); // CI: the exe still starts
+  if (args.length == 1 && args[0] == '--probe') exit(2);
   if (args.length == 2 && args[0] == '--preview') {
     exitCode = await _preview(args[1]);
     return;
@@ -142,8 +129,6 @@ Future<void> main(List<String> args) async {
     exitCode = 1;
   }
 }
-
-// ---------------------------------------------------------------- stage 1: ask and create the task
 
 List<String> _dataFolders(String appDir) => [
       '$appDir\\userdata',
@@ -167,7 +152,6 @@ Future<int> _prepare(List<String> args) async {
   final silent = flags.contains('/VERYSILENT') || flags.contains('/SILENT');
   final appDir = File(Platform.resolvedExecutable).parent.path;
 
-  // Installed for all users: start again with administrator rights.
   if (!_canWrite(appDir) && !flags.contains('/ELEVATED')) {
     final r = await _ps(
       r"try { $p = Start-Process -FilePath $env:KC_EXE -ArgumentList $env:KC_ARGS -Verb RunAs -Wait -PassThru -ErrorAction Stop } catch { exit 1223 }; exit $p.ExitCode",
@@ -179,7 +163,6 @@ Future<int> _prepare(List<String> args) async {
     return r.exitCode;
   }
 
-  // This folder is ours only if the app is in it or "Installed apps" points here.
   final installed = await _installLocations();
   final here = File('$appDir\\khmer_calendar.exe').existsSync();
   final ours = here || installed.any((d) => _samePath(d, appDir));
@@ -254,10 +237,9 @@ Start-ScheduledTask -TaskName $env:KC_TASK
     await Process.start(copy.path, ['--run', plan.path],
         workingDirectory: work.path, mode: ProcessStartMode.detached);
   }
-  return 0; // leave now so uninstall.exe itself can be deleted
+  return 0;
 }
 
-/// 0 = keep data, 20 = delete data, 1 = cancel.
 Future<int> _confirm(List<String> data, List<String> leftovers) async {
   final r = await _window(r'''
 if ($env:KC_LEFT) {
@@ -283,8 +265,6 @@ exit 0
   });
   return r.exitCode == 0 || r.exitCode == 20 ? r.exitCode : 1;
 }
-
-// ---------------------------------------------------------------- stage 2: close, check, delete
 
 Future<void> _remove(File planFile) async {
   final work = planFile.parent;
@@ -322,7 +302,6 @@ Future<void> _remove(File planFile) async {
     final integration = await _integration(appDir, remove: true);
     if (integration.exitCode != 0) _say('registry: ${integration.stderr}');
     _say('removed: ${_lines(integration).join(', ')}');
-    // Look again: anything still found could not be removed.
     left.addAll(_lines(await _integration(appDir, remove: false)));
     progress.set(95, 'Cleaning temporary files...');
     for (final name in ['khmer_update_dl', 'khmer_update_stage', 'khmer_calendar_fired']) {
@@ -346,7 +325,6 @@ Future<void> _remove(File planFile) async {
     }
   } finally {
     await progress.close();
-    // Remove the task, then this temporary copy once it has exited.
     await _ps(r"Unregister-ScheduledTask -TaskName $env:KC_TASK -Confirm:$false -ErrorAction SilentlyContinue",
         {'KC_TASK': _taskName});
     await _ps(
@@ -356,7 +334,6 @@ Future<void> _remove(File planFile) async {
   }
 }
 
-/// Progress bar window. It runs as its own PowerShell process and reads "percent|text" from a file.
 class _Progress {
   _Progress(this.file);
   final File file;
@@ -373,7 +350,7 @@ class _Progress {
     final process = _process;
     if (process == null) return;
     _process = null;
-    await Future<void>.delayed(const Duration(milliseconds: 600)); // let the last step be seen
+    await Future<void>.delayed(const Duration(milliseconds: 600));
     _write('close');
     await process.timeout(const Duration(seconds: 5), onTimeout: () => ProcessResult(0, 1, '', ''));
   }
@@ -381,7 +358,7 @@ class _Progress {
   void _write(String line) {
     try {
       file.writeAsStringSync(line);
-    } catch (_) {} // the window may be reading it: the next step writes again
+    } catch (_) {}
   }
 }
 
@@ -403,7 +380,6 @@ Show-Window $f 164
 exit 0
 ''', {'KC_FILE': file.path, 'KC_PID': '$pid'});
 
-/// The app keeps a hidden copy and a background helper running.
 Future<void> _closeOwnProcesses(String appDir) => _ps(r'''
 for ($i = 0; $i -lt 10; $i++) {
   $p = @(Get-Process -Name khmer_calendar, khmer-calendar-bg, update-windows -ErrorAction SilentlyContinue |
@@ -414,8 +390,6 @@ for ($i = 0; $i -lt 10; $i++) {
 }
 ''', {'KC_DIR': '$appDir\\'});
 
-/// Programs holding a file of the app or data folders (Windows Restart Manager) or running from
-/// the app folder. One "pid|name" per program.
 const _findScript = r'''
 $src = @'
 using System; using System.Collections.Generic; using System.Runtime.InteropServices;
@@ -477,7 +451,7 @@ Future<bool> _waitForOtherApps(String appDir, List<String> data, bool silent) as
     ];
     _say('open: ${found.values.join(', ')}');
     if (silent) {
-      if (round > 0) return true; // closed what it could; leftovers are logged
+      if (round > 0) return true;
       await _close(ids, false);
       continue;
     }
@@ -505,7 +479,6 @@ Future<void> _close(List<int> ids, bool admin) async {
   await Future<void>.delayed(const Duration(seconds: 1));
 }
 
-/// 0 = try again, 2 = force close, 3 = force close as admin, anything else = cancel.
 Future<int> _askAnotherApp(String names, bool canForce) async {
   final r = await _window(r'''
 $f = New-Window 'Another app is open' "These apps are using Khmer Calendar files:`r`n`r`n$env:KC_NAMES`r`n`r`nClose them, then click Try again. Force close loses unsaved work."
@@ -544,7 +517,6 @@ void _removeIfEmpty(Directory d) {
   } catch (_) {}
 }
 
-/// Deletes only what belongs to the app, so other files in a shared install folder survive.
 Future<void> _deleteProgram(String appDir, List<String> left, _Progress progress) async {
   const own = {
     'khmer_calendar.exe', 'khmer-calendar-bg.exe', 'update-windows.exe', 'uninstall.exe',
@@ -553,7 +525,6 @@ Future<void> _deleteProgram(String appDir, List<String> left, _Progress progress
   };
   final dir = Directory(appDir);
   final entries = dir.listSync(followLinks: false)
-    // The main program goes last, so a half-finished uninstall can be run again.
     ..sort((a, b) => a.path.endsWith('khmer_calendar.exe') ? 1 : (b.path.endsWith('khmer_calendar.exe') ? -1 : 0));
   for (var i = 0; i < entries.length; i++) {
     final e = entries[i];
@@ -577,15 +548,12 @@ bool _samePath(String a, String b) {
 List<String> _lines(ProcessResult r) =>
     '${r.stdout}'.split(RegExp(r'[\r\n]+')).map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
 
-/// Folders that "Installed apps" says the app is in.
 Future<List<String>> _installLocations() async => _lines(await _ps(r'''
 foreach ($hive in 'HKCU:', 'HKLM:') {
   (Get-ItemProperty -Path "$hive\$env:KC_KEY" -ErrorAction SilentlyContinue).InstallLocation
 }
 ''', {'KC_KEY': _uninstallKey}));
 
-/// Everything the app and its setup leave outside the program folder: shortcuts and registry
-/// entries. Prints one line per item found, and deletes it when [remove] is true.
 Future<ProcessResult> _integration(String appDir, {required bool remove}) => _ps(r'''
 $dir = $env:KC_DIR
 function Found($name, $delete) { $name; if ($env:KC_REMOVE -eq '1') { & $delete } }

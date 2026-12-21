@@ -208,7 +208,6 @@ class AboutPage extends StatelessWidget {
                           label: 'GitHub',
                           onTap: () => open(appSourceUrl),
                         ),
-                        // F-Droid builds (--dart-define=FDROID=true) update through F-Droid, not GitHub.
                         if (!isFdroid)
                           QuickAction(
                             icon: Icons.system_update_outlined,
@@ -272,7 +271,6 @@ class AboutPage extends StatelessWidget {
 
 Future<void> _checkForUpdate(BuildContext context, Lang lang) async {
   if (!context.mounted) return;
-  // Android / desktop: download + install the package for the version.txt tag inside the app, no browser.
   if (inAppUpdateSupported) return runInAppUpdateCheck(context, lang);
   showDialog<void>(
     context: context,

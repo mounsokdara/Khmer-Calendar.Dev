@@ -4,11 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 
-/**
- * Shown by the launcher when a Today widget is added (and again from the widget's
- * "Reconfigure" option on Android 12+). Hosts the Flutter config screen at /widget-config.
- * The result stays CANCELED until the screen saves, so backing out adds nothing.
- */
 class TodayConfigActivity : MainActivity() {
     private fun widgetId(): Int =
         intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)

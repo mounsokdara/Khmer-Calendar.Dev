@@ -150,7 +150,6 @@ const _monthsKm = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេ
 const _khmerDigits = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩'];
 
 const _epoch = 1900;
-// The Khmer year starts are anchored at 1 Jan of _epoch and counted forwards and backwards from there.
 const _minYear = 1;
 const _epochMonth = 2;
 const _epochDay = 1;
@@ -175,9 +174,6 @@ final _yearTableCache = <int, List<_LunarSlot>>{};
 
 int _mod(int e, int t) => (e % t + t) % t;
 
-/// The calendar now spans years 1 to 9999, so a cache keyed by day or year must not grow without
-/// limit while the events list or a year picker walks through thousands of years. When a cache is
-/// full it is emptied and refilled on demand (every entry is cheap to compute again).
 void _capCache(Map<Object?, Object?> cache, int max) {
   if (cache.length >= max) cache.clear();
 }
@@ -190,7 +186,6 @@ bool _onOrAfter(DateTime e, DateTime t) => !_dateOnly(e).isBefore(_dateOnly(t));
 
 int _jsWeekday(DateTime d) => d.weekday % 7;
 
-/// The year as 4 digits, like every other date text here (year 5 is 0005). A year left unpadded never matches a date lookup.
 String _yearText(int year) => year.toString().padLeft(4, '0');
 
 String toIso(DateTime e) {
@@ -238,8 +233,6 @@ String khmerNum(Object v) {
 
 int _wc(int e) => 800 - _mod(e * 292207 + 373, 800);
 
-/// Position of the true sun, in angsar (a thirtieth of a sign), on day number [sotin] of the
-/// Chhankitek solar count (Surya Siddhanta) for Javanese year [jsYear].
 int _sunAngsar(int jsYear, int sotin) {
   final reasey = (800 * sotin + _wc(jsYear - 1)) ~/ 24350;
   final rest = (800 * sotin + _wc(jsYear - 1)) % 24350;
@@ -280,8 +273,6 @@ int _sunAngsar(int jsYear, int sotin) {
   return (inauguration % 1800) ~/ 60;
 }
 
-/// 2 when Khmer New Year lasts four days (two Vanabat days), 1 when it lasts three: it is four
-/// when the sun reaches the start of Aries (angsar 0) on the first of the four candidate days.
 int _newYearLengthHint(int e) {
   final jsYear = e - 638;
   final first = _wc(jsYear - 1) <= 207 ? 363 : 362;
@@ -318,11 +309,6 @@ int _cwCompute(int e) {
   return 0;
 }
 
-// The leap-month rule above follows the sidereal year (365.25875 days), so on its own the Khmer
-// months slide against the seasons by about one day every 62 years: by year 9999 Khmer New Year
-// would land in August. Inside the years the rule is meant for it is used as it is. Outside them
-// the leap month is placed so the start of each Khmer year stays at the same distance from 1 January
-// as it is across those years, which keeps every month and festival in its own season.
 const _tableFirstYear = 1800;
 const _tableLastYear = 2200;
 int? _startOffsetCache;
@@ -387,15 +373,8 @@ int _monthLength(int e, int t) {
 
 int _dayOfYear(DateTime e) => DateTime.utc(e.year, e.month, e.day).difference(DateTime.utc(e.year, 1, 1)).inDays;
 
-/// Day number of 1 Jan of [year] in the Gregorian calendar (1 Jan of year 1 is 0).
 int _jan1(int year) => 365 * (year - 1) + (year - 1) ~/ 4 - (year - 1) ~/ 100 + (year - 1) ~/ 400;
 
-/// Day number of the first day of the Khmer year [year] (the 1st of the first month).
-///
-/// Every Khmer year has its own length (354, 355 or 384 days), so the starts are counted from the
-/// one known date at [_epoch]. The Khmer year and the Gregorian year are tracked apart: early in a
-/// Gregorian year the date can still belong to the previous Khmer year, and that must not change
-/// the month names and lengths. Works for every year in the calendar range.
 int _lunarYearStart(int year) {
   final hit = _lunarYearStarts[year];
   if (hit != null) return hit;
@@ -428,7 +407,6 @@ int _lunarYearStart(int year) {
   return _lunarYearStarts[year]!;
 }
 
-/// The Khmer year, month and day of the day number [day]. [hint] is a Khmer year close to it.
 ({int year, int month, int day}) _lunarAt(int day, int hint) {
   var year = hint;
   while (_lunarYearStart(year) > day) {
@@ -448,10 +426,6 @@ int _lunarYearStart(int year) {
 
 typedef _LunarSlot = ({String name, int day, int length});
 
-/// One entry per day of the Gregorian [year] (index = day of year, 0-based):
-/// the Khmer month name, day-in-month and month length. Built once per year so a
-/// date lookup is O(1) instead of walking up to 365 days with repeated
-/// leap-year maths on every call.
 List<_LunarSlot> _yearTable(int year) {
   final hit = _yearTableCache[year];
   if (hit != null) return hit;
@@ -490,11 +464,6 @@ List<_LunarSlot> _yearTable(int year) {
   );
 }
 
-// The Khmer year is sidereal (365.25875 d) so its new year drifts against the Gregorian
-// calendar. A month + day label repeats about every 354 days, so it can occur twice inside
-// one Gregorian year; take the occurrence closest to where it falls in the modern era,
-// shifted by the estimated drift. For 1900-2100 this is the same date the old fixed
-// April 10 - June 15 window gave.
 int _driftDays(int year) => ((year.clamp(_tableFirstYear, _tableLastYear) - 2000) * 0.01625).round();
 
 DateTime _locate(int year, String khmerMonth, int monthDay) {
@@ -530,8 +499,6 @@ DateTime _locate(int year, String khmerMonth, int monthDay) {
   final hit = _newYearCache[e];
   if (hit != null) return (gregorianStartDate: _dateOnly(hit.gregorianStartDate), totalDays: hit.totalDays);
   final n = _newYearLengthHint(e);
-  // Khmer New Year is the day the sun enters Aries, a solar date. Inside the years the Khmer
-  // date rule is meant for, it is found from that rule; outside them it stays on 13 April.
   final inTable = e >= _tableFirstYear && e <= _tableLastYear;
   final start = inTable
       ? _addDays(_locate(e, _newYearAnchor(e).khmerMonth, _newYearAnchor(e).monthDay), -(n + 1))
@@ -724,7 +691,6 @@ void _applyChineseHolidays(List<Holiday> list, DateTime gregorian, String iso) {
   );
 }
 
-/// The calendar day (in China, where these festivals are fixed) on which the sun reaches [degrees].
 DateTime _solarTermDate(int year, double degrees) {
   final day = solarTermDay(year, degrees, chinaOffsetHours(year));
   final date = DateTime.utc(1970, 1, 1).add(Duration(days: day));
@@ -754,7 +720,6 @@ List<Holiday> _movableInternational(int e) {
 
 List<Holiday> _solarTraditional(int e) {
   final winter = _solarTermDate(e, 270);
-  // The sun rises over the central tower of Angkor Wat on the day of the equinox in Cambodia.
   final spring = seasonDate(e, 0, cambodiaOffsetHours);
   final autumn = seasonDate(e, 2, cambodiaOffsetHours);
   return [
@@ -859,11 +824,6 @@ List<Holiday> _fixedHolidays(int e) => [
       ..._solarTraditional(e),
     ];
 
-// What the government calendar counted as a public holiday has changed over the years, and the
-// events of a recent person or place cannot be listed before they existed. Sources: sub-decree
-// 112 of 2 August 2019 (from 2020 Meak Bochea, 20 May, 1 June, 23 October and 10 December stopped
-// being public holidays and the King's birthday went from three days to one) and the sub-decrees
-// for 2024 to 2027 (Peace Day on 29 December became a public holiday in 2024).
 const _firstYearOf = <String, int>{
   'Victory over Genocide Day': 1979,
   'Constitution Day': 1993,

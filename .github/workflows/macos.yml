@@ -26,8 +26,6 @@ jobs:
       - run: flutter build macos --release
         working-directory: khmer_calendar
       - name: Put the full version.txt name into Info.plist
-        # pubspec.yaml (and so Flutter's FLUTTER_BUILD_NAME) only holds three parts; version.txt is
-        # the single source of truth and can have any number of dots, same as Android and Windows.
         run: |
           APP=$(find khmer_calendar/build/macos -name "*.app" | head -1)
           NAME=$(sed -n 's/^versionName=//p' version.txt | head -1 | tr -d '\r')
@@ -38,10 +36,8 @@ jobs:
         run: |
           APP=$(find khmer_calendar/build/macos -name "*.app" | head -1)
           MACOS_DIR="$APP/Contents/MacOS"
-          # Shell script works on arm64 and x86_64 (dart compile exe is host-arch only).
           cp tools/background/khmer-calendar-bg-macos.sh "$MACOS_DIR/khmer-calendar-bg"
           chmod +x "$MACOS_DIR/khmer-calendar-bg"
-          # version.txt (full version name) next to the resources: the updater reads it.
           cp version.txt "$APP/Contents/Resources/version.txt"
       - name: Keep the universal app
         run: |

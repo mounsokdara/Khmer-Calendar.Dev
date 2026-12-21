@@ -62,7 +62,6 @@ class DayDigest {
 
 String _khmerDigits(String s) => s.replaceAllMapped(RegExp(r'[0-9]'), (m) => '០១២៣៤៥៦៧៨៩'[int.parse(m[0]!)]);
 
-/// "3:00 PM" or "៣:០០ រសៀល".
 String _digestTime(String hhmm, Lang lang) {
   if (lang == Lang.en) return formatTime12(hhmm);
   final hour = int.tryParse(hhmm.split(':').first) ?? 0;
@@ -78,14 +77,12 @@ String _digestTime(String hhmm, Lang lang) {
   return '${_khmerDigits(formatTime12(hhmm).split(' ').first)} $part';
 }
 
-/// "14 Dec, 2026" or "១៤ ធ្នូ ២០២៦".
 String _digestDate(DateTime day, Lang lang) {
   final month = monthsOf(lang)[day.month - 1];
   if (lang == Lang.en) return '${day.day} ${month.substring(0, 3)}, ${day.year}';
   return _khmerDigits('${day.day} $month ${day.year}');
 }
 
-/// Lunar day, e.g. "15 Kadek", "4 Kert Kadek" or "១៥កើត".
 String _lunarShort(DateTime day, Lang lang) {
   final info = lunarOf(day);
   if (lang != Lang.en) return '${info.moonDayKhmer}${info.moonStatus}';
@@ -95,9 +92,6 @@ String _lunarShort(DateTime day, Lang lang) {
   return short.replaceFirst('waxing', 'Kert').replaceFirst('waning', 'Roach');
 }
 
-/// Notification text shared by every reminder.
-/// Title is the first detail line (the event line, or the Sil line when there is no event).
-/// Body: the rest, ending with "<Weekday> <date>, <lunar day>". No generic "Today" title.
 DayDigest _digestOf(
   Lang lang,
   DateTime day, {
@@ -128,8 +122,6 @@ DayDigest _digestOf(
   return DayDigest(lines.first, lines.skip(1).join('\n'));
 }
 
-/// Text for the "today" and "tomorrow" notifications.
-/// Returns null when the day has nothing to report.
 DayDigest? dayDigest(
   AppStore store,
   DateTime day, {
@@ -163,7 +155,6 @@ DayDigest? dayDigest(
   return _digestOf(lang, day, tomorrow: tomorrow, names: names, clock: soleClock, sil: sil, lunar: lunar);
 }
 
-/// "Pchum Ben (Holiday)". Public holidays get "Holiday", the others their own type.
 String _holidayName(String name, HolidayType type, Lang lang) {
   final tag = type == HolidayType.public ? t(lang, 'digestHoliday') : holidayTypeLabel(type, lang);
   return '$name ($tag)';
@@ -185,7 +176,6 @@ class DailyReminder extends ReminderKind {
     for (var i = 0; i <= 45; i++) {
       final day = addDays(first, i);
       final when = DateTime(day.year, day.month, day.day, 7);
-      // Windows / Linux: if the PC was off or asleep at 7:00, still show today's digest once.
       if (!when.isAfter(now) && !(_desktopCatchUp && i == 0)) continue;
       final d = dayDigest(store, when, tomorrow: false);
       if (d == null) continue;
@@ -211,8 +201,6 @@ class SilReminder extends ReminderKind {
     for (final iso in upcomingSilDates()) {
       final d = fromIso(iso);
       final when = DateTime(d.year, d.month, d.day, 7);
-      // Future sil days always.
-      // Desktop: also catch up today's sil if we missed 7:00 (PC was off).
       final sameDay = when.year == now.year &&
           when.month == now.month &&
           when.day == now.day;
@@ -407,15 +395,12 @@ ReminderShot? _taskShot(
     minute = int.tryParse(p.length > 1 ? p[1] : '0') ?? 0;
   }
   final when = DateTime(day.year, day.month, day.day, hour, minute);
-  // Future always. Desktop: allow up to 2h late so a missed task still toasts
-  // when the app / bg helper comes back.
   if (!when.isAfter(now)) {
     if (!_desktopCatchUp) return null;
     if (now.difference(when) > const Duration(hours: 2)) return null;
   }
   final time = '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
   final notes = (e.notes ?? '').trim();
-  // A reminder set before the task day reads "Tomorrow's event ..." or names the date.
   final target = eventDay ?? day;
   final gap = DateTime(target.year, target.month, target.day).difference(DateTime(day.year, day.month, day.day)).inDays;
   final tomorrow = gap == 1;
@@ -458,16 +443,12 @@ final _typeCache = <String, List<Map<String, String>>>{};
 
 String _silKeyOf(DateTime now, int endYear) => '${isoOf(DateTime(now.year, now.month, now.day))}|$endYear';
 
-/// Runs in a background isolate: the first (cold) computation walks ~2 years of lunar days and
-/// holiday tables, which freezes the UI if done on the main isolate.
 Map<String, Object> _notifyListsIsolate(int _) => {
       'sil': upcomingSilDates(),
       'pub': upcomingHolidays(HolidayType.public),
       'others': upcomingOtherHolidays(),
     };
 
-/// Fills the caches used by [upcomingSilDates], [upcomingHolidays] and [upcomingOtherHolidays]
-/// with lists that were computed in another isolate.
 void seedNotifyListsFrom(Map<dynamic, dynamic> raw) {
   final now = DateTime.now();
   final sil = raw['sil'];
@@ -504,14 +485,12 @@ Future<void> _loadNotifyLists() async {
   } catch (_) {}
 }
 
-/// Makes sure the upcoming-holiday caches are warm without blocking the UI thread.
 Future<void> ensureNotifyLists() {
   if (_notifyListsWarm()) return Future<void>.value();
   return _notifyListsFuture ??= _loadNotifyLists().whenComplete(() => _notifyListsFuture = null);
 }
 
 void warmNotifyLists() {
-  // On Android the widget sync computes and seeds these lists in the background already.
   if (androidNativeAlarms) return;
   Future<void>.delayed(const Duration(milliseconds: 300), () {
     ensureNotifyLists();

@@ -19,7 +19,6 @@ Future<String?> cacheUrl(String url, String name) async {
   }
 }
 
-/// Path of an already cached file, or null when it has not been downloaded yet.
 Future<String?> cachedPath(String name) async {
   try {
     final dir = await getApplicationSupportDirectory();

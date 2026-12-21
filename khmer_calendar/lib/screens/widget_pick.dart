@@ -7,9 +7,6 @@ import '../widgets/wheel_picker.dart';
 
 const _channel = MethodChannel('khmer.permissions');
 
-/// Floating month/year picker opened from the month widget (a transparent, non-launchable
-/// Android activity). Shows the app's scroll picker over the home screen, tells the widget which
-/// month was chosen, then closes itself.
 class WidgetPickPage extends StatefulWidget {
   const WidgetPickPage({
     super.key,
@@ -64,7 +61,6 @@ class _WidgetPickPageState extends State<WidgetPickPage> {
           'year': picked.year,
           'month': picked.month,
         });
-        // Load marks/month-info for the year we just set, not the whole calendar range.
         invalidateHomeWidgetCache();
         await syncHomeWidget(widget.store);
       } catch (_) {}

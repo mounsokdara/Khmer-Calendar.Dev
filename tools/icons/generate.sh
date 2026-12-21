@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Regenerates tools/icons/{update,bg}.{png,ico} and uninstall.ico from the app icon (icon-512.png) and the badges in svg/.
-# Works on any machine/CI runner: uses Pillow and resvg if present, else installs them in a throwaway venv.
 set -euo pipefail
 cd "$(dirname "$0")"
 PY=$(command -v python3 || command -v python)

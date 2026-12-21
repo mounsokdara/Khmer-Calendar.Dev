@@ -74,7 +74,6 @@ Future<void> openBrowserInstall(BuildContext context, {required AppStore store, 
   );
 }
 
-/// iPhone / iPad have no install prompt: the only way is Share > Add to Home Screen in Safari.
 Future<void> _showIosInstall(BuildContext context, {required AppStore store, required Lang lang}) {
   return showDialog<void>(
     context: context,

@@ -20,8 +20,6 @@ bool HasAutostartArg(const std::vector<std::string>& args) {
   return false;
 }
 
-// One background instance at a time. A second --autostart exits immediately.
-// A normal (UI) launch can still start; the mutex is only for background.
 HANDLE g_bg_mutex = nullptr;
 
 bool AcquireBackgroundMutex() {
@@ -45,11 +43,10 @@ void ReleaseBackgroundMutex() {
   }
 }
 
-}  // namespace
+}
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
-  // Background service must never attach a console.
   const std::vector<std::string> early_args = GetCommandLineArguments();
   const bool background_early = HasAutostartArg(early_args);
   if (!background_early) {
@@ -68,8 +65,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   if (background) {
 #ifdef PROCESS_POWER_THROTTLING_CURRENT_VERSION
-    // Windows 11 efficiency mode throttles hidden processes and delays timers;
-    // opt out so reminders fire on time.
     PROCESS_POWER_THROTTLING_STATE throttle = {};
     throttle.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
     throttle.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
@@ -78,7 +73,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                             &throttle, sizeof(throttle));
 #endif
     if (!AcquireBackgroundMutex()) {
-      // Already running as background service — do not start a second copy.
       ::CoUninitialize();
       return EXIT_SUCCESS;
     }
@@ -89,15 +83,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   window.SetBackgroundMode(background);
   Win32Window::Point origin(10, 10);
-  // Background: tiny size so the Flutter engine has an HWND but the process
-  // stays invisible.
   Win32Window::Size size(background ? 1 : 1280, background ? 1 : 720);
   if (!window.Create(L"Khmer Calendar", origin, size)) {
     ReleaseBackgroundMutex();
     ::CoUninitialize();
     return EXIT_FAILURE;
   }
-  // Background service must not quit when the hidden window is destroyed.
   window.SetQuitOnClose(!background);
 
   ::MSG msg;
@@ -106,8 +97,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
-  // Only release the mutex when we truly exit. In background mode the message
-  // loop should only end on process termination / explicit disable.
   ReleaseBackgroundMutex();
   ::CoUninitialize();
   return EXIT_SUCCESS;

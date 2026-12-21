@@ -59,7 +59,6 @@ class MonthWidgetProvider : AppWidgetProvider() {
 
         fun shownOf(context: Context, widgetId: Int): Pair<Int, Int> = shown(context, widgetId)
 
-        /** Used by [MonthPickActivity]: jump this widget to [year]/[month] and redraw it. */
         fun setShown(context: Context, widgetId: Int, year: Int, month: Int) {
             if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
             WidgetStore.prefs(context).edit()

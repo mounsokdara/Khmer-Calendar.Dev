@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Writes the offline service worker (offline.js + flutter_service_worker.js)
-// into a built Flutter web directory, with a fresh cache name and the full
-// precache file list. Used by scripts/flutter-build.mjs and tools/cf-build.sh.
 import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";

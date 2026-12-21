@@ -1,10 +1,3 @@
-# Check the finished Windows zip the way a clean PC would see it, and report it as
-# GitHub annotations (::notice::) + the job summary.
-#
-# Usage: ./verify-windows.ps1 -Zip KhmerCalendar-windows.zip -Exe khmer_calendar.exe
-#
-# Fails if: a Visual C++ runtime DLL is missing, or the exe still shows the default
-# Flutter icon (blue) instead of the app icon.
 param(
   [Parameter(Mandatory = $true)][string]$Zip,
   [string]$Exe = 'khmer_calendar.exe'
@@ -25,8 +18,6 @@ foreach ($need in $Exe, 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll'
   if ($names -notcontains $need) { $problems += "missing in zip: $need" }
 }
 
-# Icon: render the exe's icon and look at its colours. App icon = red/green calendar,
-# Flutter default = light-blue. Compare average red vs blue of the opaque pixels.
 $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Join-Path $tmp $Exe))
 $bmp = $icon.ToBitmap()
 $r = 0; $b = 0; $n = 0

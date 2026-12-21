@@ -40,8 +40,6 @@ Future<void> _message(BuildContext context, Lang lang, String title, String body
   );
 }
 
-/// "Check for updates": finds the release tag that matches version.txt, downloads the package for this
-/// device inside the app and opens the system installer / desktop updater. No browser required.
 Future<void> runInAppUpdateCheck(BuildContext context, Lang lang) async {
   if (NetStatus.isOffline) {
     await _message(context, lang, _s(lang, 'ពិនិត្យកំណែថ្មី', 'Check for updates'), t(lang, 'downloadOffline'));
@@ -212,7 +210,6 @@ Future<void> _downloadAndInstall(BuildContext context, Lang lang, UpdateBuild bu
 }
 
 Future<void> _install(BuildContext context, Lang lang, String path, UpdateBuild build, {bool offerAdmin = false}) async {
-  // Another copy of the app keeps the files locked and would make the update fail. Say so first.
   if (updateRestartsApp) {
     final others = await otherAppInstances();
     if (!context.mounted) return;
@@ -244,7 +241,6 @@ Future<void> _install(BuildContext context, Lang lang, String path, UpdateBuild 
       if (choice == 'force') await forceCloseInstances(others);
       if (choice == 'admin') await forceCloseInstances(others, admin: true);
       if (!context.mounted) return;
-      // Check again: Retry, or after a force close. If a normal force close did not work, offer admin rights next.
       await _install(context, lang, path, build, offerAdmin: choice == 'force' || offerAdmin);
       return;
     }
@@ -321,8 +317,6 @@ Future<void> _install(BuildContext context, Lang lang, String path, UpdateBuild 
   );
 }
 
-/// Called once after start. If the desktop updater could not finish (for example because another
-/// program was using the app files), tell the user what happened and what to do.
 Future<void> showPendingUpdateFailure(BuildContext context, Lang lang) async {
   final failure = await takeUpdateFailure();
   if (failure == null || !context.mounted) return;

@@ -12,7 +12,6 @@ import '../weather.dart';
 
 const _channel = MethodChannel('khmer.permissions');
 
-/// Same defaults as TodayConfig.kt. Keep the two in sync.
 Map<String, dynamic> todayConfigDefaults() => <String, dynamic>{
       'order': <String>['date', 'clock', 'weather', 'events'],
       'clock': <String, dynamic>{'on': false, 'h24': false, 'seconds': false, 'ampm': true},
@@ -40,16 +39,12 @@ Map<String, dynamic> todayConfigDefaults() => <String, dynamic>{
       'look': <String, dynamic>{'opacity': 100, 'size': 1, 'align': 'start', 'title': true, 'tap': 'today'},
     };
 
-/// Config screen of the Today widget. Opened by the launcher (through TodayConfigActivity) when the
-/// widget is added or reconfigured. Saving hands the JSON to Android, which redraws the widget and
-/// finishes the activity with RESULT_OK.
 class WidgetConfigPage extends StatefulWidget {
   const WidgetConfigPage({super.key, required this.store, required this.widgetId, this.pinOnSave = false});
 
   final AppStore store;
   final int widgetId;
 
-  /// Opened from inside the app to add a new widget: Save returns the settings to the caller.
   final bool pinOnSave;
 
   @override
@@ -146,7 +141,6 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
       return;
     }
     setState(() => saving = true);
-    // Make sure the widget has fresh date and event data before the first draw.
     try {
       await syncHomeWidget(widget.store);
     } catch (_) {}
@@ -505,7 +499,6 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
   }
 }
 
-/// Live preview that follows the same rules as TodayWidgetProvider.kt.
 class _Preview extends StatelessWidget {
   const _Preview({required this.store, required this.cfg, required this.items});
 

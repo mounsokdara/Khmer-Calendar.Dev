@@ -1,16 +1,3 @@
-// Khmer Calendar — background service launcher.
-//
-// Built as a small standalone executable next to the main app:
-//   Windows: khmer-calendar-bg.exe
-//   Linux:   khmer-calendar-bg
-//   macOS:   khmer-calendar-bg
-//
-// Registered for login/startup instead of the UI binary so boot only
-// starts a background task (never a window).
-//
-// Usage: khmer-calendar-bg
-//        khmer-calendar-bg --app-dir /path/to/app/folder
-
 import 'dart:io';
 
 const _lockName = 'khmer-calendar-bg.lock';
@@ -36,8 +23,6 @@ Future<void> main(List<String> args) async {
   _say(log, 'starting headless: $mainExe --autostart');
 
   try {
-    // Must be awaited: Process.start is asynchronous, and exiting right after
-    // calling it can end this launcher before the headless app is created.
     final started = await Process.start(
       mainExe,
       const ['--autostart'],
@@ -51,7 +36,6 @@ Future<void> main(List<String> args) async {
     exit(1);
   }
 
-  // Launcher exits; the headless Flutter process is the long-running service.
   exit(0);
 }
 
@@ -69,7 +53,6 @@ void _say(File log, String msg) {
   } catch (_) {}
 }
 
-// Held for the life of the process so the OS lock is not released early.
 RandomAccessFile? _winLock;
 
 bool _acquireLock(File log) {
@@ -77,9 +60,6 @@ bool _acquireLock(File log) {
       '${Directory.systemTemp.path}${Platform.pathSeparator}$_lockName';
   final lock = File(lockPath);
   if (Platform.isWindows) {
-    // This exe runs as a GUI-subsystem (windowless) process, so spawning
-    // console tools like `tasklist` would flash a cmd window. Use a
-    // non-blocking OS file lock instead.
     try {
       _winLock = lock.openSync(mode: FileMode.append);
       _winLock!.lockSync(FileLock.exclusive);

@@ -43,14 +43,8 @@ class _ShellBody extends StatefulWidget {
 }
 
 class _ShellBodyState extends State<_ShellBody> {
-  // The snackbar host and the page inside it sit in a different spot of the tree
-  // for the wide (rail) and narrow (bottom bar) layouts. A GlobalKey lets Flutter
-  // move the same state across a rotate/resize instead of recreating it, which
-  // used to wipe the visible snackbar (and reset the page) every time the window
-  // crossed the breakpoint.
   final _hostKey = GlobalKey();
 
-  // Checked once per launch: did the desktop updater fail last time (e.g. files in use)?
   static bool _updateReportChecked = false;
 
   @override
@@ -83,7 +77,6 @@ class _ShellBodyState extends State<_ShellBody> {
     }
 
     if (wide) {
-      // Titles stay under the icons; the rail scrolls if a very short window can't fit all five.
       return Scaffold(
         body: SafeArea(
           child: Row(

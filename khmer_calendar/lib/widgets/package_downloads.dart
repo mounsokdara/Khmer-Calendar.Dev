@@ -9,7 +9,6 @@ import '../theme.dart' show appVersion;
 import 'os_logo.dart';
 import 'segmented_list.dart';
 
-/// One downloadable file of a release (the file names match the Release workflow).
 class Pack {
   const Pack(this.os, this.file, this.titleKm, this.titleEn, this.descKm, this.descEn);
   final String os;
@@ -54,8 +53,6 @@ String _osName(String os, Lang lang) => switch (os) {
       _ => lang == Lang.km ? 'កូដប្រភព' : 'Source code',
     };
 
-/// The package that fits the device the app is running on (null where there is none, e.g. iOS).
-/// On the web only the operating system is known, so the arch-neutral file is chosen.
 Pack? recommendedPack() {
   final arch = kIsWeb ? null : deviceArch();
   final String? file = switch (defaultTargetPlatform) {
@@ -72,8 +69,6 @@ Pack? recommendedPack() {
   return null;
 }
 
-/// Download list: a card for this device first, then every package grouped by operating system.
-/// [compact] (used inside the setup steps) starts with only the recommended card and a button to show the rest.
 class PackageDownloads extends StatefulWidget {
   const PackageDownloads({super.key, required this.lang, this.online = true, this.compact = false});
   final Lang lang;

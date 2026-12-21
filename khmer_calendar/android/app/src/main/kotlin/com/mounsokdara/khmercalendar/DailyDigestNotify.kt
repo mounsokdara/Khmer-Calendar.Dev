@@ -32,7 +32,6 @@ class DailyNotifyReceiver : BroadcastReceiver() {
         if (!NotifyKit.dailyOn(context)) {
             DailyDigestNotify.cancel(context)
         } else {
-            // The notification itself comes from DayShots; this alarm refreshes the widgets.
             DailyDigestNotify.schedule(context)
         }
         TodayWidgetProvider.refreshAll(context)

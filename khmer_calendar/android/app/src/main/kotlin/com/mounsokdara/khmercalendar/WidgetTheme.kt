@@ -7,11 +7,6 @@ import android.os.Build
 import android.widget.RemoteViews
 import org.json.JSONObject
 
-/**
- * Material 3 colours for the calendar widgets. The app pushes its own light and dark colour
- * schemes plus its theme mode; on Android 14+ the widget switches light/dark by itself when the
- * app follows the system, earlier versions pick the right set each time the widget is drawn.
- */
 object WidgetTheme {
     class Tones(
         val surface: Int,

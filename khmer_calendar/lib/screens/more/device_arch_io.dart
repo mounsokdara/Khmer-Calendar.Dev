@@ -1,6 +1,5 @@
 import 'dart:ffi' show Abi;
 
-/// CPU architecture of the running app: 'arm32', 'arm64' or 'x64' (null when unknown).
 String? deviceArch() {
   final a = Abi.current();
   if (a == Abi.androidArm || a == Abi.linuxArm) return 'arm32';

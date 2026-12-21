@@ -1,6 +1,5 @@
 import 'dart:js_interop';
 
-// Implemented in web/index.html (window.__khmerStorage). Both resolve to the byte count as a string.
 @JS('__khmerStorage.cacheBytes')
 external JSPromise<JSAny?> _cacheBytes();
 
@@ -16,7 +15,6 @@ int _parse(JSAny? v) {
   }
 }
 
-/// Size of everything the browser cached for this site (service worker Cache Storage).
 Future<int> cacheBytes() async {
   try {
     return _parse(await _cacheBytes().toDart);
@@ -25,7 +23,6 @@ Future<int> cacheBytes() async {
   }
 }
 
-/// Deletes the Cache Storage entries. Settings and reminders live in localStorage and are not touched.
 Future<int> clearCacheFiles() async {
   try {
     return _parse(await _clearCache().toDart);
@@ -34,5 +31,4 @@ Future<int> clearCacheFiles() async {
   }
 }
 
-/// On the web the custom sound is kept in localStorage, which the data size already counts.
 Future<int> userFilesBytes() async => 0;

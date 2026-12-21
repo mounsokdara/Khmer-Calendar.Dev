@@ -7,8 +7,6 @@ import '../store.dart';
 import '../theme.dart';
 import 'sheet_kit.dart';
 
-/// Centers [child] and caps width with [contentMaxWidth] (theme).
-/// Put inside a full-width scroll view so side gutters still receive scrolls.
 class ContentWidth extends StatelessWidget {
   const ContentWidth({super.key, required this.child, this.maxWidth});
   final Widget child;

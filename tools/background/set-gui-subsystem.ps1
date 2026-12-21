@@ -1,6 +1,3 @@
-# Flips a Windows exe from the console subsystem to the GUI subsystem so it
-# starts with no console window (no cmd popup). `dart compile exe` always
-# produces a console exe, so run this right after compiling khmer-calendar-bg.exe.
 param([Parameter(Mandatory = $true)][string]$Exe)
 
 $ErrorActionPreference = 'Stop'
@@ -16,8 +13,6 @@ try {
   $fs.Seek($peOffset, 'Begin') | Out-Null
   if ($br.ReadUInt32() -ne 0x00004550) { throw "Not a PE file: $path" }
 
-  # PE signature (4) + COFF header (20) + 68 bytes into the optional header.
-  # The Subsystem field sits at the same offset for PE32 and PE32+.
   $subsystemPos = $peOffset + 4 + 20 + 68
   $fs.Seek($subsystemPos, 'Begin') | Out-Null
   $old = $br.ReadUInt16()

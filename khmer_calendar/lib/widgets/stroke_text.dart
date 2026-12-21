@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Text with a thin contrasting outline so day numbers and labels stay readable on any
-/// highlight, selection or custom background. Same parameters as [Text].
 class StrokeText extends StatelessWidget {
   const StrokeText(
     this.data, {
@@ -12,8 +10,6 @@ class StrokeText extends StatelessWidget {
     this.overflow,
   });
 
-  /// Switched from the app root whenever the setting changes; every [StrokeText] listens, so the
-  /// change shows immediately without reopening the app.
   static final ValueNotifier<bool> enabledNotifier = ValueNotifier<bool>(true);
   static bool get enabled => enabledNotifier.value;
   static set enabled(bool v) => enabledNotifier.value = v;

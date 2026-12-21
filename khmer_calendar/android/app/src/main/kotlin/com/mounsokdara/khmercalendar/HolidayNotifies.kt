@@ -8,7 +8,6 @@ import org.json.JSONObject
 
 private const val RELIGIOUS_BLUE = 0xFF1E88E5.toInt()
 
-/** Holidays listed by Flutter from holidaysOfYear / observances — not a hardcoded subset. */
 private fun listedHolidays(context: Context, listKey: String): List<Pair<String, JSONObject>> {
     val raw = WidgetStore.prefs(context).getString(listKey, "[]") ?: return emptyList()
     return try {
@@ -74,7 +73,6 @@ object PublicHolidayNotify {
         NotifyKit.cancelNote(context, NotifyKit.PUBLIC_ID)
     }
 
-    /** The sentence notification comes from DayShots; nothing is posted here anymore. */
     fun show(context: Context, iso: String = WidgetStore.todayIso()) {}
 }
 
@@ -127,7 +125,6 @@ object ReligiousHolidayNotify {
         NotifyKit.cancelNote(context, NotifyKit.RELIGIOUS_ID)
     }
 
-    /** The sentence notification comes from DayShots; nothing is posted here anymore. */
     fun show(context: Context, iso: String = WidgetStore.todayIso()) {}
 }
 

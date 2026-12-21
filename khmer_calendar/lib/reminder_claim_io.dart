@@ -5,8 +5,6 @@ var _swept = false;
 Directory _dir() => Directory(
     '${Directory.systemTemp.path}${Platform.pathSeparator}khmer_calendar_fired');
 
-/// Atomically claims a reminder so the window and the background helper never
-/// both show it. Returns true only for the first process that asks.
 bool claimReminder(String key) {
   try {
     final dir = _dir();

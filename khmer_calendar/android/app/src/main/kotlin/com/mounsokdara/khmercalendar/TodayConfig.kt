@@ -4,11 +4,6 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Per-widget settings of the Today widget, stored as one JSON string per appWidgetId.
- * Missing keys always fall back to [defaultsJson], so old widgets and half-saved configs keep working.
- * The Flutter config screen (lib/screens/widget_config.dart) keeps an identical defaults map.
- */
 object TodayConfig {
     private const val defaultsJson = """{
       "order":["date","clock","weather","events"],
@@ -46,7 +41,6 @@ object TodayConfig {
         }
     }
 
-    /** Keeps the saved order, drops unknown names and appends any component the saved list lacks. */
     private fun fixOrder(saved: JSONArray, default: JSONArray): JSONArray {
         val known = (0 until default.length()).map { default.getString(it) }
         val out = ArrayList<String>()

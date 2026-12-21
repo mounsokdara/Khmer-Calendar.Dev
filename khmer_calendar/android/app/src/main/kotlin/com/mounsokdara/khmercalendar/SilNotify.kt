@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** Reminder on every upcoming សីល day from the Flutter sil_days list. */
 object SilNotify {
     private const val COUNT_KEY = "sil_days_alarm_n"
 
@@ -46,7 +45,6 @@ object SilNotify {
         NotifyKit.cancelNote(context, NotifyKit.SIL_ID)
     }
 
-    /** The sentence notification comes from DayShots; nothing is posted here anymore. */
     fun show(context: Context, iso: String = WidgetStore.todayIso()) {}
 }
 

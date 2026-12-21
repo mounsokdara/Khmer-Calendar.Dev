@@ -40,9 +40,9 @@ def badge(kind, size):
 
 def render(kind, size):
     base = BASE_IMG.resize((size, size), Image.LANCZOS)
-    frac = 0.60 if size <= 32 else 0.50 if size <= 64 else 0.38   # bigger badge when tiny
+    frac = 0.60 if size <= 32 else 0.50 if size <= 64 else 0.38
     side = round(size * frac)
-    x1, y1 = BOX[2], BOX[3]                  # bottom-right corner of the visible icon
+    x1, y1 = BOX[2], BOX[3]
     layer = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     layer.paste(badge(kind, side), (round(size * x1) - side, round(size * y1) - side))
     return Image.alpha_composite(base, layer)
@@ -74,12 +74,11 @@ HERE = args.out
 for kind, name in (('update', 'update'), ('bg', 'bg'), ('uninstall', 'uninstall')):
     sizes = (16, 24, 32, 48, 64, 128, 256)
     write_ico(os.path.join(HERE, name + '.ico'), [(s, render(kind, s)) for s in sizes])
-    if kind != 'uninstall':            # the uninstaller is Windows only
+    if kind != 'uninstall':
         render(kind, 512).save(os.path.join(HERE, name + '.png'), optimize=True)
     print('wrote', name)
 
 
-# The large picture inside the uninstaller windows (trash can only), built into uninstall.exe.
 with open(os.path.join(SVG, 'trash.svg'), encoding='utf-8') as f:
     art = base64.b64encode(bytes(resvg_py.svg_to_bytes(svg_string=f.read(), width=128, height=128))).decode()
 with open(os.path.join(HERE, '..', 'uninstaller', 'trash.g.dart'), 'w', encoding='utf-8') as f:

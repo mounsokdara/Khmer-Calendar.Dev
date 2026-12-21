@@ -75,7 +75,6 @@ class _SchemeChipScrollerState extends State<SchemeChipScroller> {
               child: SizedBox(
                 height: 76,
                 child: ListView.separated(
-                  // Safe zone: chips stay inset from card edges while scrolling.
                   padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
                   scrollDirection: Axis.horizontal,
                   itemCount: schemes.length,

@@ -1,5 +1,3 @@
-# Silent install -> check files and shortcut -> silent uninstall -> check removal.
-# Usage: ./test-installer.ps1 -Setup <KhmerCalendar-windows-x64-setup.exe | -universal-setup.exe>
 param([Parameter(Mandatory = $true)][string]$Setup)
 $ErrorActionPreference = 'Stop'
 try {
@@ -24,13 +22,11 @@ foreach ($f in 'unins000.exe', 'uninstall-guard.ps1') {
   if (Test-Path (Join-Path $dir $f)) { $problems += "after install, should not exist: $f" }
 }
 
-# Registry entries the app writes while it runs: the uninstaller must remove them too.
 $seeded = 'HKCU:\Software\Classes\AppUserModelId\MounSokdara.KhmerCalendar',
   'HKCU:\Software\Classes\CLSID\{c4e8f1a2-9b7d-4c3e-8f16-2a91d05b6e44}',
   'HKCU:\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\MounSokdara.KhmerCalendar'
 foreach ($k in $seeded) { New-Item -Path $k -Force | Out-Null }
 
-# A program still running from the install folder (like the app's hidden background helper) must not block the uninstall.
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 if (-not (Test-Path $runKey)) { New-Item -Path $runKey -Force | Out-Null }
 New-ItemProperty -Path $runKey -Name 'KhmerCalendar' -Value "`"$dir\khmer_calendar.exe`" --autostart" -PropertyType String -Force | Out-Null
@@ -40,14 +36,12 @@ $locker = Start-Process $helper -ArgumentList '-t', '127.0.0.1' -WindowStyle Hid
 Start-Sleep -Seconds 2
 if ($locker.HasExited) { $problems += "test helper did not start" }
 
-# User data the app would have written; /DELETEUSERDATA must remove it.
 $userData = Join-Path $env:APPDATA 'mounsokdara\khmer_calendar'
 New-Item -ItemType Directory -Force $userData | Out-Null
 Set-Content (Join-Path $userData 'shared_preferences.json') '{}'
 
 $u = Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList "/VERYSILENT", "/DELETEUSERDATA" -Wait -PassThru
 if ($u.ExitCode -ne 0) { $problems += "uninstaller exited with $($u.ExitCode)" }
-# The work goes on in a scheduled task: wait for the folder to disappear.
 for ($i = 0; $i -lt 90 -and (Test-Path $dir); $i++) { Start-Sleep -Seconds 1 }
 Start-Sleep -Seconds 5
 $ulog = Join-Path $env:TEMP 'khmer_calendar_uninstall.log'
@@ -65,7 +59,6 @@ if (Test-Path $userData) { $problems += "uninstall with /DELETEUSERDATA left the
 if (Get-ItemProperty -Path $runKey -Name 'KhmerCalendar' -ErrorAction SilentlyContinue) { $problems += "uninstall left the autostart entry" }
 
 foreach ($k in $seeded) { if (Test-Path -LiteralPath $k) { $problems += "uninstall left registry key $k" } }
-# Run again with nothing left: it must report "already uninstalled" and delete nothing around it.
 $empty = Join-Path $env:RUNNER_TEMP 'kc-again'
 New-Item -ItemType Directory -Force $empty | Out-Null
 Set-Content (Join-Path $empty 'keep.dll') 'not ours'

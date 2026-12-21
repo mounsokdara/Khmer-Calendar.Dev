@@ -52,7 +52,6 @@ std::wstring DirOf(const std::wstring& path) {
 
 std::wstring ProgramsFolder() {
   PWSTR path = nullptr;
-  // Per-user Start Menu — no admin required.
   HRESULT hr = SHGetKnownFolderPath(FOLDERID_Programs, 0, nullptr, &path);
   if (FAILED(hr) || path == nullptr) return std::wstring();
   std::wstring out(path);
@@ -118,7 +117,6 @@ bool SetShortcutAumid(const std::wstring& lnk_path, const std::wstring& aumid,
   return SUCCEEDED(hr);
 }
 
-// Folder\<name>.lnk, made by the setup wizard. Empty when there is none.
 std::wstring InstalledShortcut(REFKNOWNFOLDERID root, const std::wstring& name) {
   PWSTR path = nullptr;
   if (FAILED(SHGetKnownFolderPath(root, 0, nullptr, &path)) || path == nullptr) {
@@ -150,14 +148,13 @@ bool ShortcutRunsThisExe(const std::wstring& lnk) {
   return _wcsicmp(target, ExePath().c_str()) == 0;
 }
 
-}  // namespace
+}
 
 bool KhmerRegisterNotificationApp(const std::wstring& app_name,
                                   const std::wstring& aumid,
                                   const std::wstring& icon_path) {
   if (aumid.empty() || app_name.empty()) return false;
 
-  // HKCU\Software\Classes\AppUserModelId\<aumid>
   std::wstring reg_path = L"Software\\Classes\\AppUserModelId\\" + aumid;
   WriteRegSz(HKEY_CURRENT_USER, reg_path.c_str(), L"DisplayName", app_name);
   std::wstring icon = icon_path.empty() ? ExePath() : icon_path;
@@ -169,18 +166,14 @@ bool KhmerRegisterNotificationApp(const std::wstring& app_name,
   if (folder.empty()) return false;
   if (folder.back() != L'\\' && folder.back() != L'/') folder.push_back(L'\\');
 
-  // The shortcut always lives in the app's own Start Menu folder. Remove the
-  // one that earlier versions added outside it.
   DeleteFileW((folder + app_name + L".lnk").c_str());
 
-  // Installed for all users: the setup wizard's shortcut is already there.
   std::wstring own = InstalledShortcut(FOLDERID_Programs, app_name);
   if (own.empty() &&
       !InstalledShortcut(FOLDERID_CommonPrograms, app_name).empty()) {
     return true;
   }
   if (!own.empty()) {
-    // Do not point an installed shortcut at another (portable) copy.
     if (ShortcutRunsThisExe(own)) SetShortcutAumid(own, aumid, icon);
     return true;
   }
@@ -210,7 +203,6 @@ bool KhmerRunPowerShell(const std::wstring& script, std::wstring* error_out) {
     if (error_out) *error_out = L"CreateFile failed";
     return false;
   }
-  // UTF-16 LE BOM so PowerShell reads Khmer text correctly.
   const WORD bom = 0xFEFF;
   DWORD written = 0;
   WriteFile(h, &bom, sizeof(bom), &written, nullptr);
@@ -237,8 +229,6 @@ bool KhmerRunPowerShell(const std::wstring& script, std::wstring* error_out) {
     DeleteFileW(path.c_str());
     return false;
   }
-  // Do not block the platform thread (PowerShell takes a while to start):
-  // wait on a worker thread, then clean up the temp script.
   CloseHandle(pi.hThread);
   HANDLE proc = pi.hProcess;
   std::wstring script_path = path;

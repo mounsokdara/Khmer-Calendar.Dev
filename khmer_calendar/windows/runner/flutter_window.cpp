@@ -121,7 +121,6 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   if (background_) {
-    // Hidden tool-style window: no taskbar entry, never shown, not activatable.
     HWND hwnd = GetHandle();
     if (hwnd != nullptr) {
       LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
@@ -159,7 +158,6 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (background_) {
     switch (message) {
       case WM_QUERYENDSESSION:
-        // Never block Windows logoff / shutdown.
         return TRUE;
       case WM_ENDSESSION:
         break;

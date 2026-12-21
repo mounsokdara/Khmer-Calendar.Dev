@@ -1,9 +1,6 @@
 import Foundation
 import ServiceManagement
 
-/// Login-item / LaunchAgent registration for background-only startup.
-/// Prefers the dedicated `khmer-calendar-bg` helper when present; otherwise
-/// runs the main binary with --autostart.
 enum KhmerAutostart {
   private static let agentLabel = "com.mounsokdara.khmercalendar.background"
 
@@ -49,7 +46,6 @@ enum KhmerAutostart {
     return loginItemLegacyEnabled()
   }
 
-  /// Start the bg helper (or main --autostart) now.
   static func ensureRunning() -> Bool {
     let args: [String]
     let launchPath: String
@@ -72,8 +68,6 @@ enum KhmerAutostart {
       return false
     }
   }
-
-  // MARK: - LaunchAgent (background-only)
 
   private static func agentPlistURL() -> URL {
     let dir = FileManager.default.homeDirectoryForCurrentUser
@@ -118,8 +112,6 @@ enum KhmerAutostart {
     } else {
       programArgs = [mainExecutablePath(), "--autostart"]
     }
-    // KeepAlive: if the process exits unexpectedly, launchd starts it again
-    // so reminders stay registered.
     let plist: [String: Any] = [
       "Label": agentLabel,
       "ProgramArguments": programArgs,
@@ -160,8 +152,6 @@ enum KhmerAutostart {
     proc.waitUntilExit()
     try? FileManager.default.removeItem(at: url)
   }
-
-  // MARK: - Legacy login item
 
   private static func appPath() -> String {
     Bundle.main.bundlePath

@@ -31,7 +31,6 @@ class CalendarPage extends StatefulWidget {
 }
 
 class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderStateMixin {
-  /// Fixed heights of the parts above the month grid, so the morph knows where the grid sits.
   static const _lunarH = 46.0;
   static const _wdH = 24.0;
   static const _gridTop = _lunarH + _wdH + 4;
@@ -43,8 +42,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   String _lastView = '';
   final _zoom = ZoomController();
 
-  /// After a switch into a month grid the details of its cells (lunar day, month, dots, chips)
-  /// grow in from nothing instead of popping in.
   late final AnimationController _reveal = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 450),
@@ -147,8 +144,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     );
   }
 
-  // ---- the views at rest --------------------------------------------------
-
   Widget _bodyFor(String v, double reveal) {
     final cursor = fromIso(store.cursor);
     return switch (v) {
@@ -174,8 +169,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     return _sideList(store.lang, holidays, tasks, store.selected);
   }
 
-  // One test for the resting view and the zoom frames, so the events list does not vanish
-  // mid-pinch when the window is wide but the area beside the navigation rail is narrower.
   bool get _wideScreen => MediaQuery.sizeOf(context).width >= wideBreak;
   double get _sideW => MediaQuery.sizeOf(context).width >= xlBreak ? 440.0 : 380.0;
 
@@ -204,25 +197,12 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     );
   }
 
-  // ---- the morph between two neighbouring views ---------------------------
-  //
-  // Every frame is made of what is already on screen: the grid resizes into the next grid, the
-  // parts that are new grow in from the edge they belong to and the parts that go away slide
-  // off it. Nothing is cross-faded. [t] is 0 for the more zoomed-out view, 1 for the next one.
-
   static double _smooth(double x) => Curves.easeInOutCubic.transform(x.clamp(0.0, 1.0).toDouble());
 
-  /// 0 until [t] reaches [from], then eases to 1 at t = 1: the grid moves first, the new parts
-  /// follow.
   static double _after(double t, double from) => _smooth((t - from) / (1 - from));
 
-  /// Eases to 1 by the time [t] reaches [to]: the parts that go away leave first.
   static double _before(double t, double to) => _smooth(t / to);
 
-  // Parts that do not change during a morph (the cells, rows, side list...) are built once and
-  // the same widget instances are reused for every frame, so a frame only moves them. The cache
-  // is dropped when the morph pauses for a moment, or when the date, size, language or theme
-  // change, so edits are picked up by the next morph.
   final _memoCache = <String, Object>{};
   String _memoKey = '';
   DateTime _memoAt = DateTime(2000);
@@ -263,9 +243,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     return (grid: Rect.fromLTWH(8, _gridTop, w, rowH * 6), sideW: 0, wide: false);
   }
 
-  /// Years -> month: the mini grid of the month you are on resizes into the month grid, and the
-  /// months around it are carried off the screen by the same move. Once the grid is on its way
-  /// the lunar line, the weekday names and the events list slide in around it.
   Widget _yearsMonthMorph(BuildContext context, Size s, double t) {
     final cursor = fromIso(store.cursor);
     final lang = store.lang;
@@ -280,7 +257,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final cs = Theme.of(context).colorScheme;
     final e = _after(t, 0.3);
 
-    // One layer for the whole years view: a frame only changes the transform around it.
     final yearsView = _memo<Widget>(context, 'years', () => RepaintBoundary(child: _bodyFor('years', 1)));
     final years = Transform.translate(
       offset: c,
@@ -291,10 +267,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       ),
     );
 
-    // The month's own grid, not the plain mini numbers: the same days, colours, today circle,
-    // selection box, lunar labels and dots, drawn into the exact rectangle the years view puts the
-    // mini month in. Going to the years, the details shrink away and the numbers settle at the
-    // mini size; going to the month, the details and the days around the month grow back.
     final ws = store.weekStartsOn;
     final cells = _memo<List<_MorphCell>>(context, 'ymCells', () {
       final today = todayIso();
@@ -390,14 +362,12 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     );
   }
 
-  /// Month -> full-screen month: the events list slides away first, then the lunar line folds up
-  /// and the grid grows into the space; the cells swap the month label for event chips.
   Widget _monthMorph(BuildContext context, Size s, double f) {
     final cursor = fromIso(store.cursor);
     final lang = store.lang;
     final wide = _wideScreen;
-    final away = _before(f, 0.6); // the events list leaves
-    final grow = _after(f, 0.15); // the grid takes the space
+    final away = _before(f, 0.6);
+    final grow = _after(f, 0.15);
     Widget grid() => ClipRect(child: _slide(cursor, expand: f, reveal: 1));
     final side = _memo<Widget>(
       context,
@@ -465,17 +435,13 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     );
   }
 
-  /// Full-screen month -> week: the row of the week you are on stretches into the 7 day rows,
-  /// the other weeks slide off the top and the bottom, the weekday names leave.
   Widget _fullWeekMorph(BuildContext context, Size s, double t) {
     final ws = store.weekStartsOn;
     final lang = store.lang;
     final bg = Theme.of(context).scaffoldBackgroundColor;
-    // Full month layout: date line, weekday names, then the grid.
     final gy = _lunarH + _wdH + 4;
     final cw = (s.width - 16) / 7;
     final ch = (s.height - gy) / 6;
-    // Same capped, centered column the settled week view uses (ContentWidth), so the morph does not jump.
     final weekW = s.width > contentMaxWidth ? contentMaxWidth : s.width;
     final weekX = (s.width - weekW) / 2 + 8;
     final rowW = weekW - 16;
@@ -568,7 +534,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       } else {
         final top = gy + r * ch;
         final dy = r < d.star ? -t * (top + ch) : t * (s.height - top);
-        // Only a paint offset: the row is a layer of its own and is never re-laid out.
         tiles.add(
           Positioned(
             left: 0,
@@ -592,13 +557,10 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     );
   }
 
-  /// Week -> day: the row of the day you are on grows to fill the screen, the other rows slide
-  /// off, and the day's hours grow in inside it.
   Widget _weekDayMorph(BuildContext context, Size s, double t) {
     final ws = store.weekStartsOn;
     final lang = store.lang;
     final bg = Theme.of(context).scaffoldBackgroundColor;
-    // Same capped, centered column the settled week view uses (ContentWidth), so the morph does not jump.
     final weekW = s.width > contentMaxWidth ? contentMaxWidth : s.width;
     final weekX = (s.width - weekW) / 2 + 8;
     final rowW = weekW - 16;
@@ -757,8 +719,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                       },
                       icon: const Icon(Icons.today),
                     ),
-                  // Follows the pinch live: shows the level the view is nearest to, not only the
-                  // one that was committed when the fingers lift.
                   ValueListenableBuilder<int?>(
                     valueListenable: _zoom.liveStep,
                     builder: (context, step, _) {
@@ -1004,7 +964,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   }
 }
 
-/// Scale for a detail that grows in or out; never exactly 0 so the matrix stays valid.
 double _grow(double v) => v.clamp(0.0001, 1.0).toDouble();
 
 class _MonthGrid extends StatelessWidget {
@@ -1020,10 +979,8 @@ class _MonthGrid extends StatelessWidget {
   final AppStore store;
   final bool interactive;
 
-  /// 0 = normal month, 1 = full-screen month (event chips instead of the lunar month label).
   final double expand;
 
-  /// 0..1: how much of the cell details has grown in after a switch into this grid.
   final double reveal;
   final ValueChanged<DateTime> onOpenDay;
 
@@ -1031,8 +988,6 @@ class _MonthGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final gridDays = monthGrid(month, store.weekStartsOn);
     final today = todayIso();
-    // Event chips are only drawn in the expanded layout, so don't build the
-    // month's observance list at all otherwise.
     final chips = (interactive && expand >= 0.5)
         ? monthObservances(month, store.events).where((i) => i.kind != Kind.sil).toList()
         : const <Observance>[];
@@ -1105,7 +1060,6 @@ class _DayCell extends StatelessWidget {
     final todayStyle = isToday ? todayColors(context, tone) : null;
     final fill = todayStyle?.fill ?? Colors.transparent;
     final onFill = todayStyle?.onFill;
-    // The month label and the dot grow out as the chips grow in, and the other way round.
     final labelScale = _grow((1 - 2 * expand) * reveal);
     final chipScale = _grow((2 * expand - 1) * reveal);
     return Material(
@@ -1226,7 +1180,6 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-/// What the full-screen month -> week morph reuses on every frame.
 class _WeekMorphData {
   const _WeekMorphData({
     required this.weekStart,
@@ -1247,7 +1200,6 @@ class _WeekMorphData {
   final Widget weekdays;
 }
 
-/// What the week -> day morph reuses on every frame.
 class _DayMorphData {
   const _DayMorphData({
     required this.start,
@@ -1264,7 +1216,6 @@ class _DayMorphData {
   final Widget head;
 }
 
-/// One day of the month grid, with everything the morph needs to draw it without a widget.
 class _MorphCell {
   const _MorphCell({
     required this.day,
@@ -1319,8 +1270,6 @@ class _MorphCell {
   final String label;
 }
 
-/// Draws the month grid for the years <-> month morph in the rectangle it is given: 7 columns,
-/// 6 rows. [t] is 0 at the mini month and 1 at the full month grid.
 class _MorphGridPainter extends CustomPainter {
   const _MorphGridPainter({
     required this.cells,
@@ -1338,7 +1287,6 @@ class _MorphGridPainter extends CustomPainter {
   final Color bg;
   final Color primary;
 
-  // Laid out once at a fixed size and scaled on the canvas, so a frame never lays out text.
   static final _texts = <(String, int, double, bool), TextPainter>{};
 
   static TextPainter _text(String text, Color color, double size, bool bold) {
@@ -1397,7 +1345,6 @@ class _MorphGridPainter extends CustomPainter {
         final rect = Rect.fromCenter(center: center, width: (cw - 2) * details, height: (ch - 2) * details);
         canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(10)), stroke);
       }
-      // Days of the month stay on screen the whole time; the days around it grow in.
       final own = c.inMonth ? 1.0 : details;
       final numY = _lerp(center.dy, (i ~/ 7) * ch + 27, t);
       _drawAt(canvas, _text('${c.day}', c.color, 16, c.isToday), Offset(center.dx, numY), numScale * own);

@@ -1,9 +1,3 @@
-/// Sun and moon timings from Jean Meeus, "Astronomical Algorithms" (2nd ed.).
-///
-/// Used where a date depends on the sky rather than on a table: equinoxes, solstices, Qingming and
-/// the Chinese calendar outside the years its table covers. All results are whole days in a time
-/// zone, so a small error in the minute does not matter except in the rare case of an event that
-/// happens within minutes of midnight.
 library;
 
 import 'dart:math';
@@ -11,18 +5,14 @@ import 'dart:math';
 const _rad = pi / 180;
 const _unixJulianDay = 2440587.5;
 
-/// Offset from UTC of the Chinese calendar day. China used Beijing local time until 1928.
 double chinaOffsetHours(int year) => year >= 1929 ? 8 : 7 + 45.6667 / 60;
 
-/// Offset from UTC of Cambodia.
 const cambodiaOffsetHours = 7.0;
 
 double julianDayOf(int year, int month, int day) => DateTime.utc(year, month, day).millisecondsSinceEpoch / 86400000 + _unixJulianDay;
 
-/// Days since 1 January 1970 of the calendar day that holds the Julian day [jdUt] in a zone.
 int dayNumberOf(double jdUt, double offsetHours) => (jdUt - _unixJulianDay + offsetHours / 24).floor();
 
-/// Delta T in seconds (Espenak and Meeus): terrestrial time minus universal time.
 double deltaTSeconds(double year) {
   double poly(double t, List<double> c) {
     var sum = 0.0;
@@ -83,12 +73,10 @@ double deltaTSeconds(double year) {
 
 double _yearOfJd(double jd) => 2000 + (jd - 2451545) / 365.2425;
 
-/// Universal time Julian day of a moment given in terrestrial time.
 double jdUtOfJde(double jde) => jde - deltaTSeconds(_yearOfJd(jde)) / 86400;
 
 double _normalize(double degrees) => degrees - 360 * (degrees / 360).floor();
 
-/// Apparent ecliptic longitude of the sun in degrees (Meeus, chapter 25) at a terrestrial time.
 double sunLongitude(double jde) {
   final t = (jde - 2451545) / 36525;
   final l0 = 280.46646 + 36000.76983 * t + 0.0003032 * t * t;
@@ -98,8 +86,6 @@ double sunLongitude(double jde) {
   return _normalize(l0 + c - 0.00569 - 0.00478 * sin(omega));
 }
 
-/// The terrestrial time at which the sun reaches [degrees] of ecliptic longitude in [year]
-/// (0 is the March equinox, 90 the June solstice, 270 the December solstice).
 double jdeOfSunLongitude(int year, double degrees) {
   var jde = julianDayOf(year, 3, 20) + 12 / 24 + (_normalize(degrees)) / 360 * 365.2422;
   for (var i = 0; i < 8; i += 1) {
@@ -110,7 +96,6 @@ double jdeOfSunLongitude(int year, double degrees) {
   return jde;
 }
 
-/// The day (in a time zone, counted from 1970) on which the sun reaches [degrees] in [year].
 int solarTermDay(int year, double degrees, double offsetHours) =>
     dayNumberOf(jdUtOfJde(jdeOfSunLongitude(year, degrees)), offsetHours);
 
@@ -141,8 +126,6 @@ const _seasonTerms = <List<double>>[
   [8, 15.45, 16859.074],
 ];
 
-/// A season start: 0 March equinox, 1 June solstice, 2 September equinox, 3 December solstice.
-/// Meeus, chapter 27. Returns the Julian day in universal time.
 double seasonJdUt(int year, int season) {
   final y = (year - 2000) / 1000;
   final y2 = y * y, y3 = y2 * y, y4 = y2 * y2;
@@ -162,14 +145,12 @@ double seasonJdUt(int year, int season) {
   return jdUtOfJde(mean + 0.00001 * s / dl);
 }
 
-/// The calendar day (a `DateTime` at midnight) of a season start in a time zone.
 DateTime seasonDate(int year, int season, double offsetHours) {
   final day = dayNumberOf(seasonJdUt(year, season), offsetHours);
   final date = DateTime.utc(1970, 1, 1).add(Duration(days: day));
   return DateTime(date.year, date.month, date.day);
 }
 
-/// The terrestrial time of new moon number [k] (0 is the first one of the year 2000). Meeus, chapter 49.
 double newMoonJde(int k) {
   final t = k / 1236.85;
   final t2 = t * t, t3 = t2 * t, t4 = t3 * t;
@@ -226,10 +207,8 @@ double newMoonJde(int k) {
   return jde;
 }
 
-/// The day (in a time zone, counted from 1970) of new moon number [k].
 int newMoonDay(int k, double offsetHours) => dayNumberOf(jdUtOfJde(newMoonJde(k)), offsetHours);
 
-/// The number of the last new moon that falls on or before [day] in a zone.
 int newMoonOnOrBefore(int day, double offsetHours) {
   var k = ((day + _unixJulianDay - 2451550.09766) / 29.530588861).floor();
   while (newMoonDay(k, offsetHours) > day) {

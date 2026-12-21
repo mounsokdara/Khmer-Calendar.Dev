@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Stroke-only ring (no fill). A vector is used on purpose: tinting a stroke-only shape drawable
-     with ImageView.setColorFilter can paint the whole circle solid on some Android versions. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"

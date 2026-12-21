@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Shared building blocks for the About and Changelog pages (Material 3 cards).
-
 class AboutChip extends StatelessWidget {
   const AboutChip(this.text, {super.key, this.icon});
   final String text;
@@ -44,7 +42,6 @@ class AboutItem {
   final bool chevron;
 }
 
-/// Stack of tiles: big corners on the first and last tile, small corners in between.
 class AboutGroup extends StatelessWidget {
   const AboutGroup({super.key, required this.items});
   final List<AboutItem> items;
@@ -122,7 +119,6 @@ class QuickAction {
   final VoidCallback onTap;
 }
 
-/// Row of big icon buttons joined into one pill (Changelog, GitHub, Update, Issues).
 class AboutQuickActions extends StatelessWidget {
   const AboutQuickActions({super.key, required this.items});
   final List<QuickAction> items;

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Local icon for a WMO weather code (no network needed).
 IconData wxMaterialIcon(int code) {
   if (code == 0) return Icons.wb_sunny;
   if (code <= 2) return Icons.cloud_queue;
@@ -14,7 +13,6 @@ IconData wxMaterialIcon(int code) {
   return Icons.thunderstorm;
 }
 
-/// Round icon preview for a weather code.
 class WxIcon extends StatelessWidget {
   const WxIcon({super.key, required this.code, this.size = 28, this.color, this.background});
   final int code;

@@ -167,13 +167,11 @@ final _photoJobs = <String, Future<String?>>{};
 var _photoBusy = 0;
 final _photoWaiting = <Completer<void>>[];
 
-/// Forgets the city photo addresses kept in memory; they are looked up again when needed.
 void clearWeatherMemoryCache() {
   _photoMem.clear();
   _photoJobs.clear();
 }
 
-/// Keeps at most 4 photo lookups running, so a long city list does not flood the network.
 Future<void> _photoSlot() async {
   if (_photoBusy < 4) {
     _photoBusy++;
@@ -192,7 +190,6 @@ void _photoFree() {
   }
 }
 
-/// Small version of a Wikimedia thumbnail address, used for list previews.
 String photoThumbUrl(String url, {int width = 250}) {
   if (!url.contains('/thumb/')) return url;
   return url.replaceFirst(RegExp(r'/\d+px-'), '/${width}px-');

@@ -66,7 +66,6 @@ class _EventsBodyState extends State<_EventsBody> {
   List<CalendarEvent>? _cacheEvents;
   final _cache = <int, Map<String, List<Observance>>>{};
 
-  /// Year shown on the year button. It follows the list while scrolling.
   late final ValueNotifier<int> _shownYear = ValueNotifier<int>(_anchor);
   String _shownKey = '';
   String _viewKeyNow = '';
@@ -88,7 +87,6 @@ class _EventsBodyState extends State<_EventsBody> {
     return false;
   }
 
-  /// Finds the year block at the top of the list and shows its year on the button.
   void _syncYear() {
     _syncQueued = false;
     if (!mounted) return;
@@ -125,7 +123,6 @@ class _EventsBodyState extends State<_EventsBody> {
       _cacheFilter = filter;
       _cacheEvents = store.events;
     }
-    // Years 1 to 9999: keep only a few dozen years in memory while scrolling.
     if (_cache.length >= 40 && !_cache.containsKey(year)) _cache.clear();
     return _cache[year] ??= () {
       final groups = <String, List<Observance>>{};
@@ -371,7 +368,6 @@ class _EventsBodyState extends State<_EventsBody> {
   }
 }
 
-/// Lets the events list find which year block is at the top while scrolling.
 class _YearProbe extends StatefulWidget {
   const _YearProbe({required this.year, required this.registry, required this.child});
   final int year;

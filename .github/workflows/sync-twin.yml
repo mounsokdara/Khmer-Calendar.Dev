@@ -41,8 +41,8 @@ permissions:
   contents: write
 
 env:
-  REPO_A: mounsokdara/Khmer-Calendar        # public
-  REPO_B: mounsokdara/Khmer-Calendar.Dev    # dev
+  REPO_A: mounsokdara/Khmer-Calendar
+  REPO_B: mounsokdara/Khmer-Calendar.Dev
   GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
   HAVE_PAT: ${{ secrets.SYNC_TOKEN != '' }}
 
@@ -112,31 +112,23 @@ jobs:
           set -euo pipefail
           BASE="${SYNC_URL_BASE:-https://x-access-token:${GH_TOKEN}@github.com}"
           SRC_BASE="$BASE"
-          [ "$PAT" = true ] || SRC_BASE="${SYNC_URL_BASE:-https://github.com}"   # other repo is read anonymously
+          [ "$PAT" = true ] || SRC_BASE="${SYNC_URL_BASE:-https://github.com}"
           W="${RUNNER_TEMP:-/tmp}/twin"; rm -rf "$W"; mkdir -p "$W"
           S_DIR="$W/src"; D_DIR="$W/dst"
           git clone -q --depth 1 --branch "$BRANCH" "$SRC_BASE/$SRC.git" "$S_DIR"
           git clone -q --depth 1 --branch "$BRANCH" "$BASE/$DST.git" "$D_DIR"
 
-          # .syncignore (gitignore syntax): one per repo, lists files that stay in that repo only (for example
-          # wrangler.toml, dev-build.yml). Both lists apply, in both directions:
-          #   prot_d, destination files left alone (not overwritten, not deleted): the destination's list
-          #   prot_s, source files that are not copied: the destination's list plus the source's list
-          # A file only the source lists is never copied, and a stray copy already in the destination is
-          # removed as a leftover. The fixed rules come last, so nothing above can un-ignore them:
-          # .syncignore itself is never copied, overwritten or deleted.
           git init -q "$W/prot_s"; git init -q "$W/prot_d"
           { if [ -f "$D_DIR/.syncignore" ]; then cat "$D_DIR/.syncignore"; echo; else echo "wrangler.toml"; fi; } > "$W/rules_d"
           { if [ -f "$S_DIR/.syncignore" ]; then cat "$S_DIR/.syncignore"; echo; fi; } > "$W/rules_s"
           fixed_rules() {
-            [ "$PAT" = true ] || echo ".github/workflows/"   # GITHUB_TOKEN may not change workflow files
+            [ "$PAT" = true ] || echo ".github/workflows/"
             echo ".syncignore"
           }
           { cat "$W/rules_d"; fixed_rules; } > "$W/prot_d/.gitignore"
           { cat "$W/rules_d" "$W/rules_s"; fixed_rules; } > "$W/prot_s/.gitignore"
 
-          # Tracked files, minus anything the checkout's own .gitignore says to ignore, minus protected.
-          list_files() { # dir, output list, protect repo
+          list_files() {
             git -C "$1" ls-files -z | sort -z > "$W/t"
             git -C "$1" ls-files -z -c -i --exclude-standard | sort -z > "$W/i"
             comm -z -23 "$W/t" "$W/i" > "$W/m"
@@ -146,10 +138,10 @@ jobs:
           list_files "$S_DIR" "$W/S" "$W/prot_s"
           list_files "$D_DIR" "$W/D" "$W/prot_d"
 
-          comm -z -13 "$W/S" "$W/D" > "$W/del"          # in destination, not in source = leftovers
+          comm -z -13 "$W/S" "$W/D" > "$W/del"
           xargs -0 -r git -C "$D_DIR" rm -q -f -- < "$W/del"
-          tar -C "$S_DIR" --null -T "$W/S" -cf - | tar -C "$D_DIR" -xf -   # keeps modes and symlinks
-          git -C "$D_DIR" add -A                          # destination's .gitignore still applies here
+          tar -C "$S_DIR" --null -T "$W/S" -cf - | tar -C "$D_DIR" -xf -
+          git -C "$D_DIR" add -A
 
           if git -C "$D_DIR" diff --cached --quiet; then
             echo "Files are already identical."; echo "Files: already identical." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; exit 0
@@ -173,7 +165,6 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
-          # What the destination has right now, as {"NAME": "value"}
           old=$(gh api --paginate "repos/$DST/actions/variables" --jq '.variables[] | @json' | jq -s 'map({(.name): .value}) | add // {}')
           log() { echo "$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
           echo '### Variables' >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
@@ -203,7 +194,6 @@ jobs:
             echo "::warning::GitHub never reveals secret values, so pull cannot copy secrets. Run this workflow in the other repo with direction = push."
             exit 0
           fi
-          # Names and last-changed times already in the destination (values cannot be read by anyone)
           have=$(gh api --paginate "repos/$DST/actions/secrets" --jq '.secrets[] | "\(.name)\t\(.updated_at)"')
           log() { echo "$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
           echo '### Secrets (values are never logged)' >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"

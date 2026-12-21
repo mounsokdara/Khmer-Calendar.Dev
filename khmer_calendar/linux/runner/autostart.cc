@@ -156,7 +156,6 @@ bool EnsureRunning() {
     argv[1] = g_strdup("--autostart");
   }
   g_autoptr(GError) error = nullptr;
-  // Silence output so nothing attaches a terminal when we spawn the helper.
   gboolean ok = g_spawn_async(
       dir.c_str(), argv, nullptr,
       static_cast<GSpawnFlags>(G_SPAWN_DO_NOT_REAP_CHILD |
@@ -185,8 +184,8 @@ void RespondBool(FlMethodCall* call, bool value) {
   }
 }
 
-void MethodCb(FlMethodChannel* /*channel*/, FlMethodCall* call,
-              gpointer /*data*/) {
+void MethodCb(FlMethodChannel* , FlMethodCall* call,
+              gpointer ) {
   const gchar* method = fl_method_call_get_name(call);
   if (g_strcmp0(method, "enable") == 0) {
     RespondBool(call, WriteDesktop() && DesktopEnabled());
@@ -210,7 +209,7 @@ void MethodCb(FlMethodChannel* /*channel*/, FlMethodCall* call,
   fl_method_call_respond(call, response, nullptr);
 }
 
-}  // namespace
+}
 
 FlMethodChannel* khmer_autostart_channel_new(FlView* view) {
   FlEngine* engine = fl_view_get_engine(view);

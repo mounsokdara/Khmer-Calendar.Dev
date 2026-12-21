@@ -83,7 +83,6 @@ class CalendarEvent {
 
 enum TabId { today, calendar, events, weather, more }
 
-/// Calendar zoom levels, from most zoomed-out to most zoomed-in.
 const calViewIds = ['years', 'month', 'monthFull', 'week', 'day'];
 
 class RouterTick extends ChangeNotifier {

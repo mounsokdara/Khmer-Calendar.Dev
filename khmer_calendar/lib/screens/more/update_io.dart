@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../../theme.dart' show appBuildType, appVersion;
-// Prefixed: package:flutter/services.dart also exports a symbol named appBuildNumber.
 import '../../theme.dart' as theme show appBuildNumber;
 import 'device_arch.dart';
 import 'update_types.dart';
@@ -27,7 +26,6 @@ const _packageByDigit = <int, String>{0: 'universal', 1: 'arm32', 2: 'arm64', 3:
 const _headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'khmer-calendar-updater'};
 
 int _compareVersions(String a, String b) {
-  // Accepts 1.0.5, v1.0.5, 1.0.5.2.7, 1.0.5-dev (any number of dots, suffixes are ignored).
   List<int> parts(String value) {
     final m = RegExp(r'^\s*v?(\d+(?:\.\d+)*)').firstMatch(value);
     if (m == null) return const [0];
@@ -48,8 +46,6 @@ int? _parseVersionCode(String text) {
   return m == null ? null : int.tryParse(m.group(1)!);
 }
 
-/// Decided only by the app version: version.txt (versionName, then versionCode) against the
-/// installed app (appVersion / appBuildNumber). Publish dates are never used.
 UpdateKind _decideKind({
   required String remoteVersion,
   required int? remoteBuild,
@@ -222,7 +218,6 @@ Future<UpdateBuild?> fetchUpdateBuild() async {
     final info = await _channel.invokeMapMethod<String, dynamic>('installInfo');
     if (info == null) throw const UpdateException('Cannot read the installed version');
     final versionCode = (info['versionCode'] as num).toInt();
-    // New builds carry their type (versionName_<BuildType>); builds installed before that used versionCode*10+digit.
     package = _packageByType[appBuildType] ?? _packageByDigit[versionCode % 10] ?? 'universal';
     assetName = 'KhmerCalendar-$package.apk';
   } else {
@@ -282,7 +277,6 @@ Future<UpdateBuild?> fetchUpdateBuild() async {
   }
   final remoteBuild = _parseVersionCode(verRes.body);
   if (res.statusCode == 403 || res.statusCode == 429) {
-    // GitHub API rate limit (60 requests per hour without a login): use the direct download link instead.
     return UpdateBuild(
       versionName: versionName,
       package: package,
@@ -453,8 +447,6 @@ Future<void> _extractUpdaterFromPackage(String archivePath, String updaterName) 
       );
     }
   } else if (Platform.isLinux) {
-    // Package stores ./update-linux-x64. Requesting the bare name makes tar exit 2
-    // even when the file was extracted successfully — only check existsSync.
     await Process.run('tar', ['-xzf', archivePath, '-C', dir, './$updaterName']);
     if (!out.existsSync()) {
       throw UpdateException('Package is missing the updater ($updaterName)');
@@ -586,8 +578,6 @@ Future<void> finishUpdateInstall() async {
   exit(0);
 }
 
-/// Reads (and removes) the failure report left by the updater. Null when the last update was fine
-/// or the report is older than a day.
 Future<UpdateFailure?> takeUpdateFailure() async {
   if (!updateRestartsApp) return null;
   try {
@@ -611,8 +601,6 @@ Future<UpdateFailure?> takeUpdateFailure() async {
   }
 }
 
-/// Other running copies of this app (same executable name, different process id). They keep the
-/// app files locked and block an update, so we warn before the app closes. Best effort.
 Future<List<AppInstance>> otherAppInstances() async {
   try {
     final exe = Platform.resolvedExecutable;
@@ -620,8 +608,6 @@ Future<List<AppInstance>> otherAppInstances() async {
     final out = <AppInstance>[];
     if (Platform.isWindows) {
       final r = await Process.run('tasklist', ['/FI', 'IMAGENAME eq $name', '/NH', '/FO', 'CSV']);
-      // One line per process: "image name","pid","session name","session #","memory". Only the first two fields count
-      // (the session number is also a quoted number, which is what used to show up as a fake "copy").
       for (final line in '${r.stdout}'.split(RegExp(r'[\r\n]+'))) {
         final m = RegExp(r'^"([^"]+)","(\d+)"').firstMatch(line.trim());
         if (m == null || m.group(1)!.toLowerCase() != name.toLowerCase()) continue;
@@ -639,8 +625,6 @@ Future<List<AppInstance>> otherAppInstances() async {
   return const [];
 }
 
-/// Force close the given copies (never this process). With [admin] the system asks the user for
-/// permission first (Windows UAC, Linux polkit, macOS password) and closes them with admin rights.
 Future<void> forceCloseInstances(List<AppInstance> instances, {bool admin = false}) async {
   final ids = [for (final i in instances) if (i.id != pid) i.id];
   if (ids.isEmpty) return;
@@ -676,5 +660,5 @@ Future<void> forceCloseInstances(List<AppInstance> instances, {bool admin = fals
       await Process.run('pkexec', ['/bin/kill', '-9', ...ids.map((e) => '$e')]);
     }
   } catch (_) {}
-  await Future<void>.delayed(const Duration(milliseconds: 1500)); // let the system release the files
+  await Future<void>.delayed(const Duration(milliseconds: 1500));
 }

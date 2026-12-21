@@ -4,45 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 
-/// The key of the view [steps] levels away from the current one (positive = more zoomed in,
-/// negative = more zoomed out), or null when there is none.
 typedef ZoomPeek = String? Function(int steps);
 
-/// Builds the frame between two neighbouring views. [lower] is the index of the more zoomed-out
-/// one; [t] runs from 0 (that view at rest) to 1 (the next, more zoomed-in view at rest). The
-/// frame has to be made of what is already on screen: the grid resizes into the next grid, the
-/// parts that are new grow in and the parts that go away slide off. No stacked fade.
 typedef MorphBuilder = Widget Function(BuildContext context, Size size, int lower, double t);
 
-/// Lets a pinch detector drive a [ZoomSwitcher] live.
 class ZoomController {
   _ZoomSwitcherState? _s;
 
-  /// While a pinch (or its settle animation) is running: the level the view is currently
-  /// nearest to, as an offset in levels from the view the pinch started on (+ in, - out).
-  /// `null` when no pinch is active. Lets UI such as the view menu follow the pinch live.
   final ValueNotifier<int?> liveStep = ValueNotifier<int?>(null);
 
-  /// A pinch (or a Ctrl + wheel burst) began at [focal] (global position).
   void start(Offset focal) => _s?._start(focal);
 
-  /// Cumulative pinch scale since [start]: 1 = unchanged, >1 spread, <1 pinched.
   void update(double scale) => _s?._update(scale);
 
-  /// The fingers lifted.
   void end() => _s?._end();
 }
 
-/// Switches between calendar views by morphing one into the next.
-///
-/// Nothing is cross-faded: [morph] draws every in-between frame from the grid that is already
-/// on screen. The same frames are used for
-/// * a **pinch / Ctrl + wheel**, which drives the position live, travelling through every level
-///   in one gesture. Releasing snaps to the nearest level ([onCommit]); releasing before 30% of
-///   a level springs back. Past the first or last level the view stretches against heavy
-///   resistance ([onLimit] fires once when the stop is reached);
-/// * a **menu / tap** switch, where [viewKey] changes with no pinch and the morph plays as a
-///   short eased transition, through the levels in between when the views are not neighbours.
 class ZoomSwitcher extends StatefulWidget {
   const ZoomSwitcher({
     super.key,
@@ -58,27 +35,21 @@ class ZoomSwitcher extends StatefulWidget {
     this.onLimit,
   });
 
-  /// Identifies the current view. A change (without a live pinch) starts a timed transition.
   final String viewKey;
 
-  /// Index of the current view among all the levels, most zoomed-out first.
   final int index;
 
-  /// The current view at rest.
   final Widget child;
 
   final MorphBuilder morph;
   final ZoomController? controller;
   final ZoomPeek? peek;
 
-  /// How many levels exist beyond the current view when zooming in / out.
   final int levelsIn;
   final int levelsOut;
 
-  /// Called with the target view's key when a pinch is released far enough to switch to it.
   final ValueChanged<String>? onCommit;
 
-  /// Called once each time a pinch pushes past the first or last level.
   final VoidCallback? onLimit;
 
   @override
@@ -88,18 +59,13 @@ class ZoomSwitcher extends StatefulWidget {
 class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMixin {
   static const _duration = Duration(milliseconds: 380);
 
-  /// Pinch ratio that equals one level.
   static const _fullPinch = 1.6;
 
-  /// Fraction of a level a release must be past to move on rather than spring back.
   static const _commitAt = 0.3;
 
-  /// The most the view can stretch past the last level (in levels) and how stiff it is at the
-  /// start: the lower the stiffness, the heavier the pull feels.
   static const _stretch = 0.2;
   static const _stiffness = 0.4;
 
-  /// Below this distance (in levels) from a whole level only that level is drawn.
   static const _snapEps = 0.004;
 
   late final AnimationController _c = AnimationController(vsync: this, duration: _duration, value: 1)
@@ -109,15 +75,11 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
       }
     });
 
-  /// Live pinch position in levels from the view the pinch started on (+ in, - out). It already
-  /// includes the rubber-band resistance, and is driven by the spring when the fingers lift.
   late final AnimationController _z = AnimationController.unbounded(vsync: this, value: 0);
   late final Listenable _both = Listenable.merge([_c, _z]);
 
-  // Timed transition: the index of the view it started from (null = none running).
   int? _from;
 
-  // Live pinch.
   bool _live = false;
   bool _settling = false;
   bool _suppress = false;
@@ -144,7 +106,6 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     }
     if (old.viewKey == widget.viewKey) return;
     if (_suppress || _live) {
-      // The switch was already shown live; just drop the helper layers.
       _suppress = false;
       _resetLive();
       return;
@@ -167,8 +128,6 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     super.dispose();
   }
 
-  /// Tells the controller which level is nearest. Deferred when called while the framework is
-  /// building (e.g. from [didUpdateWidget]), since listeners may call setState.
   void _publishStep() {
     final c = widget.controller;
     if (c == null) return;
@@ -196,7 +155,6 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     _publishStep();
   }
 
-  /// Rubber band: past either end the view only follows the fingers a little, and ever less.
   double _elastic(double over) => _stretch * (1 - 1 / (over * _stiffness / _stretch + 1));
 
   double _resist(double raw) {
@@ -208,7 +166,6 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
   void _start(Offset focal) {
     if (_settling && _suppress) return;
     _c.stop();
-    // A spring-back that is still running is picked up where it is, not restarted from zero.
     final carry = _live && _settling ? _z.value : 0.0;
     _gen++;
     _z.stop();
@@ -259,8 +216,6 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
       }
       _suppress = true;
     }
-    // Moving on is quick; coming back from the rubber band is slower and critically damped,
-    // so it eases in without bouncing.
     final stretched = z > _hi || z < _lo;
     final spring = SpringDescription.withDampingRatio(
       mass: 1,
@@ -271,7 +226,6 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
       if (!mounted || gen != _gen) return;
       if (committing) {
         widget.onCommit?.call(key!);
-        // If the parent did not switch views, do not stay stuck on the other view.
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _live && gen == _gen) setState(_resetLive);
         });
@@ -281,7 +235,6 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     });
   }
 
-  /// The frame at [pos], a position in view indexes (2.5 = half way from view 2 to view 3).
   Widget _frame(BuildContext context, Size size, double pos) {
     final lo = (widget.index - widget.levelsOut).toDouble();
     final hi = (widget.index + widget.levelsIn).toDouble();

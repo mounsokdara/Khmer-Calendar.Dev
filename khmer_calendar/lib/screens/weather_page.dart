@@ -57,7 +57,6 @@ class _WeatherPageState extends State<WeatherPage> {
       return;
     }
     if (_loading) {
-      // A refresh is already running; run once more when it finishes (e.g. a city was just added).
       _again = true;
       return;
     }

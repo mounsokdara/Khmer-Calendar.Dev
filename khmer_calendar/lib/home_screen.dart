@@ -63,8 +63,6 @@ void applyWidgetLaunch(AppStore store, Object? raw) {
 
 String _themeSig = '';
 
-/// Sends the app's Material 3 colours (both light and dark) plus the app's theme mode to the
-/// widgets, so they follow the app's colour scheme and light/dark setting.
 void syncWidgetTheme(AppStore store, ColorScheme light, ColorScheme dark) {
   if (!canPinHomeWidget) return;
   String hex(Color c) => '#${c.toARGB32().toRadixString(16).padLeft(8, '0')}';
@@ -88,8 +86,6 @@ void syncWidgetTheme(AppStore store, ColorScheme light, ColorScheme dark) {
   _ch.invokeMethod<void>('updateWidget', {'wp_light': lightJson, 'wp_dark': darkJson, 'wp_mode': mode}).catchError((_) {});
 }
 
-/// "Year of the horse, era, B.E." line for the months of [years] only
-/// (middle of each month so it never straddles Khmer New Year).
 String _monthInfoJson(Lang lang, Iterable<int> years) {
   final en = lang == Lang.en;
   final out = <String, String>{};
@@ -106,7 +102,6 @@ String _monthInfoJson(Lang lang, Iterable<int> years) {
   return jsonEncode(out);
 }
 
-/// Years the month widgets are currently showing, plus this year.
 Future<List<int>> _widgetYearsToLoad() async {
   final years = <int>{DateTime.now().year};
   try {
@@ -125,8 +120,6 @@ Future<List<int>> _widgetYearsToLoad() async {
 bool _syncBusy = false;
 bool _syncQueued = false;
 
-/// Pushes calendar data to the Android widgets. Calls made while a sync is running are merged
-/// into one follow-up run, so rapid changes never pile up heavy work.
 Future<void> syncHomeWidget(AppStore store) async {
   if (!canPinHomeWidget) return;
   if (_syncBusy) {
@@ -145,8 +138,6 @@ Future<void> syncHomeWidget(AppStore store) async {
   }
 }
 
-/// Drop cached widget payloads so the next [syncHomeWidget] recomputes marks for the years
-/// the widgets are actually showing (e.g. after the month-widget year picker).
 void invalidateHomeWidgetCache() {
   _displaySig = '';
   _notifySig = '';
@@ -181,12 +172,9 @@ Future<void> _syncHomeWidgetOnce(AppStore store) async {
   } catch (_) {}
 }
 
-/// Day fields the widgets show (lunar, weekday, eras, holiday...). Also used by the widget config preview.
 Map<String, String> widgetDayFields(DateTime d, Lang lang, List<CalendarEvent> events) =>
     _dayNotifyFields(d, lang, events);
 
-/// Upcoming holidays, sil days and tasks for the Today widget's event list (next [days] days).
-/// k is public, other, sil or task. tm is the task start time (HH:mm) or empty.
 List<Map<String, String>> widgetTodayItems(AppStore store, {int days = 14}) {
   final now = DateTime.now();
   final out = <Map<String, String>>[];
@@ -237,8 +225,6 @@ Map<String, String> _dayNotifyFields(DateTime d, Lang lang, List<CalendarEvent> 
   };
 }
 
-/// Everything that does not depend on the user's events. Scans only the years in [args]
-/// ('years') for holiday and silday marks, so it stays cheap. Runs in a background isolate.
 Map<String, Object> _staticWidgetIsolate(Map<String, Object> args) {
   final en = args['en'] == true;
   final years = (args['years'] as List).cast<int>();
@@ -296,7 +282,6 @@ Map<String, Object> _staticWidgetIsolate(Map<String, Object> args) {
     'silCsv': silDays.join(','),
     'publicJson': jsonEncode(publicHols),
     'otherJson': jsonEncode(otherHols),
-    // raw lists, used to warm the notification caches on the main isolate
     'sil': silDays,
     'pub': publicHols,
     'others': otherHols,
@@ -375,7 +360,6 @@ Future<Map<String, dynamic>> _buildWidgetDisplay(AppStore store) async {
       ? ''
       : obsTitle(hols.firstWhere((h) => h.holidayType == HolidayType.public, orElse: () => hols.first), lang);
 
-  // Cheap per-event overlay on top of the cached static data.
   final marks = Map<String, String>.of(data.marks);
   final names = Map<String, String>.of(data.names);
   for (final e in events) {
@@ -494,7 +478,6 @@ Future<void> pushWeatherList(
   try {
     await send();
   } catch (_) {}
-  // Icons and photos are slow network/disk work; fill them in without making callers wait.
   final gen = ++_wxGen;
   unawaited(_fillWeatherAssets(rows, cache, gen, send));
 }
@@ -516,7 +499,6 @@ Future<void> _fillWeatherAssets(
       if (snap != null) {
         row['icon'] = await cacheUrl(wmoIconUrl(snap.code), 'wx_icon_$id.png') ?? '';
       }
-      // Reuse the photo already on disk instead of searching Wikimedia again on every launch.
       var photo = await cachedPath('wx_photo_$id.jpg');
       if (photo == null) {
         final remote = await cityPhotoUrl(city);

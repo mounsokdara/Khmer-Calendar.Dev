@@ -20,7 +20,6 @@ class ClearPage extends StatefulWidget {
 }
 
 class _ClearPageState extends State<ClearPage> {
-  /// Null until the first measurement has finished.
   StorageStats? _stats;
   bool _busy = false;
 
@@ -61,8 +60,6 @@ class _ClearPageState extends State<ClearPage> {
     return ok == true;
   }
 
-  /// Shows a spinner while [job] runs, for at least a moment, so it is visible that something is
-  /// being cleared.
   Future<void> _withProgress(Lang lang, String messageKey, Future<void> Function() job) async {
     final navigator = Navigator.of(context, rootNavigator: true);
     unawaited(
@@ -86,7 +83,6 @@ class _ClearPageState extends State<ClearPage> {
     try {
       await Future.wait<void>([job(), Future<void>.delayed(const Duration(milliseconds: 700))]);
     } catch (_) {
-      // The page re-measures afterwards, so it shows what is really left.
     } finally {
       navigator.pop();
     }
@@ -117,7 +113,6 @@ class _ClearPageState extends State<ClearPage> {
       lang,
       message: freed > 0 ? t(lang, 'clearedSize').replaceAll('{size}', formatBytes(freed, lang)) : t(lang, 'cacheEmpty'),
     );
-    // The Android weather widget reads the icons and photos that were just removed: fetch them again.
     unawaited(syncWeatherWidget(_store));
   }
 
@@ -226,7 +221,6 @@ class _ClearPageState extends State<ClearPage> {
   }
 }
 
-/// Three numbers at the top: how much the app saved, how many reminders are set, how big the cache is.
 class _StorageSummary extends StatelessWidget {
   const _StorageSummary({
     required this.lang,
@@ -356,8 +350,6 @@ class _Stat extends StatelessWidget {
   }
 }
 
-/// A number that rolls to its new value, so clearing visibly drains the figure instead of just
-/// swapping it.
 class _CountUp extends StatelessWidget {
   const _CountUp({required this.value, required this.format});
 

@@ -11,8 +11,6 @@ const kWindowsAppName = 'Khmer Calendar';
 bool get _isWindows =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
-/// Registers AppUserModelId + Start Menu shortcut so Windows toasts show the
-/// correct app name/icon (works for unpackaged builds, no admin needed).
 Future<bool> registerWindowsNotifyApp({
   String appName = kWindowsAppName,
   String aumid = kWindowsAumid,
@@ -34,8 +32,6 @@ Future<bool> registerWindowsNotifyApp({
   }
 }
 
-/// Runs a PowerShell script hidden without blocking the app. Returns true if
-/// the PowerShell process was started.
 Future<bool> runWindowsPowerShell(String script) async {
   if (!_isWindows) return false;
   if (script.trim().isEmpty) return false;
@@ -52,8 +48,6 @@ Future<bool> runWindowsPowerShell(String script) async {
   }
 }
 
-/// Example helper matching the common "custom toast app" PowerShell pattern,
-/// but using HKCU (no admin) and the app's real AUMID.
 Future<bool> setupWindowsToastIdentity() => registerWindowsNotifyApp();
 
 const _toastScript = r'''
@@ -78,9 +72,6 @@ try {
 }
 ''';
 
-/// Shows a toast through a hidden PowerShell (works for unpackaged apps).
-/// Returns true if PowerShell was started; false means the caller should fall
-/// back to the plugin.
 Future<bool> showWindowsToast(String title, String body) {
   String b64(String v) => base64Encode(utf8.encode(v));
   final script = _toastScript

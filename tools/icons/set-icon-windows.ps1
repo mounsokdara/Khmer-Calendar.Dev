@@ -1,13 +1,3 @@
-# Embeds an .ico into a Windows exe (the exe's file/taskbar icon).
-#
-# `dart compile exe` has no icon option, so this uses the Win32 resource API
-# (BeginUpdateResource / UpdateResource / EndUpdateResource), no extra tools.
-#
-# Dart appends the compiled program to the exe, and rewriting resources can in theory
-# damage that, so the icon is written to a COPY first. The copy is run with -ProbeArgs
-# and must exit with -ExpectExit, the same as the original. Only then does it replace
-# the original. If anything fails the original is kept as it was (the build goes on,
-# the exe just has the default icon) and a warning is printed.
 param(
   [Parameter(Mandatory = $true)][string]$Exe,
   [Parameter(Mandatory = $true)][string]$Icon,
@@ -46,7 +36,6 @@ public static class KcResUpdate {
   $before = Invoke-Probe $exePath
   if ($before -ne $ExpectExit) { throw "original exe probe returned $before, expected $ExpectExit (cannot verify an icon change)" }
 
-  # --- read the .ico: header, entries, image data ---
   $ico = [System.IO.File]::ReadAllBytes($icoPath)
   if ([BitConverter]::ToUInt16($ico, 0) -ne 0 -or [BitConverter]::ToUInt16($ico, 2) -ne 1) { throw "$icoPath is not an .ico" }
   $count = [BitConverter]::ToUInt16($ico, 4)
@@ -61,7 +50,6 @@ public static class KcResUpdate {
     $data = New-Object byte[] $size
     [Array]::Copy($ico, $off, $data, 0, $size)
     $images += , $data
-    # GRPICONDIRENTRY = ICONDIRENTRY without the file offset, plus the resource id
     $gw.Write($ico[$e]); $gw.Write($ico[$e + 1]); $gw.Write($ico[$e + 2]); $gw.Write($ico[$e + 3])
     $gw.Write([BitConverter]::ToUInt16($ico, $e + 4)); $gw.Write([BitConverter]::ToUInt16($ico, $e + 6))
     $gw.Write([UInt32]$size); $gw.Write([UInt16]($i + 1))
@@ -69,7 +57,6 @@ public static class KcResUpdate {
   $gw.Flush()
   $groupBytes = $group.ToArray()
 
-  # --- write the resources into a copy ---
   $tmp = "$exePath.icon-tmp.exe"
   Copy-Item $exePath $tmp -Force
   $RT_ICON = [IntPtr]3; $RT_GROUP_ICON = [IntPtr]14
@@ -83,7 +70,6 @@ public static class KcResUpdate {
   $endOk = [KcResUpdate]::EndUpdateResource($h, (-not $ok))
   if (-not ($ok -and $endOk)) { throw "UpdateResource failed ($([Runtime.InteropServices.Marshal]::GetLastWin32Error()))" }
 
-  # --- the patched copy must still behave the same ---
   $after = Invoke-Probe $tmp
   if ($after -ne $ExpectExit) { throw "patched exe probe returned $after, expected $ExpectExit" }
 

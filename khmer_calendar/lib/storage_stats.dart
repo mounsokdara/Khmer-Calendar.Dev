@@ -9,14 +9,11 @@ import 'storage_usage.dart';
 import 'store.dart';
 import 'weather.dart' show clearWeatherMemoryCache;
 
-/// What the app keeps on this device.
 class StorageStats {
   const StorageStats({required this.dataBytes, required this.cacheBytes});
 
-  /// Settings, events and reminders (and the custom sound) the user would lose by clearing data.
   final int dataBytes;
 
-  /// Files the app downloaded and can fetch again.
   final int cacheBytes;
 
   int get totalBytes => dataBytes + cacheBytes;
@@ -36,7 +33,6 @@ int _valueBytes(Object? v) {
   return 0;
 }
 
-/// Size of everything saved through SharedPreferences (settings, events, reminders, weather cities).
 Future<int> _prefsBytes() async {
   try {
     final prefs = await SharedPreferences.getInstance();
@@ -55,7 +51,6 @@ Future<StorageStats> loadStorageStats() async {
   return StorageStats(dataBytes: r[0] + r[1], cacheBytes: r[2]);
 }
 
-/// Deletes every file the app can rebuild plus the in-memory copies, and returns the bytes freed on disk.
 Future<int> clearAppCache() async {
   final freed = await clearCacheFiles();
   try {
@@ -67,12 +62,10 @@ Future<int> clearAppCache() async {
   return freed;
 }
 
-/// Number of events that have a reminder set.
 int reminderCount(AppStore store) => store.events.where((e) => (e.reminderDate ?? '').isNotEmpty).length;
 
 String formatCount(int n, Lang lang) => lang == Lang.en ? '$n' : khmerNum(n);
 
-/// "12.4 MB" with Khmer digits when the app is in Khmer.
 String formatBytes(int bytes, Lang lang) {
   const units = ['B', 'KB', 'MB', 'GB'];
   var v = bytes < 0 ? 0.0 : bytes.toDouble();

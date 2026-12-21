@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Sign (and verify) a macOS .app with codesign, using a .p12 from a base64 secret.
-#
-# Usage: PFX_B64=... PFX_PASS=... [SIGN_IDENTITY="Mounsok Dara"] sign-macos.sh <path/to/App.app>
-#
-# A throw-away keychain is created for the job and the .p12 is deleted afterwards.
-# Fails if the secret is missing, the identity is not found, or verification fails.
 set -euo pipefail
 APP="${1:?path to the .app bundle}"
 : "${PFX_B64:?DESKTOP_SIGN_PFX_BASE64 secret is missing}" "${PFX_PASS:?DESKTOP_SIGN_PASSWORD secret is missing}"

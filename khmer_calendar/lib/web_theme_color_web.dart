@@ -13,7 +13,6 @@ void syncWebThemeColor(ColorScheme scheme) {
       m.setAttribute('content', hex);
       web.document.head?.append(m);
     }
-    // package:web: style lives on HTMLElement, not Element.
     void paint(web.Element? el) {
       if (el == null) return;
       (el as web.HTMLElement).style.setProperty('background', hex);

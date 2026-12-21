@@ -1,13 +1,3 @@
-# Build the Windows setup wizard (Inno Setup) from the finished Release folder, then
-# install and uninstall it silently as a smoke test.
-#
-# Usage: ./build-installer.ps1 -SourceDir <Release folder> -OutDir <dir> -Version 1.0.4 [-Arch x64|arm64|universal] -Uninstaller <uninstall.exe> [-Arm64Dir <arm64 Release folder>]
-#   x64 / arm64: -SourceDir is that build.  universal: -SourceDir is the x64 build and -Arm64Dir the arm64 build;
-#   the installer carries both and installs the one that matches the PC.
-#
-# Run AFTER the app files are signed and the Visual C++ runtime is bundled, so the
-# installer carries exactly what the portable zip carries.
-# Fails if the installer is not produced, or the silent install / uninstall test fails.
 param(
   [Parameter(Mandatory = $true)][string]$SourceDir,
   [Parameter(Mandatory = $true)][string]$OutDir,

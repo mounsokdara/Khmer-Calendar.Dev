@@ -29,7 +29,6 @@ class MorePage extends StatelessWidget {
                 children: [
             Text(t(lang, 'moreTitle'), style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 12),
-            // One grouped section for related destinations; avoid one-tile SegmentedGroups.
             SegmentedGroup(
               padding: EdgeInsets.zero,
               children: [
@@ -107,13 +106,11 @@ Future<void> _pickWidget(BuildContext context, AppStore store) async {
     ),
   );
   if (kind == null || !context.mounted) return;
-  // Push latest data so a newly pinned widget shows correct content immediately.
   await syncHomeWidget(store);
   if (kind == 'weather') await syncWeatherWidget(store);
   if (!context.mounted) return;
   String? config;
   if (kind == 'today') {
-    // Edit first; the widget is added only after Save.
     config = await Navigator.of(context, rootNavigator: true).push<String>(
       MaterialPageRoute(builder: (_) => WidgetConfigPage(store: store, widgetId: -1, pinOnSave: true)),
     );
@@ -121,8 +118,6 @@ Future<void> _pickWidget(BuildContext context, AppStore store) async {
   }
   final ok = await pinHomeWidget(kind, config);
   if (!context.mounted) return;
-  // ok=true means the system accepted the pin request (or opened the picker).
-  // The launcher may still show its own confirmation sheet.
   SlideSnackBar.show(
     context,
     message: t(lang, ok ? 'homeWidgetPinned' : 'homeWidgetHow'),

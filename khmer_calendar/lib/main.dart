@@ -37,12 +37,8 @@ import 'windows_native.dart';
 
 final store = AppStore();
 
-/// Entry point. When launched with --autostart / --background (login item,
-/// Run key, LaunchAgent, or .desktop Exec), runs the headless reminder service
-/// only — no window, no router.
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Portable Windows copy: point the data folders at the app folder before anything reads settings.
   await setupPortableStorage();
 
   final background =
@@ -57,7 +53,6 @@ Future<void> main(List<String> args) async {
   IntlHelper.localeName =
       WidgetsBinding.instance.platformDispatcher.locale.languageCode;
   await Future.wait([NetStatus.start(), Haptics.instance.init()]);
-  // Register AUMID + Start Menu shortcut early so toasts look correct.
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
     unawaited(setupWindowsToastIdentity());
   }
@@ -65,14 +60,7 @@ Future<void> main(List<String> args) async {
   store.hydrate().then((_) => applyStoredPermissions(store));
 }
 
-/// Headless path used at login / boot. Keeps the process alive so scheduled
-/// notifications stay registered. Native code holds a hidden window (Windows /
-/// Linux) or an accessory NSApp (macOS).
-///
-/// Re-hydrates SharedPreferences every loop so tasks / settings / events edited
-/// in the UI process are picked up by the background process.
 Future<void> _runBackgroundService() async {
-  // A failure in any startup step must never end the service.
   Future<void> guarded(String what, Future<void> Function() fn) async {
     try {
       await fn();
@@ -94,12 +82,9 @@ Future<void> _runBackgroundService() async {
     await guarded('sync', () => syncReminders(store));
   }
 
-  // Keep the isolate alive. Re-load data + re-sync so UI edits reach the
-  // background process without restarting it.
   while (true) {
     await Future<void>.delayed(const Duration(minutes: 2));
     try {
-      // Fresh read from disk (UI process may have persisted new events/flags).
       await store.hydrate();
       if (store.notifyOn) {
         await initReminderEngine();

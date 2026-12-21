@@ -29,8 +29,6 @@ open class MainActivity : FlutterActivity() {
     private var pendingCode = 0
     private var channel: MethodChannel? = null
 
-    // Widget data, alarm scheduling and widget redraws are slow (big prefs commit, hundreds of
-    // AlarmManager calls, bitmap decoding). Keep them off the UI thread, one job at a time and in order.
     private val worker = Executors.newSingleThreadExecutor()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -98,7 +96,6 @@ open class MainActivity : FlutterActivity() {
                     }
                 }
                 "pinWidget" -> {
-                    // Settings chosen in the app; applied to the new widget once the launcher adds it.
                     val config = call.argument<String>("config")
                     val ed = WidgetStore.prefs(this).edit()
                     if (config != null) ed.putString(TodayConfig.pendingKey, config) else ed.remove(TodayConfig.pendingKey)
@@ -126,8 +123,6 @@ open class MainActivity : FlutterActivity() {
         }
     }
 
-    // ---- In-app dev updater: what is installed, and hand a downloaded APK to the system installer ----
-
     @Suppress("DEPRECATION")
     private fun versionCodeOf(pi: PackageInfo): Long =
         if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
@@ -145,11 +140,9 @@ open class MainActivity : FlutterActivity() {
         null
     }
 
-    /** Returns "started", "permission" (unknown-sources screen opened) or "failed". */
     private fun installApk(path: String?): String {
         if (path == null) return "failed"
         return try {
-            // Only files inside our own updates folder may be handed to the installer.
             val dir = updatesDir().canonicalFile
             val file = File(path).canonicalFile
             if (!file.path.startsWith(dir.path + File.separator) || !file.isFile) return "failed"
@@ -222,7 +215,6 @@ open class MainActivity : FlutterActivity() {
         (map["notifyReligious"] as? Boolean)?.let { ed.putBoolean("notifyReligious", it) }
         (map["notifyTasks"] as? Boolean)?.let { ed.putBoolean("notifyTasks", it) }
         ed.commit()
-        // Weather-only updates carry no notification data; rescheduling every alarm for them is wasted work.
         val touchesNotify = map.containsKey("notify_items") || map.containsKey("notifyOn")
         if (touchesNotify) NotifyKit.sync(this)
     }
@@ -243,8 +235,6 @@ open class MainActivity : FlutterActivity() {
         val cn = ComponentName(this, cls)
         if (mgr.isRequestPinAppWidgetSupported) {
             return try {
-                // Success callback so the launcher can confirm the pin; extras keep the kind for us.
-                // Mutable so the launcher can add the new widget's id to the callback.
                 val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
                 val success = PendingIntent.getBroadcast(
                     this,
@@ -262,13 +252,10 @@ open class MainActivity : FlutterActivity() {
         return openWidgetPicker(kind)
     }
 
-    /** Fallback when requestPinAppWidget is unsupported: open the system widget picker filtered to this app when possible. */
     private fun openWidgetPicker(kind: String?): Boolean {
         return try {
-            // Prefer the modern pin flow result; otherwise send the user to the widget host list.
             val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-                // Some launchers honor package filter; ignore if not.
                 putExtra("appWidgetProvider", ComponentName(
                     this@MainActivity,
                     when (kind) {
@@ -282,7 +269,6 @@ open class MainActivity : FlutterActivity() {
             true
         } catch (_: Exception) {
             try {
-                // Last resort: open home so the user can long-press and add the widget.
                 startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 true
             } catch (_: Exception) {

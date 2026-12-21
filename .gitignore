@@ -1,14 +1,11 @@
-# Flutter
 khmer_calendar/build/
 khmer_calendar/.dart_tool/
 khmer_calendar/.flutter-plugins
 khmer_calendar/.flutter-plugins-dependencies
 khmer_calendar/.idea/
 
-# Release staging (made by the Release workflow)
 release-files/
 
-# Secrets and signing keys live in the private vault repo / GitHub secrets
 .env
 .env.*
 *.keystore
@@ -20,7 +17,6 @@ key.properties
 .wrangler/
 wrangler.toml
 
-# Icons drawn from tools/icons/svg by tools/icons/generate.sh (CI builds them)
 tools/icons/*.png
 tools/icons/*.ico
 tools/icons/*.icns

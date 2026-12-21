@@ -1,10 +1,4 @@
 #!/bin/sh
-# Adds "Khmer Calendar Updater" and "Khmer Calendar Background Service" to the application menu
-# with their own icons (down-arrow badge / gear badge). Linux programs cannot carry an icon inside
-# the file, so the icons come from these launcher entries instead.
-#
-# Run it once from the extracted Khmer Calendar folder (the one that has update-linux-* and
-# khmer-calendar-bg):   sh install-linux-launchers.sh      Remove them again:   sh install-linux-launchers.sh --remove
 set -eu
 DIR="$(cd "$(dirname "$0")" && pwd)"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -29,7 +23,6 @@ mkdir -p "$APPS" "$ICONS"
 cp "$DIR/icons/khmer-calendar-update.png" "$ICONS/$UPD_ID.png"
 cp "$DIR/icons/khmer-calendar-bg.png" "$ICONS/$BG_ID.png"
 
-# Exec paths with spaces/quotes must be quoted in a .desktop file.
 q() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\\\\\/g; s/"/\\\\"/g; s/`/\\\\`/g; s/\$/\\\\$/g')"; }
 
 cat > "$APPS/$UPD_ID.desktop" <<EOF

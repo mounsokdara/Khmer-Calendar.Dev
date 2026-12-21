@@ -1,25 +1,3 @@
-// Khmer Calendar updater (Windows: update-windows.exe, Linux: update-linux-<arch>).
-//
-// Flow:
-//   1. app finishes download and starts this program
-//   2. this program closes the app (waits briefly, then force-closes if needed)
-//   3. after the app is gone, unpack the package and replace files
-//   4. write the stamp file and start the new app
-// Before touching any file it checks that nothing else is using the app files. If something is,
-// it asks the user to close it (Retry / Cancel) instead of failing silently.
-// If anything fails it logs why, writes <stamp folder>/update_result.json (the app shows it on the
-// next start) and still tries to restart the old app.
-// Log: <temp>/khmer_update.log
-//
-//   update --pid 123 --app-dir <dir> --exe khmer_calendar[.exe] --archive <file>
-//          [--stamp <file> --built-at <iso time> --sha <commit>]
-//
-// Standalone mode (download KhmerCalendar-Updater-* from the release and run it, the app does not
-// need to be started): with no --pid/--archive it finds the installed app, downloads the latest
-// package itself, closes the app if it is running, updates it and starts it again.
-//   KhmerCalendar-Updater-windows-x64.exe [--app-dir <dir>]
-//
-// Plain Dart, no packages: `dart compile exe tools/updater/update.dart -o update-windows.exe`
 import 'dart:convert';
 import 'dart:io';
 
@@ -34,7 +12,7 @@ void _say(String m) {
     _log.writeAsStringSync('${DateTime.now().toIso8601String()} $m\n', mode: FileMode.append);
   } catch (_) {}
   try {
-    stdout.writeln(m); // visible when the updater is started by hand (console window)
+    stdout.writeln(m);
   } catch (_) {}
 }
 
@@ -50,7 +28,6 @@ Future<bool> _alive(int pid) async {
   if (Platform.isWindows) {
     final r = await Process.run('tasklist', ['/FI', 'PID eq $pid', '/NH', '/FO', 'CSV']);
     final out = '${r.stdout}';
-    // CSV lines look like: "khmer_calendar.exe","1234","Session Name",...
     return RegExp('"$pid"').hasMatch(out);
   }
   return (await Process.run('kill', ['-0', '$pid'])).exitCode == 0;
@@ -64,9 +41,7 @@ Future<void> _waitUntilGone(int pid, {int attempts = 100}) async {
   throw 'The app (pid $pid) did not close in time';
 }
 
-/// Close the running app so its files are unlocked, then wait until it is gone.
 Future<void> _closeApp(int pid) async {
-  // Brief window for the app to exit itself after launching us.
   for (var i = 0; i < 25; i++) {
     if (!await _alive(pid)) {
       _say('app already exited (pid $pid)');
@@ -93,13 +68,11 @@ Future<void> _closeApp(int pid) async {
   }
 
   await _waitUntilGone(pid);
-  // Extra settle time so antivirus / Explorer release file locks.
   await Future<void>.delayed(const Duration(milliseconds: 600));
   _say('app closed');
 }
 
 
-/// Thrown when files in the app folder stay locked by another program.
 class _Blocked implements Exception {
   _Blocked(this.files, this.processes);
   final List<String> files;
@@ -109,15 +82,11 @@ class _Blocked implements Exception {
       '${processes.isEmpty ? '' : ' (${processes.join(', ')})'}';
 }
 
-/// True when [path] is this very updater program (it can never replace its own running file).
 bool _isSelf(String path) {
   final me = Platform.resolvedExecutable;
   return Platform.isWindows ? path.toLowerCase() == me.toLowerCase() : path == me;
 }
 
-/// Package files that already exist in the app folder but cannot be opened for writing right now
-/// (Windows: sharing violation; Linux: "text file busy"; or read-only). The running updater itself
-/// is skipped: it is not part of what has to be replaced.
 List<String> _lockedFiles(Directory from, Directory to) {
   final out = <String>[];
   for (final f in from.listSync(recursive: true, followLinks: false).whereType<File>()) {
@@ -133,7 +102,6 @@ List<String> _lockedFiles(Directory from, Directory to) {
   return out;
 }
 
-/// Programs that must never be force closed (the system or the shell would break).
 const _protectedNames = {
   'explorer', 'svchost', 'services', 'system', 'csrss', 'wininit', 'winlogon', 'lsass', 'dwm', 'smss',
   'searchindexer', 'searchhost', 'searchprotocolhost', 'msmpeng', 'trustedinstaller', 'fontdrvhost',
@@ -143,8 +111,8 @@ const _protectedNames = {
 class _Proc {
   _Proc(this.id, this.name, [this.desc = '']);
   final int id;
-  final String name; // process name, for example khmer_calendar.exe
-  final String desc; // friendly name when the system knows one, for example "Windows Explorer"
+  final String name;
+  final String desc;
 
   bool get isProtected => _protectedNames.contains(name.toLowerCase().replaceAll(RegExp(r'\.exe$'), ''));
 
@@ -155,8 +123,6 @@ class _Proc {
   }
 }
 
-// Windows Restart Manager: the same API the Windows installer uses to learn which programs
-// have a file open. Works for files held by Explorer, antivirus, editors, other apps...
 const _restartManagerScript = r"""
 $src = @'
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Runtime.InteropServices;
@@ -197,9 +163,6 @@ Add-Type -TypeDefinition $src
 [KcLock]::Who($env:KC_FILES.Split('|')) | ForEach-Object { $_ }
 """;
 
-/// The programs that really use the app files, never this updater itself. On Windows this asks the
-/// Restart Manager about the locked files (and also lists anything running from the app folder);
-/// on Linux it looks at open files and loaded libraries; best effort, empty when unknown.
 Future<List<_Proc>> _blockingProcesses(String appDir, [List<String> lockedPaths = const []]) async {
   final dir = appDir.endsWith(_sep) ? appDir : '$appDir$_sep';
   final byId = <int, _Proc>{};
@@ -266,7 +229,6 @@ Future<List<_Proc>> _blockingProcesses(String appDir, [List<String> lockedPaths 
   return byId.values.toList();
 }
 
-/// Runs a PowerShell script (encoded, so no quoting problems); values go in as environment variables.
 Future<ProcessResult> _powershell(String script, Map<String, String> env) {
   final bytes = <int>[];
   for (final u in script.codeUnits) {
@@ -279,7 +241,6 @@ Future<ProcessResult> _powershell(String script, Map<String, String> env) {
   );
 }
 
-/// Close other programs for the user (Force close). Never touches this updater or system programs.
 Future<void> _forceClose(List<_Proc> procs) async {
   for (final p in procs) {
     if (p.id == pid || p.isProtected) continue;
@@ -292,7 +253,7 @@ Future<void> _forceClose(List<_Proc> procs) async {
       }
     } catch (_) {}
   }
-  await Future<void>.delayed(const Duration(milliseconds: 1500)); // let the system release the files
+  await Future<void>.delayed(const Duration(milliseconds: 1500));
 }
 
 Future<bool> _isAlive(int id) async {
@@ -307,14 +268,11 @@ Future<bool> _isAlive(int id) async {
   }
 }
 
-/// Programs from [procs] that are still running (a normal force close was not enough).
 Future<List<_Proc>> _stillRunning(List<_Proc> procs) async => [
       for (final p in procs)
         if (await _isAlive(p.id)) p,
     ];
 
-/// Force close with administrator rights. The system shows its own permission prompt
-/// (Windows UAC, Linux polkit); if the user says no, nothing happens.
 Future<void> _forceCloseAdmin(List<_Proc> procs) async {
   final ids = [for (final p in procs) if (p.id != pid && !p.isProtected) p.id];
   if (ids.isEmpty) return;
@@ -341,8 +299,6 @@ Future<void> _forceCloseAdmin(List<_Proc> procs) async {
 
 enum _Choice { retry, force, admin, cancel }
 
-/// Native dialog (no Flutter here: the app is closed while we update).
-/// Without a dialog tool it returns cancel and the failure is reported by the app on the next start.
 Future<_Choice> _ask(String title, String message, {required bool canForce, bool canAdmin = false}) async {
   try {
     if (Platform.isWindows) {
@@ -385,7 +341,6 @@ Future<_Choice> _ask(String title, String message, {required bool canForce, bool
       }
       final kdialog = await Process.run('which', ['kdialog']);
       if (kdialog.exitCode == 0) {
-        // kdialog has three buttons: yes / no / cancel
         if (canAdmin) {
           final r = await Process.run('kdialog', ['--title', title, '--yes-label', 'Force as administrator', '--no-label', 'Retry', '--cancel-label', 'Cancel', '--yesnocancel', message]);
           return r.exitCode == 0 ? _Choice.admin : (r.exitCode == 1 ? _Choice.retry : _Choice.cancel);
@@ -402,7 +357,6 @@ Future<_Choice> _ask(String title, String message, {required bool canForce, bool
   return _Choice.cancel;
 }
 
-/// Yes / No question in a native dialog. Returns false when there is no dialog tool.
 Future<bool> _confirm(String title, String message, {String yes = 'Reinstall', String no = 'Cancel'}) async {
   try {
     if (Platform.isWindows) {
@@ -433,9 +387,6 @@ Future<bool> _confirm(String title, String message, {String yes = 'Reinstall', S
   return false;
 }
 
-/// Wait until the files we must replace are free. If another program keeps them locked, tell the
-/// user which one and let them close it and retry, or force close it. Nothing is copied until
-/// everything is free, so a blocked update never leaves a half-updated app.
 Future<void> _waitForUnlocked(Directory from, Directory to) async {
   var asked = 0;
   var forceTried = false;
@@ -456,7 +407,6 @@ Future<void> _waitForUnlocked(Directory from, Directory to) async {
         ? 'Could not tell which program is using them. Close any other program that might (including another copy of Khmer Calendar, or a File Explorer window showing the app folder).'
         : 'Programs using these files:\n${procs.map((p) => '  - $p${p.isProtected ? '  (system program)' : ''}').join('\n')}\n\n'
             'Close ${closable.isEmpty ? 'them' : (closable.length == 1 ? 'it' : 'them')}${system.isEmpty ? '' : ' (or the window that uses the app folder)'}, or click Force close and the updater will close ${closable.isEmpty ? 'it' : 'the ones it can'} for you (unsaved work in it is lost).';
-    // A normal force close was tried and something is still running: offer administrator rights.
     final stuck = forceTried ? await _stillRunning(closable) : <_Proc>[];
     final adminNote = stuck.isEmpty
         ? ''
@@ -503,14 +453,12 @@ Future<Directory> _unpack(String archive) async {
   if (stage.existsSync()) stage.deleteSync(recursive: true);
   stage.createSync(recursive: true);
   final zip = archive.toLowerCase().endsWith('.zip');
-  // Windows: use the built-in bsdtar (it reads zip); a `tar` from Git for Windows could not.
   final tar = Platform.isWindows ? '${Platform.environment['SystemRoot'] ?? r'C:\\Windows'}\\System32\\tar.exe' : 'tar';
   final r = await Process.run(tar, [zip ? '-xf' : '-xzf', archive, '-C', stage.path]);
   if (r.exitCode != 0) throw 'Unpack failed (${r.exitCode}): ${r.stderr}';
   return stage;
 }
 
-/// The folder that holds the main executable (the package may or may not wrap it in one extra folder).
 Directory _packageRoot(Directory stage, String exe) {
   if (File('${stage.path}$_sep$exe').existsSync()) return stage;
   for (final e in stage.listSync().whereType<Directory>()) {
@@ -521,7 +469,6 @@ Directory _packageRoot(Directory stage, String exe) {
 
 Future<void> _copyOver(Directory from, Directory to, String exe) async {
   final files = from.listSync(recursive: true, followLinks: false).whereType<File>().toList()
-    // The main executable goes last: if copying breaks half way, the old app still starts.
     ..sort((a, b) {
       final ae = a.path.endsWith('$_sep$exe') ? 1 : 0;
       final be = b.path.endsWith('$_sep$exe') ? 1 : 0;
@@ -540,7 +487,7 @@ Future<void> _copyOver(Directory from, Directory to, String exe) async {
         f.copySync(dest.path);
         break;
       } on FileSystemException {
-        if (attempt >= 30) rethrow; // files stay locked for a moment after a process ends (antivirus, indexer)
+        if (attempt >= 30) rethrow;
         await Future<void>.delayed(const Duration(milliseconds: 400));
       }
     }
@@ -551,7 +498,6 @@ Future<void> _copyOver(Directory from, Directory to, String exe) async {
 Future<void> _start(String appDir, String exe) async {
   final path = '$appDir$_sep$exe';
   if (Platform.isWindows) {
-    // Fully detach so restart is not tied to this updater process.
     await Process.start(
       'cmd',
       ['/c', 'start', '', '/B', path],
@@ -564,17 +510,12 @@ Future<void> _start(String appDir, String exe) async {
 }
 
 
-// ---------------------------------------------------------------- standalone mode
-
-// ---------------------------------------------------------------- version check (standalone)
-
 List<int> _versionParts(String v) {
   final m = RegExp(r'^v?(\d+(?:\.\d+)*)').firstMatch(v.trim());
   if (m == null) return const [0];
   return [for (final p in m.group(1)!.split('.')) int.tryParse(p) ?? 0];
 }
 
-/// Any number of dots: 1.0.5 and 1.0.5.1.2 both work.
 int _compareVersions(String a, String b) {
   final x = _versionParts(a), y = _versionParts(b);
   for (var i = 0; i < x.length || i < y.length; i++) {
@@ -584,10 +525,7 @@ int _compareVersions(String a, String b) {
   return 0;
 }
 
-/// Version of the installed app: version.txt in the package folder, else Flutter's data/flutter_assets/version.json.
-/// Returns (versionName, buildNumber), either may be null when unknown.
 Future<(String?, int?)> _installedVersion(String appDir, String exe) async {
-  // version.txt next to the program is the source (full name like 1.0.5.1).
   try {
     final t = File('$appDir${_sep}version.txt');
     if (t.existsSync()) {
@@ -618,8 +556,6 @@ Future<(String?, int?)> _installedVersion(String appDir, String exe) async {
   return (null, null);
 }
 
-/// How the published release compares with the installed app. Decided only by version.txt
-/// (versionName, then versionCode) against the installed app. Publish dates are never used.
 enum _Compare { newer, same, ahead, unknown }
 
 _Compare _compareInstalled({
@@ -628,7 +564,7 @@ _Compare _compareInstalled({
   required String remoteVersion,
   required int? remoteBuild,
 }) {
-  if (installedVersion == null) return _Compare.unknown; // cannot tell: let the user update
+  if (installedVersion == null) return _Compare.unknown;
   final c = _compareVersions(remoteVersion, installedVersion);
   if (c > 0) return _Compare.newer;
   if (c < 0) return _Compare.ahead;
@@ -639,7 +575,6 @@ _Compare _compareInstalled({
   return _Compare.same;
 }
 
-/// Plain message box (or console line when no dialog tool exists).
 Future<void> _notify(String title, String message) async {
   try {
     if (Platform.isWindows) {
@@ -692,7 +627,6 @@ Future<String?> _pickFolder(String message) async {
 
 String _exeName() => Platform.isWindows ? 'khmer_calendar.exe' : 'khmer_calendar';
 
-/// Where the installed app most likely lives.
 List<String> _appDirCandidates() {
   final env = Platform.environment;
   final out = <String>[File(Platform.resolvedExecutable).parent.path];
@@ -710,11 +644,9 @@ List<String> _appDirCandidates() {
   return out;
 }
 
-/// Same folder the app uses for its "installed build" stamp and the failure report.
 String? _supportDir(String appDir) {
   final env = Platform.environment;
   if (Platform.isWindows) {
-    // A portable copy (no uninstaller, or portable.flag) keeps everything in its own userdata folder.
     final installed = File('$appDir${_sep}uninstall.exe').existsSync() || File('$appDir${_sep}unins000.exe').existsSync();
     if (!installed || File('$appDir${_sep}portable.flag').existsSync()) return '$appDir${_sep}userdata';
     final b = env['APPDATA'];
@@ -745,7 +677,7 @@ Future<String> _getText(String url) async {
     if (res.statusCode != 200) throw 'GitHub answered ${res.statusCode} for $url';
     return await res.transform(utf8.decoder).join();
   } on TlsException {
-    final v = await _curl([url]); // system certificate problem: let curl try
+    final v = await _curl([url]);
     if (v != null) return v;
     throw 'Secure connection failed. Check the date/time, then try again.';
   } finally {
@@ -789,7 +721,6 @@ Future<void> _downloadFile(String url, File target, int expected) async {
   }
 }
 
-/// Ids of running app processes that live in [appDir].
 Future<List<int>> _appPids(String appDir, String exe) async {
   final dir = appDir.endsWith(_sep) ? appDir : '$appDir$_sep';
   final ids = <int>[];
@@ -824,7 +755,6 @@ Future<String> _linuxArch() async {
   return (m == 'aarch64' || m == 'arm64') ? 'arm64' : 'x64';
 }
 
-/// Everything the app would do itself: find the install, fetch the newest package, update, restart.
 Future<void> _standalone(Map<String, String> a) async {
   const title = 'Khmer Calendar updater';
   if (!Platform.isWindows && !Platform.isLinux) {
@@ -834,7 +764,6 @@ Future<void> _standalone(Map<String, String> a) async {
   final exe = _exeName();
   _say('--- standalone update start');
 
-  // 1. Where is the app?
   String? appDir = a['app-dir'];
   if (appDir == null) {
     for (final c in _appDirCandidates()) {
@@ -856,7 +785,6 @@ Future<void> _standalone(Map<String, String> a) async {
   if (support != null) stampPath = '$support${_sep}updatebuild.json';
 
   try {
-    // 2. What is the newest build for this device?
     _say('checking the latest version...');
     final versionText = await _getText('https://raw.githubusercontent.com/$_repo/main/version.txt?cb=${DateTime.now().millisecondsSinceEpoch}');
     final version = RegExp(r'^\s*versionName\s*=\s*(\S+)\s*$', multiLine: true).firstMatch(versionText)?.group(1);
@@ -880,7 +808,6 @@ Future<void> _standalone(Map<String, String> a) async {
     }
     if (asset == null) throw 'No package for this device in release v$version yet. It may still be publishing, try again in a few minutes.';
 
-    // 3. Is there anything newer than what is installed?
     final remoteCode = int.tryParse(RegExp(r'^\s*versionCode\s*=\s*(\d+)', multiLine: true).firstMatch(versionText)?.group(1) ?? '');
     final (installedV, installedCode) = await _installedVersion(appDir, exe);
     final cmp = _compareInstalled(
@@ -909,7 +836,6 @@ Future<void> _standalone(Map<String, String> a) async {
       }
     }
 
-    // 4. Download.
     final dl = Directory('${Directory.systemTemp.path}${_sep}khmer_update_dl');
     if (dl.existsSync()) dl.deleteSync(recursive: true);
     dl.createSync(recursive: true);
@@ -917,7 +843,6 @@ Future<void> _standalone(Map<String, String> a) async {
     _say('downloading ${asset['name']} (v$version)...');
     await _downloadFile(asset['browser_download_url'] as String, archive, (asset['size'] as num?)?.toInt() ?? 0);
 
-    // 5. Close the app if it runs, then update.
     final pids = await _appPids(appDir, exe);
     if (pids.isNotEmpty) _say('closing the running app (${pids.join(', ')})...');
     for (final p in pids) {
@@ -956,7 +881,6 @@ Future<void> _standalone(Map<String, String> a) async {
   }
 }
 
-/// Unpack, check nothing is locked, copy, write the stamp, clean up.
 Future<void> _applyUpdate({
   required String appDir,
   required String exe,
@@ -987,7 +911,6 @@ Future<void> main(List<String> args) async {
   final exe = a['exe'];
   final archive = a['archive'];
   if (pid == null || exe == null || archive == null || appDir == null) {
-    // Started by hand (double click): do the whole job ourselves.
     if (pid == null && archive == null) {
       await _standalone(a);
       return;
@@ -1017,7 +940,7 @@ Future<void> main(List<String> args) async {
       'detail': '$e',
     });
     try {
-      await _start(appDir, exe); // bring the old version back
+      await _start(appDir, exe);
     } catch (_) {}
     exit(1);
   }

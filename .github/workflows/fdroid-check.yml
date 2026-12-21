@@ -1,5 +1,3 @@
-# Builds the Android app the way F-Droid does (no keystore) and scans the APK for Google libraries.
-# Run it from Actions > F-Droid check > Run workflow, or it runs when the Android build files change.
 name: F-Droid check
 
 on:

@@ -28,16 +28,13 @@ static gboolean has_autostart_arg(char** args) {
   return FALSE;
 }
 
-// Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   if (self->background) {
-    // Keep window hidden for background service.
     return;
   }
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
-// Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
   GtkWindow* window =
@@ -67,7 +64,6 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_default_size(window, 1, 1);
     gtk_window_set_skip_taskbar_hint(window, TRUE);
     gtk_window_set_skip_pager_hint(window, TRUE);
-    // Never map the window for background service.
     gtk_widget_set_no_show_all(GTK_WIDGET(window), TRUE);
   } else {
     gtk_window_set_default_size(window, 1280, 720);
@@ -97,12 +93,10 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
-// Implements GApplication::local_command_line.
 static gboolean my_application_local_command_line(GApplication* application,
                                                   gchar*** arguments,
                                                   int* exit_status) {
   MyApplication* self = MY_APPLICATION(application);
-  // Strip out the first argument as it is the binary name.
   self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
   self->background = has_autostart_arg(self->dart_entrypoint_arguments);
 
@@ -113,9 +107,6 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  // Keep the process alive in background mode even though no window is shown.
-  // Without this, GApplication auto-quits after a few seconds because there
-  // are no mapped windows, and the Dart while(true) loop never gets to run.
   if (self->background) {
     g_application_hold(application);
   }
@@ -126,17 +117,14 @@ static gboolean my_application_local_command_line(GApplication* application,
   return TRUE;
 }
 
-// Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
 }
 
-// Implements GApplication::shutdown.
 static void my_application_shutdown(GApplication* application) {
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }
 
-// Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
