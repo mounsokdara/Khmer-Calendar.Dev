@@ -549,6 +549,7 @@ Future<void> _deleteProgram(String appDir, List<String> left, _Progress progress
   const own = {
     'khmer_calendar.exe', 'khmer-calendar-bg.exe', 'update-windows.exe', 'uninstall.exe',
     'portable.flag', 'privacy policy.url', 'unins000.exe', 'unins000.dat', 'uninstall-guard.ps1',
+    'version.txt',
   };
   final dir = Directory(appDir);
   final entries = dir.listSync(followLinks: false)
