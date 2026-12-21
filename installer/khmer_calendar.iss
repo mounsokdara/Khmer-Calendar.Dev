@@ -191,15 +191,35 @@ begin
   begin
     if Code = 20 then
       DeleteUserData := True
-    else if Code <> 0 then
+    else if Code = 1 then
     begin
-      Result := False;  { Cancel }
+      Result := False;  { Cancel: the user explicitly chose not to uninstall }
       Exit;
-    end;
+    end
+    else if Code <> 0 then
+      { The helper script hit an unexpected error instead of returning a real choice
+        (0/1/20). Don't silently abort the uninstall over it: say so and carry on,
+        keeping the user's data unless they passed /DELETEUSERDATA. }
+      SuppressibleMsgBox(
+        'Khmer Calendar could not show the "delete my data" prompt (the helper script ' +
+        'hit an unexpected error). Continuing with the uninstall; your saved data will ' +
+        'be kept unless you re-run uninstall with /DELETEUSERDATA.',
+        mbInformation, MB_OK, IDOK);
   end;
   StopAppProcesses;
-  if RunGuard('guard', False, Code) and (Code <> 0) then
-    Result := False;  { blocked by another program and the user cancelled }
+  if RunGuard('guard', False, Code) then
+  begin
+    if Code = 1 then
+    begin
+      Result := False;  { Cancel: the user chose not to force-close the blocking program }
+      Exit;
+    end
+    else if Code <> 0 then
+      SuppressibleMsgBox(
+        'Khmer Calendar could not check for programs using its files (the helper script ' +
+        'hit an unexpected error). Continuing with the uninstall anyway.',
+        mbInformation, MB_OK, IDOK);
+  end;
 end;
 
 { Settings, reminders and events live in SharedPreferences (shared_preferences.json), the weather
@@ -217,6 +237,7 @@ begin
   DelTree(ExpandConstant('{%TEMP}\khmer_update_dl'), True, True, True);
   DeleteFile(ExpandConstant('{%TEMP}\khmer_calendar_bg.log'));
   DeleteFile(ExpandConstant('{%TEMP}\khmer_calendar_toast.log'));
+  DeleteFile(ExpandConstant('{%TEMP}\khmer_calendar_uninstall_error.log'));
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

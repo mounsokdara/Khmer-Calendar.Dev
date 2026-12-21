@@ -15,6 +15,16 @@ param(
   [string]$AppName = 'Khmer Calendar'
 )
 $ErrorActionPreference = 'Stop'
+# Exit codes 0 / 1 / 20 are real choices the installer understands (see header above).
+# Anything else below (99) means this script itself broke before it could ask: log it
+# so it is debuggable, and let the installer know to carry on rather than go silent.
+trap {
+  try {
+    Add-Content -Path (Join-Path $env:TEMP 'khmer_calendar_uninstall_error.log') `
+      -Value ("{0} [{1}] {2}" -f (Get-Date -Format o), $Mode, $_)
+  } catch {}
+  exit 99
+}
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
