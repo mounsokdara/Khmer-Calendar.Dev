@@ -583,9 +583,19 @@ int _compareVersions(String a, String b) {
   return 0;
 }
 
-/// Version of the installed app: Flutter writes data/flutter_assets/version.json into every desktop bundle.
+/// Version of the installed app: version.txt in the package folder, else Flutter's data/flutter_assets/version.json.
 /// Returns (versionName, buildNumber), either may be null when unknown.
 Future<(String?, int?)> _installedVersion(String appDir, String exe) async {
+  // version.txt next to the program is the source (full name like 1.0.5.1).
+  try {
+    final t = File('$appDir${_sep}version.txt');
+    if (t.existsSync()) {
+      final text = t.readAsStringSync();
+      final v = RegExp(r'^\s*versionName\s*=\s*(\S+)', multiLine: true).firstMatch(text)?.group(1);
+      final c = RegExp(r'^\s*versionCode\s*=\s*(\d+)', multiLine: true).firstMatch(text)?.group(1);
+      if (v != null) return (v, int.tryParse(c ?? ''));
+    }
+  } catch (_) {}
   try {
     final f = File('$appDir${_sep}data${_sep}flutter_assets${_sep}version.json');
     if (f.existsSync()) {

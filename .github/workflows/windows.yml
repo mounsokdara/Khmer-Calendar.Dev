@@ -52,9 +52,9 @@ jobs:
             Write-Host "::error title=flutter build windows failed::$tail"
             exit 1
           }
-      - name: Put the full version name into version.json
+      - name: Put version.txt into the package folder
         shell: bash
-        run: bash scripts/patch-version-json.sh khmer_calendar/build/windows/${{ matrix.arch }}/runner/Release
+        run: cp version.txt khmer_calendar/build/windows/${{ matrix.arch }}/runner/Release/version.txt
       - name: Sign windows (Authenticode)
         shell: pwsh
         env:
