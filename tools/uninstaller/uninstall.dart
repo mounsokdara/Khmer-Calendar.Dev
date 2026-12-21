@@ -107,7 +107,7 @@ Future<int> _preview(String folder) async {
       final r = await _progressWindow(file);
       if (r.exitCode != 0) throw 'progress: ${r.stderr}';
     },
-    'success': () => _message('Uninstall complete', 'Khmer Calendar was uninstalled successfully.\r\n\r\nYour data was deleted.'),
+    'success': () => _message('Uninstall complete', 'Khmer Calendar was uninstalled successfully, including your user data.'),
     'failed': () => _failed('The uninstall failed. Some files may already have been deleted.'),
   };
   var bad = 0;
@@ -333,8 +333,7 @@ Future<void> _remove(File planFile) async {
     await progress.close();
     if (silent) return;
     if (left.isEmpty) {
-      await _message('Uninstall complete', '$_appName was uninstalled successfully.\r\n\r\n'
-          '${data.isEmpty ? 'No saved data was deleted.' : 'Your data was deleted.'}');
+      await _message('Uninstall complete', '$_appName was uninstalled successfully${data.isEmpty ? '.' : ', including your user data.'}');
     } else {
       await _failed('The uninstall did not finish completely. These could not be deleted:\r\n\r\n'
           '${left.take(10).join('\r\n')}');

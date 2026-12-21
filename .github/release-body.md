@@ -12,6 +12,7 @@
 - Add widget (More): adds the widget to the home screen. The Today widget opens its edit screen first.
 
 ## Improved:
+- Windows uninstaller: the last message now says the app was uninstalled successfully, including your user data when it was deleted.
 - Windows uninstaller removes leftover registry entries (startup, notifications, Installed apps) and shortcuts.
 - The updater, background service and uninstaller icons are drawn from SVG files during the build.
 - Max width on wide screens: settings, week, day, years, tasks, tools, licenses, changelog, weather and the widget editor.
@@ -19,6 +20,7 @@
 - Web: theme color and splash follow the app surface.
 
 ## Fixed:
+- Windows setup and Installed apps said version 1.0.5 instead of 1.0.5.1.
 - Windows: a second Start menu shortcut appeared outside the Khmer Calendar folder.
 - Portable Windows copy saved settings, reminders and events in Roaming app data instead of its userdata folder.
 - Events list disappeared while pinching the calendar on wide screens.

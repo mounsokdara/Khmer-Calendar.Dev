@@ -133,7 +133,7 @@ jobs:
       - name: Build the setup wizards
         shell: pwsh
         run: |
-          $v = ((Select-String -Path khmer_calendar\pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value) -replace '\+.*$',''
+          $v = (Select-String -Path version.txt -Pattern '^versionName=(\S+)').Matches[0].Groups[1].Value
           ./scripts/build-installer.ps1 -SourceDir build\x64 -OutDir installer-out -Version $v -Arch x64 -Uninstaller uninstaller-out\uninstall.exe
           if (Test-Path build\arm64) {
             ./scripts/build-installer.ps1 -SourceDir build\arm64 -OutDir installer-out -Version $v -Arch arm64 -Uninstaller uninstaller-out\uninstall.exe
