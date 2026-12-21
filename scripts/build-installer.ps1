@@ -1,7 +1,7 @@
 # Build the Windows setup wizard (Inno Setup) from the finished Release folder, then
 # install and uninstall it silently as a smoke test.
 #
-# Usage: ./build-installer.ps1 -SourceDir <Release folder> -OutDir <dir> -Version 1.0.4 [-Arch x64|arm64|universal] [-Arm64Dir <arm64 Release folder>]
+# Usage: ./build-installer.ps1 -SourceDir <Release folder> -OutDir <dir> -Version 1.0.4 [-Arch x64|arm64|universal] -Uninstaller <uninstall.exe> [-Arm64Dir <arm64 Release folder>]
 #   x64 / arm64: -SourceDir is that build.  universal: -SourceDir is the x64 build and -Arm64Dir the arm64 build;
 #   the installer carries both and installs the one that matches the PC.
 #
@@ -13,10 +13,12 @@ param(
   [Parameter(Mandatory = $true)][string]$OutDir,
   [Parameter(Mandatory = $true)][string]$Version,
   [ValidateSet('x64', 'arm64', 'universal')][string]$Arch = 'x64',
-  [string]$Arm64Dir = ''
+  [string]$Arm64Dir = '',
+  [Parameter(Mandatory = $true)][string]$Uninstaller
 )
 $ErrorActionPreference = 'Stop'
 $SourceDir = (Resolve-Path $SourceDir).Path
+$Uninstaller = (Resolve-Path $Uninstaller).Path
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $OutDir = (Resolve-Path $OutDir).Path
 if (-not (Test-Path (Join-Path $SourceDir 'khmer_calendar.exe'))) { throw "khmer_calendar.exe not found in $SourceDir" }
@@ -38,7 +40,7 @@ if (-not $iscc) { throw "ISCC.exe (Inno Setup) not found" }
 Write-Host "Using $iscc"
 
 $iss = Join-Path $PSScriptRoot '..\installer\khmer_calendar.iss'
-$defs = @("/DAppVersion=$Version", "/DArch=$Arch", "/DSourceDir=$SourceDir", "/DOutDir=$OutDir")
+$defs = @("/DAppVersion=$Version", "/DArch=$Arch", "/DSourceDir=$SourceDir", "/DOutDir=$OutDir", "/DUninstaller=$Uninstaller")
 if ($Arch -eq 'universal') { $defs += "/DArm64Dir=$Arm64Dir" }
 & $iscc @defs $iss
 if ($LASTEXITCODE -ne 0) { throw "iscc failed ($LASTEXITCODE)" }

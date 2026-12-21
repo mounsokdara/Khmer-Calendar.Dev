@@ -700,9 +700,12 @@ List<String> _appDirCandidates() {
 }
 
 /// Same folder the app uses for its "installed build" stamp and the failure report.
-String? _supportDir() {
+String? _supportDir(String appDir) {
   final env = Platform.environment;
   if (Platform.isWindows) {
+    // A portable copy (no uninstaller, or portable.flag) keeps everything in its own userdata folder.
+    final installed = File('$appDir${_sep}uninstall.exe').existsSync() || File('$appDir${_sep}unins000.exe').existsSync();
+    if (!installed || File('$appDir${_sep}portable.flag').existsSync()) return '$appDir${_sep}userdata';
     final b = env['APPDATA'];
     return b == null ? null : '$b\\mounsokdara\\khmer_calendar';
   }
@@ -838,7 +841,7 @@ Future<void> _standalone(Map<String, String> a) async {
   _say('app folder: $appDir');
 
   String? stampPath;
-  final support = _supportDir();
+  final support = _supportDir(appDir);
   if (support != null) stampPath = '$support${_sep}updatebuild.json';
 
   try {

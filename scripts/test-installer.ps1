@@ -6,12 +6,11 @@ try {
 $dir = Join-Path $env:RUNNER_TEMP 'kc-install-test'
 if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
 $log = Join-Path $env:RUNNER_TEMP 'kc-setup.log'
-$ulog = Join-Path $env:RUNNER_TEMP 'kc-uninstall.log'
 
 $p = Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"", "/LOG=`"$log`"" -Wait -PassThru
 if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "setup exited with $($p.ExitCode)" }
 $problems = @()
-foreach ($f in 'khmer_calendar.exe', 'flutter_windows.dll', 'msvcp140.dll', 'vcruntime140_1.dll', 'data\app.so', 'unins000.exe', 'uninstall-guard.ps1') {
+foreach ($f in 'khmer_calendar.exe', 'flutter_windows.dll', 'msvcp140.dll', 'vcruntime140_1.dll', 'data\app.so', 'uninstall.exe') {
   if (-not (Test-Path (Join-Path $dir $f))) { $problems += "after install, missing: $f" }
 }
 $pol = Join-Path $dir 'Privacy Policy.url'
@@ -20,6 +19,10 @@ elseif ((Get-Content $pol -Raw) -notmatch 'PRIVACY\.md') { $problems += "Privacy
 $lnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Khmer Calendar\Khmer Calendar.lnk'
 if (-not (Test-Path $lnk)) { $problems += "Start menu shortcut missing" }
 Write-Host "installed files: $((Get-ChildItem $dir -Recurse -File).Count)"
+
+foreach ($f in 'unins000.exe', 'uninstall-guard.ps1') {
+  if (Test-Path (Join-Path $dir $f)) { $problems += "after install, should not exist: $f" }
+}
 
 # A program still running from the install folder (like the app's hidden background helper) must not block the uninstall.
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -36,12 +39,15 @@ $userData = Join-Path $env:APPDATA 'mounsokdara\khmer_calendar'
 New-Item -ItemType Directory -Force $userData | Out-Null
 Set-Content (Join-Path $userData 'shared_preferences.json') '{}'
 
-$u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DELETEUSERDATA", "/LOG=`"$ulog`"" -Wait -PassThru
-if ($u.ExitCode -ne 0) {
-  $problems += "uninstaller exited with $($u.ExitCode)"
-  if (Test-Path $ulog) { Write-Host "::error title=Uninstall log::$((Get-Content $ulog -Tail 25) -join '%0A')" }
-}
-Start-Sleep -Seconds 3
+$u = Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList "/VERYSILENT", "/DELETEUSERDATA" -Wait -PassThru
+if ($u.ExitCode -ne 0) { $problems += "uninstaller exited with $($u.ExitCode)" }
+# The work goes on in a scheduled task: wait for the folder to disappear.
+for ($i = 0; $i -lt 90 -and (Test-Path $dir); $i++) { Start-Sleep -Seconds 1 }
+Start-Sleep -Seconds 5
+$ulog = Join-Path $env:TEMP 'khmer_calendar_uninstall.log'
+if (Test-Path $ulog) { Write-Host "::notice title=Uninstall log::$((Get-Content $ulog -Tail 15) -join '%0A')" }
+if (Test-Path $dir) { $problems += "uninstall left the app folder: $((Get-ChildItem $dir -Recurse -File).Name -join ', ')" }
+if (Get-ScheduledTask -TaskName 'KhmerCalendarUninstall' -ErrorAction SilentlyContinue) { $problems += "uninstall left its scheduled task" }
 if (Test-Path (Join-Path $dir 'khmer_calendar.exe')) { $problems += "uninstall left khmer_calendar.exe behind" }
 if (Test-Path $lnk) { $problems += "uninstall left the Start menu shortcut" }
 if (Test-Path $pol) { $problems += "uninstall left the Privacy Policy link" }

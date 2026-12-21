@@ -38,7 +38,7 @@ The update service and the background service have their own icons: the app icon
 
 ## Portable mode, uninstall and your data
 - **Portable (zip):** a Windows copy that was not installed by the setup wizard keeps everything (settings, reminders, events, weather cache, saved sound) in the `userdata` folder next to `khmer_calendar.exe`, so you can move or delete the folder as one piece. Create an empty `portable.flag` file next to the exe to force this in an installed copy. Source: `khmer_calendar/lib/portable*.dart`.
-- **Uninstall:** the uninstaller has an **Also delete my data** checkbox (silent: `unins000.exe /VERYSILENT /DELETEUSERDATA`). If another program has a file of the app folder open it shows **Uninstall Failed** with Try again, Cancel, Force Close and a **Force close as admin** checkbox. Source: `installer/khmer_calendar.iss`, `installer/uninstall-guard.ps1`.
+- **Uninstall:** Khmer Calendar uses its own `uninstall.exe`. It shows where your data is, has an **Also delete my data** checkbox (silent: `uninstall.exe /VERYSILENT /DELETEUSERDATA`), creates a one-time scheduled task that does the removal, and shows **Another app is open** while another program uses the files. Source: `installer/khmer_calendar.iss`, `tools/uninstaller/uninstall.dart`.
 
 ## Privacy
 [Privacy Policy](PRIVACY.md): no accounts, ads or analytics; your data stays on your device.

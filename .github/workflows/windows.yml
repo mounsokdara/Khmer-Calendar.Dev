@@ -113,14 +113,25 @@ jobs:
             $zip = "parts\windows-$a\KhmerCalendar-windows-$a.zip"
             if (Test-Path $zip) { Expand-Archive $zip "build\$a" } else { Write-Host "::warning::$zip missing - no $a installer" }
           }
+      - uses: dart-lang/setup-dart@v1
+      - name: Build and sign the uninstaller
+        shell: pwsh
+        env:
+          PFX_B64: ${{ secrets.DESKTOP_SIGN_PFX_BASE64 }}
+          PFX_PASS: ${{ secrets.DESKTOP_SIGN_PASSWORD }}
+        run: |
+          New-Item -ItemType Directory -Force uninstaller-out | Out-Null
+          dart compile exe tools/uninstaller/uninstall.dart -o uninstaller-out\uninstall.exe
+          ./tools/background/set-gui-subsystem.ps1 -Exe uninstaller-out\uninstall.exe
+          ./scripts/sign-windows.ps1 -Dir uninstaller-out
       - name: Build the setup wizards
         shell: pwsh
         run: |
           $v = ((Select-String -Path khmer_calendar\pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value) -replace '\+.*$',''
-          ./scripts/build-installer.ps1 -SourceDir build\x64 -OutDir installer-out -Version $v -Arch x64
+          ./scripts/build-installer.ps1 -SourceDir build\x64 -OutDir installer-out -Version $v -Arch x64 -Uninstaller uninstaller-out\uninstall.exe
           if (Test-Path build\arm64) {
-            ./scripts/build-installer.ps1 -SourceDir build\arm64 -OutDir installer-out -Version $v -Arch arm64
-            ./scripts/build-installer.ps1 -SourceDir build\x64 -Arm64Dir build\arm64 -OutDir installer-out -Version $v -Arch universal
+            ./scripts/build-installer.ps1 -SourceDir build\arm64 -OutDir installer-out -Version $v -Arch arm64 -Uninstaller uninstaller-out\uninstall.exe
+            ./scripts/build-installer.ps1 -SourceDir build\x64 -Arm64Dir build\arm64 -OutDir installer-out -Version $v -Arch universal -Uninstaller uninstaller-out\uninstall.exe
           }
       - name: Sign the installers (Authenticode)
         shell: pwsh
