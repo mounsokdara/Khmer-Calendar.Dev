@@ -43,7 +43,15 @@ Future<void> main(List<String> args) async {
     await _remove(File(args[1]));
     return;
   }
-  exitCode = await _prepare(args);
+  final flags = args.map((a) => a.toUpperCase()).toSet();
+  final silent = flags.contains('/VERYSILENT') || flags.contains('/SILENT');
+  try {
+    exitCode = await _prepare(args);
+  } catch (e) {
+    _say('failed to start: $e');
+    if (!silent) await _failed('The uninstall could not start. Nothing was deleted.\r\n\r\n$e');
+    exitCode = 1;
+  }
 }
 
 // ---------------------------------------------------------------- stage 1: ask and create the task
@@ -73,9 +81,12 @@ Future<int> _prepare(List<String> args) async {
   // Installed for all users: start again with administrator rights.
   if (!_canWrite(appDir) && !flags.contains('/ELEVATED')) {
     final r = await _ps(
-      r"$p = Start-Process -FilePath $env:KC_EXE -ArgumentList $env:KC_ARGS -Verb RunAs -Wait -PassThru; exit $p.ExitCode",
+      r"try { $p = Start-Process -FilePath $env:KC_EXE -ArgumentList $env:KC_ARGS -Verb RunAs -Wait -PassThru -ErrorAction Stop } catch { exit 1223 }; exit $p.ExitCode",
       {'KC_EXE': Platform.resolvedExecutable, 'KC_ARGS': [...args, '/ELEVATED'].join(' ')},
     );
+    if (r.exitCode == 1223 && !silent) {
+      await _failed('Administrator permission was not given, so nothing was deleted.');
+    }
     return r.exitCode;
   }
 
@@ -85,7 +96,10 @@ Future<int> _prepare(List<String> args) async {
   var deleteData = flags.contains('/DELETEUSERDATA');
   if (!silent) {
     final answer = await _confirm(data);
-    if (answer == 1) return 1;
+    if (answer == 1) {
+      await _message('Uninstall cancelled. Nothing was deleted.');
+      return 1;
+    }
     deleteData = answer == 20;
   }
 
@@ -148,37 +162,64 @@ exit 0
 Future<void> _remove(File planFile) async {
   final work = planFile.parent;
   File('${work.path}\\started').writeAsStringSync('ok');
+  final progress = _Progress(File('${work.path}\\progress.txt'));
+  var silent = false;
   try {
     final plan = jsonDecode(planFile.readAsStringSync()) as Map<String, dynamic>;
     final appDir = plan['appDir'] as String;
     final data = (plan['data'] as List).cast<String>();
-    final silent = plan['silent'] as bool;
-    if (!File('$appDir\\khmer_calendar.exe').existsSync()) throw 'not an app folder: $appDir';
+    silent = plan['silent'] as bool;
+    if (!File('$appDir\\khmer_calendar.exe').existsSync()) throw 'This is not a Khmer Calendar folder: $appDir';
 
+    if (!silent) await progress.open();
+    progress.set(5, 'Preparing...');
     await _ps(r"Wait-Process -Id $env:KC_PID -Timeout 30 -ErrorAction SilentlyContinue",
         {'KC_PID': '${plan['parent']}'});
+    progress.set(15, 'Closing Khmer Calendar...');
     await _closeOwnProcesses(appDir);
-    if (!await _waitForOtherApps(appDir, data, silent)) return; // cancelled: nothing deleted
+    progress.set(30, 'Checking for other open apps...');
+    if (!await _waitForOtherApps(appDir, data, silent)) {
+      await progress.close();
+      await _message('Uninstall cancelled. Nothing was deleted.');
+      return;
+    }
 
     final left = <String>[];
-    for (final d in data) {
-      await _delete(Directory(d), left);
-      if (!d.startsWith(appDir)) _removeIfEmpty(Directory(d).parent);
+    for (var i = 0; i < data.length; i++) {
+      progress.set(45 + 15 * i ~/ data.length, 'Deleting your data...');
+      await _delete(Directory(data[i]), left);
+      if (!data[i].startsWith(appDir)) _removeIfEmpty(Directory(data[i]).parent);
     }
-    await _deleteProgram(appDir, left);
-    await _deleteIntegration(appDir);
+    await _deleteProgram(appDir, left, progress);
+    progress.set(90, 'Removing shortcuts...');
+    final integration = await _deleteIntegration(appDir);
+    if (integration.exitCode != 0) {
+      _say('shortcuts: ${integration.stderr}');
+      left.add('Some shortcuts or the "Installed apps" entry');
+    }
+    progress.set(95, 'Cleaning temporary files...');
     for (final name in ['khmer_update_dl', 'khmer_update_stage', 'khmer_calendar_fired']) {
       await _delete(Directory('$_temp\\$name'), []);
     }
     _say(left.isEmpty ? 'done' : 'left behind: ${left.join(', ')}');
-    if (!silent) {
-      await _message(left.isEmpty
-          ? '$_appName was removed from this computer.'
-          : '$_appName was removed, but these could not be deleted:\r\n\r\n${left.take(10).join('\r\n')}');
+    progress.set(100, 'Finished');
+    await progress.close();
+    if (silent) return;
+    if (left.isEmpty) {
+      await _message('$_appName was uninstalled successfully.\r\n\r\n'
+          '${data.isEmpty ? 'No saved data was deleted.' : 'Your data was deleted.'}');
+    } else {
+      await _failed('The uninstall did not finish completely. These could not be deleted:\r\n\r\n'
+          '${left.take(10).join('\r\n')}');
     }
   } catch (e) {
     _say('failed: $e');
+    await progress.close();
+    if (!silent) {
+      await _failed('The uninstall failed. Some files may already have been deleted.\r\n\r\n$e');
+    }
   } finally {
+    await progress.close();
     // Remove the task, then this temporary copy once it has exited.
     await _ps(r"Unregister-ScheduledTask -TaskName $env:KC_TASK -Confirm:$false -ErrorAction SilentlyContinue",
         {'KC_TASK': _taskName});
@@ -186,6 +227,51 @@ Future<void> _remove(File planFile) async {
       r"Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Wait-Process -Id $env:KC_PID -ErrorAction SilentlyContinue; Start-Sleep 1; Remove-Item -LiteralPath $env:KC_WORK -Recurse -Force'",
       {'KC_PID': '$pid', 'KC_WORK': work.path},
     );
+  }
+}
+
+/// Progress bar window. It runs as its own PowerShell process and reads "percent|text" from a file.
+class _Progress {
+  _Progress(this.file);
+  final File file;
+  Future<ProcessResult>? _window;
+
+  Future<void> open() async {
+    set(0, 'Starting...');
+    _window = _ps(r'''
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$f = New-Object System.Windows.Forms.Form -Property @{ Text = 'Uninstalling Khmer Calendar'; TopMost = $true; StartPosition = 'CenterScreen'; FormBorderStyle = 'FixedDialog'; ControlBox = $false; ClientSize = '460,100' }
+$l = New-Object System.Windows.Forms.Label -Property @{ Location = '16,16'; Size = '428,24' }
+$b = New-Object System.Windows.Forms.ProgressBar -Property @{ Location = '16,48'; Size = '428,26' }
+$f.Controls.AddRange(@($l, $b))
+$t = New-Object System.Windows.Forms.Timer -Property @{ Interval = 150 }
+$t.Add_Tick({
+  if (-not (Get-Process -Id $env:KC_PID -ErrorAction SilentlyContinue)) { $f.Close(); return }
+  $line = Get-Content -LiteralPath $env:KC_FILE -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($line -eq 'close') { $f.Close(); return }
+  if ($line -match '^(\d+)\|(.*)$') { $b.Value = [Math]::Min(100, [int]$Matches[1]); $l.Text = $Matches[2] }
+})
+$t.Start()
+[void]$f.ShowDialog()
+''', {'KC_FILE': file.path, 'KC_PID': '$pid'});
+  }
+
+  void set(int percent, String text) => _write('$percent|$text');
+
+  Future<void> close() async {
+    final window = _window;
+    if (window == null) return;
+    _window = null;
+    await Future<void>.delayed(const Duration(milliseconds: 600)); // let the last step be seen
+    _write('close');
+    await window.timeout(const Duration(seconds: 5), onTimeout: () => ProcessResult(0, 1, '', ''));
+  }
+
+  void _write(String line) {
+    try {
+      file.writeAsStringSync(line);
+    } catch (_) {} // the window may be reading it: the next step writes again
   }
 }
 
@@ -337,7 +423,7 @@ void _removeIfEmpty(Directory d) {
 }
 
 /// Deletes only what belongs to the app, so other files in a shared install folder survive.
-Future<void> _deleteProgram(String appDir, List<String> left) async {
+Future<void> _deleteProgram(String appDir, List<String> left, _Progress progress) async {
   const own = {
     'khmer_calendar.exe', 'khmer-calendar-bg.exe', 'update-windows.exe', 'uninstall.exe',
     'portable.flag', 'privacy policy.url', 'unins000.exe', 'unins000.dat', 'uninstall-guard.ps1',
@@ -346,7 +432,9 @@ Future<void> _deleteProgram(String appDir, List<String> left) async {
   final entries = dir.listSync(followLinks: false)
     // The main program goes last, so a half-finished uninstall can be run again.
     ..sort((a, b) => a.path.endsWith('khmer_calendar.exe') ? 1 : (b.path.endsWith('khmer_calendar.exe') ? -1 : 0));
-  for (final e in entries) {
+  for (var i = 0; i < entries.length; i++) {
+    final e = entries[i];
+    progress.set(60 + 25 * i ~/ entries.length, 'Deleting program files...');
     final name = e.path.substring(appDir.length + 1).toLowerCase();
     if ((e is Directory && name == 'data') || (e is File && (own.contains(name) || name.endsWith('.dll')))) {
       await _delete(e, left);
@@ -356,7 +444,7 @@ Future<void> _deleteProgram(String appDir, List<String> left) async {
 }
 
 /// Shortcuts, autostart, toast identity and the "Installed apps" entry.
-Future<void> _deleteIntegration(String appDir) => _ps(r'''
+Future<ProcessResult> _deleteIntegration(String appDir) => _ps(r'''
 $shell = New-Object -ComObject WScript.Shell
 foreach ($root in [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('CommonPrograms')) {
   if ($root) { Remove-Item -LiteralPath (Join-Path $root 'Khmer Calendar'), (Join-Path $root 'Khmer Calendar.lnk') -Recurse -Force -ErrorAction SilentlyContinue }
@@ -380,7 +468,10 @@ foreach ($hive in 'HKCU', 'HKLM') {
 }
 ''', {'KC_DIR': '$appDir\\', 'KC_KEY': _uninstallKey});
 
-Future<void> _message(String text) => _ps(
-      r"Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form -Property @{TopMost = $true}; [void][System.Windows.Forms.MessageBox]::Show($f, $env:KC_MSG, 'Uninstall Khmer Calendar', 'OK', 'Information')",
-      {'KC_MSG': text},
+Future<void> _message(String text, [String icon = 'Information']) => _ps(
+      r"Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form -Property @{TopMost = $true}; [void][System.Windows.Forms.MessageBox]::Show($f, $env:KC_MSG, 'Uninstall Khmer Calendar', 'OK', $env:KC_ICON)",
+      {'KC_MSG': text, 'KC_ICON': icon},
     );
+
+Future<void> _failed(String text) =>
+    _message('$text\r\n\r\nDetails: $_temp\\khmer_calendar_uninstall.log', 'Error');
