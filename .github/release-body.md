@@ -4,6 +4,7 @@
 ## Added:
 - Windows: a new Khmer Calendar uninstaller with its own trash can icon, a progress bar, and success, failed, cancelled and "already uninstalled" messages.
 - Windows uninstaller: "Another app is open" window with a "Force close as admin" checkbox.
+- Windows uninstaller: a "Clean up leftovers" window when the app is gone but shortcuts, registry entries or saved data are still there.
 - Weather: a city opens as a full screen page with its photo behind light see-through cards.
 - Add city: each city shows a photo preview.
 - Day view: sticky day header. Tap it to jump to the start of the day.
