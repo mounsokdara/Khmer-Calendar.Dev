@@ -38,7 +38,90 @@ Future<ProcessResult> _ps(String script, [Map<String, String> env = const {}]) {
   );
 }
 
+/// Shared look of every window: white page with the app icon and a heading, grey button bar.
+const _ui = r'''
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace Kc -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+[void][Kc.Dpi]::SetProcessDPIAware()
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$global:r = 1
+function New-Window($heading, $text) {
+  $f = New-Object System.Windows.Forms.Form -Property @{ Text = 'Uninstall Khmer Calendar'; TopMost = $true; StartPosition = 'CenterScreen'; FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false; BackColor = 'White'; Font = (New-Object System.Drawing.Font('Segoe UI', 10)) }
+  $f.SuspendLayout()
+  $f.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96); $f.AutoScaleMode = 'Dpi'
+  $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($env:KC_ICON_EXE)
+  $f.Icon = $icon
+  $f.Controls.Add((New-Object System.Windows.Forms.PictureBox -Property @{ Image = $icon.ToBitmap(); SizeMode = 'Zoom'; Location = '24,22'; Size = '40,40' }))
+  $f.Controls.Add((New-Object System.Windows.Forms.Label -Property @{ Text = $heading; Font = (New-Object System.Drawing.Font('Segoe UI Semibold', 14)); Location = '76,28'; AutoSize = $true }))
+  $l = New-Object System.Windows.Forms.Label -Property @{ Text = $text; Location = '24,82'; AutoSize = $true; MaximumSize = '512,0' }
+  $f.Controls.Add($l)
+  $script:body = $l
+  $script:bar = New-Object System.Windows.Forms.FlowLayoutPanel -Property @{ Dock = 'Bottom'; Height = 60; FlowDirection = 'RightToLeft'; BackColor = '#F3F3F3'; Padding = '12,12,12,0' }
+  $f
+}
+function Add-Button($text, $code) {
+  $b = New-Object System.Windows.Forms.Button -Property @{ Text = $text; Tag = $code; AutoSize = $true; MinimumSize = '104,34'; FlatStyle = 'System' }
+  $b.Add_Click({ $global:r = [int]$this.Tag; $this.FindForm().Close() })
+  $script:bar.Controls.Add($b)
+  $b
+}
+function Show-Window($f, $height) {
+  $f.ClientSize = New-Object System.Drawing.Size(560, $height)
+  if ($script:bar.Controls.Count) { $f.Controls.Add($script:bar) }
+  $f.ResumeLayout($false); $f.PerformLayout()
+  # CI only: save a picture of the window instead of waiting for a click.
+  if ($env:KC_SHOT) {
+    $f.Add_Shown({
+      [System.Windows.Forms.Application]::DoEvents()
+      $p = New-Object System.Drawing.Bitmap($this.Width, $this.Height)
+      $this.DrawToBitmap($p, (New-Object System.Drawing.Rectangle(0, 0, $this.Width, $this.Height)))
+      $p.Save($env:KC_SHOT); $global:r = 0; $this.Close()
+    })
+  }
+  [void]$f.ShowDialog()
+}
+''';
+
+String? _shot;
+
+Future<ProcessResult> _window(String script, [Map<String, String> env = const {}]) => _ps('$_ui$script', {
+      ...env,
+      'KC_ICON_EXE': Platform.resolvedExecutable,
+      if (_shot != null) 'KC_SHOT': _shot!,
+    });
+
+/// `--preview <folder>` (CI): draw every window to a PNG; fails if one of them cannot be shown.
+Future<int> _preview(String folder) async {
+  Directory(folder).createSync(recursive: true);
+  final windows = <String, Future<void> Function()>{
+    'confirm': () => _confirm([r'C:\Users\you\AppData\Roaming\mounsokdara\khmer_calendar']),
+    'another-app': () => _askAnotherApp('  - notepad.exe', true, true),
+    'progress': () async {
+      final file = File('$folder\\progress.txt')..writeAsStringSync('60|Deleting program files...');
+      final r = await _progressWindow(file);
+      if (r.exitCode != 0) throw 'progress: ${r.stderr}';
+    },
+    'success': () => _message('Uninstall complete', 'Khmer Calendar was uninstalled successfully.\r\n\r\nYour data was deleted.'),
+    'failed': () => _failed('The uninstall failed. Some files may already have been deleted.'),
+  };
+  var bad = 0;
+  for (final w in windows.entries) {
+    _shot = '${Directory(folder).absolute.path}\\${w.key}.png';
+    await w.value();
+    if (!File(_shot!).existsSync()) {
+      stdout.writeln('${w.key}: window was not shown');
+      bad++;
+    }
+  }
+  return bad == 0 ? 0 : 1;
+}
+
 Future<void> main(List<String> args) async {
+  if (args.length == 1 && args[0] == '--probe') exit(2); // CI: the exe still starts
+  if (args.length == 2 && args[0] == '--preview') {
+    exitCode = await _preview(args[1]);
+    return;
+  }
   if (args.length == 2 && args[0] == '--run') {
     await _remove(File(args[1]));
     return;
@@ -97,7 +180,7 @@ Future<int> _prepare(List<String> args) async {
   if (!silent) {
     final answer = await _confirm(data);
     if (answer == 1) {
-      await _message('Uninstall cancelled. Nothing was deleted.');
+      await _message('Uninstall cancelled', 'Nothing was deleted.');
       return 1;
     }
     deleteData = answer == 20;
@@ -141,16 +224,16 @@ Start-ScheduledTask -TaskName $env:KC_TASK
 
 /// 0 = keep data, 20 = delete data, 1 = cancel.
 Future<int> _confirm(List<String> data) async {
-  final r = await _ps(r'''
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-[System.Windows.Forms.Application]::EnableVisualStyles()
-$f = New-Object System.Windows.Forms.Form -Property @{ Text = 'Uninstall Khmer Calendar'; TopMost = $true; StartPosition = 'CenterScreen'; FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false; ClientSize = '560,230' }
-$l = New-Object System.Windows.Forms.Label -Property @{ Text = "This removes Khmer Calendar from this computer.`r`n`r`nYour data is stored in:`r`n$env:KC_DATA"; Location = '16,16'; Size = '528,130' }
-$c = New-Object System.Windows.Forms.CheckBox -Property @{ Text = 'Also delete my data (settings, reminders, events and saved sounds)'; Checked = $true; AutoSize = $true; Location = '16,152' }
-$ok = New-Object System.Windows.Forms.Button -Property @{ Text = 'Uninstall'; DialogResult = 'OK'; Size = '100,30'; Location = '336,188' }
-$no = New-Object System.Windows.Forms.Button -Property @{ Text = 'Cancel'; DialogResult = 'Cancel'; Size = '100,30'; Location = '444,188' }
-$f.Controls.AddRange(@($l, $c, $ok, $no)); $f.AcceptButton = $ok; $f.CancelButton = $no
-if ($f.ShowDialog() -ne 'OK') { exit 1 }
+  final r = await _window(r'''
+$f = New-Window 'Uninstall Khmer Calendar?' "This removes Khmer Calendar from this computer.`r`n`r`nYour data is stored in:`r`n$env:KC_DATA"
+$c = New-Object System.Windows.Forms.CheckBox -Property @{ Text = 'Also delete my data (settings, reminders, events and saved sounds)'; Checked = $true; AutoSize = $true }
+$c.Location = New-Object System.Drawing.Point(24, ($script:body.GetPreferredSize('512,0').Height + 100))
+$f.Controls.Add($c)
+$no = Add-Button 'Cancel' 1
+$ok = Add-Button 'Uninstall' 0
+$f.AcceptButton = $ok; $f.CancelButton = $no
+Show-Window $f ($c.Top + 104)
+if ($global:r -ne 0) { exit 1 }
 if ($c.Checked) { exit 20 }
 exit 0
 ''', {'KC_DATA': data.isEmpty ? '(no saved data found)' : data.join('\r\n')});
@@ -180,7 +263,7 @@ Future<void> _remove(File planFile) async {
     progress.set(30, 'Checking for other open apps...');
     if (!await _waitForOtherApps(appDir, data, silent)) {
       await progress.close();
-      await _message('Uninstall cancelled. Nothing was deleted.');
+      await _message('Uninstall cancelled', 'Nothing was deleted.');
       return;
     }
 
@@ -206,7 +289,7 @@ Future<void> _remove(File planFile) async {
     await progress.close();
     if (silent) return;
     if (left.isEmpty) {
-      await _message('$_appName was uninstalled successfully.\r\n\r\n'
+      await _message('Uninstall complete', '$_appName was uninstalled successfully.\r\n\r\n'
           '${data.isEmpty ? 'No saved data was deleted.' : 'Your data was deleted.'}');
     } else {
       await _failed('The uninstall did not finish completely. These could not be deleted:\r\n\r\n'
@@ -234,38 +317,22 @@ Future<void> _remove(File planFile) async {
 class _Progress {
   _Progress(this.file);
   final File file;
-  Future<ProcessResult>? _window;
+  Future<ProcessResult>? _process;
 
   Future<void> open() async {
     set(0, 'Starting...');
-    _window = _ps(r'''
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-[System.Windows.Forms.Application]::EnableVisualStyles()
-$f = New-Object System.Windows.Forms.Form -Property @{ Text = 'Uninstalling Khmer Calendar'; TopMost = $true; StartPosition = 'CenterScreen'; FormBorderStyle = 'FixedDialog'; ControlBox = $false; ClientSize = '460,100' }
-$l = New-Object System.Windows.Forms.Label -Property @{ Location = '16,16'; Size = '428,24' }
-$b = New-Object System.Windows.Forms.ProgressBar -Property @{ Location = '16,48'; Size = '428,26' }
-$f.Controls.AddRange(@($l, $b))
-$t = New-Object System.Windows.Forms.Timer -Property @{ Interval = 150 }
-$t.Add_Tick({
-  if (-not (Get-Process -Id $env:KC_PID -ErrorAction SilentlyContinue)) { $f.Close(); return }
-  $line = Get-Content -LiteralPath $env:KC_FILE -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($line -eq 'close') { $f.Close(); return }
-  if ($line -match '^(\d+)\|(.*)$') { $b.Value = [Math]::Min(100, [int]$Matches[1]); $l.Text = $Matches[2] }
-})
-$t.Start()
-[void]$f.ShowDialog()
-''', {'KC_FILE': file.path, 'KC_PID': '$pid'});
+    _process = _progressWindow(file);
   }
 
   void set(int percent, String text) => _write('$percent|$text');
 
   Future<void> close() async {
-    final window = _window;
-    if (window == null) return;
-    _window = null;
+    final process = _process;
+    if (process == null) return;
+    _process = null;
     await Future<void>.delayed(const Duration(milliseconds: 600)); // let the last step be seen
     _write('close');
-    await window.timeout(const Duration(seconds: 5), onTimeout: () => ProcessResult(0, 1, '', ''));
+    await process.timeout(const Duration(seconds: 5), onTimeout: () => ProcessResult(0, 1, '', ''));
   }
 
   void _write(String line) {
@@ -274,6 +341,24 @@ $t.Start()
     } catch (_) {} // the window may be reading it: the next step writes again
   }
 }
+
+Future<ProcessResult> _progressWindow(File file) => _window(r'''
+$f = New-Window 'Uninstalling...' 'Starting...'
+$f.ControlBox = $false
+$b = New-Object System.Windows.Forms.ProgressBar -Property @{ Location = '24,116'; Size = '512,22' }
+$f.Controls.Add($b)
+$t = New-Object System.Windows.Forms.Timer -Property @{ Interval = 150 }
+$t.Add_Tick({
+  if (-not (Get-Process -Id $env:KC_PID -ErrorAction SilentlyContinue)) { $f.Close(); return }
+  $line = Get-Content -LiteralPath $env:KC_FILE -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($line -eq 'close') { $f.Close(); return }
+  if ($line -match '^(\d+)\|(.*)$') { $b.Value = [Math]::Min(100, [int]$Matches[1]); $script:body.Text = $Matches[2] }
+})
+$t.Start()
+if ($env:KC_SHOT) { $b.Value = 60; $script:body.Text = 'Deleting program files...' }
+Show-Window $f 164
+exit 0
+''', {'KC_FILE': file.path, 'KC_PID': '$pid'});
 
 /// The app keeps a hidden copy and a background helper running.
 Future<void> _closeOwnProcesses(String appDir) => _ps(r'''
@@ -382,22 +467,13 @@ Future<void> _close(List<int> ids, bool admin) async {
 
 /// 0 = try again, 2 = force close, 3 = force close as admin, anything else = cancel.
 Future<int> _askAnotherApp(String names, bool canForce, bool canAdmin) async {
-  final r = await _ps(r'''
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-[System.Windows.Forms.Application]::EnableVisualStyles()
-$global:r = 1
-$f = New-Object System.Windows.Forms.Form -Property @{ Text = 'Another app is open'; TopMost = $true; StartPosition = 'CenterScreen'; FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false; ClientSize = '640,300' }
-$f.Controls.Add((New-Object System.Windows.Forms.Label -Property @{ Text = "Another app is using Khmer Calendar files:`r`n`r`n$env:KC_NAMES`r`n`r`nClose it, then click Try again. Force close loses its unsaved work."; Location = '16,16'; Size = '608,220' }))
-$x = 16
-function Add-Button($text, $code) {
-  $b = New-Object System.Windows.Forms.Button -Property @{ Text = $text; Tag = $code; Size = '148,32'; Location = "$script:x,252" }
-  $b.Add_Click({ $global:r = [int]$this.Tag; $this.FindForm().Close() }); $f.Controls.Add($b); $script:x += 153
-}
-Add-Button 'Try again' 0
-if ($env:KC_FORCE -eq '1') { Add-Button 'Force close' 2 }
-if ($env:KC_ADMIN -eq '1') { Add-Button 'Force close as admin' 3 }
-Add-Button 'Cancel' 1
-[void]$f.ShowDialog()
+  final r = await _window(r'''
+$f = New-Window 'Another app is open' "These apps are using Khmer Calendar files:`r`n`r`n$env:KC_NAMES`r`n`r`nClose them, then click Try again. Force close loses unsaved work."
+[void](Add-Button 'Cancel' 1)
+if ($env:KC_ADMIN -eq '1') { [void](Add-Button 'Force close as admin' 3) }
+if ($env:KC_FORCE -eq '1') { [void](Add-Button 'Force close' 2) }
+$f.AcceptButton = Add-Button 'Try again' 0
+Show-Window $f ($script:body.GetPreferredSize('512,0').Height + 164)
 exit $global:r
 ''', {'KC_NAMES': names, 'KC_FORCE': canForce ? '1' : '0', 'KC_ADMIN': canForce && canAdmin ? '1' : '0'});
   return r.exitCode;
@@ -468,10 +544,15 @@ foreach ($hive in 'HKCU', 'HKLM') {
 }
 ''', {'KC_DIR': '$appDir\\', 'KC_KEY': _uninstallKey});
 
-Future<void> _message(String text, [String icon = 'Information']) => _ps(
-      r"Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form -Property @{TopMost = $true}; [void][System.Windows.Forms.MessageBox]::Show($f, $env:KC_MSG, 'Uninstall Khmer Calendar', 'OK', $env:KC_ICON)",
-      {'KC_MSG': text, 'KC_ICON': icon},
-    );
+Future<void> _message(String heading, String text) async {
+  final r = await _window(r'''
+$f = New-Window $env:KC_HEAD $env:KC_MSG
+$f.AcceptButton = Add-Button 'OK' 0
+Show-Window $f ($script:body.GetPreferredSize('512,0').Height + 164)
+exit 0
+''', {'KC_HEAD': heading, 'KC_MSG': text});
+  if (r.exitCode != 0) _say('message window: ${r.stderr}');
+}
 
 Future<void> _failed(String text) =>
-    _message('$text\r\n\r\nDetails: $_temp\\khmer_calendar_uninstall.log', 'Error');
+    _message('Uninstall failed', '$text\r\n\r\nDetails: $_temp\\khmer_calendar_uninstall.log');

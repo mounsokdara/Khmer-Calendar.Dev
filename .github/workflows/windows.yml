@@ -123,7 +123,10 @@ jobs:
           New-Item -ItemType Directory -Force uninstaller-out | Out-Null
           dart compile exe tools/uninstaller/uninstall.dart -o uninstaller-out\uninstall.exe
           ./tools/background/set-gui-subsystem.ps1 -Exe uninstaller-out\uninstall.exe
+          ./tools/icons/set-icon-windows.ps1 -Exe uninstaller-out\uninstall.exe -Icon khmer_calendar/windows/runner/resources/app_icon.ico -ProbeArgs '--probe' -ExpectExit 2
           ./scripts/sign-windows.ps1 -Dir uninstaller-out
+          $p = Start-Process uninstaller-out\uninstall.exe -ArgumentList '--preview', 'uninstaller-preview' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "an uninstaller window could not be shown" }
       - name: Build the setup wizards
         shell: pwsh
         run: |

@@ -82,11 +82,14 @@ Source: "{#Uninstaller}"; DestDir: "{app}"; DestName: "uninstall.exe"; Flags: ig
 Type: files; Name: "{app}\unins000.exe"
 Type: files; Name: "{app}\unins000.dat"
 Type: files; Name: "{app}\uninstall-guard.ps1"
+; The second Start menu shortcut that earlier versions of the app added.
+Type: files; Name: "{autoprograms}\Khmer Calendar.lnk"
+Type: files; Name: "{userprograms}\Khmer Calendar.lnk"
 
 [Icons]
-Name: "{group}\Khmer Calendar"; Filename: "{app}\khmer_calendar.exe"
-Name: "{group}\{cm:UninstallProgram,Khmer Calendar}"; Filename: "{app}\uninstall.exe"
-Name: "{group}\Privacy Policy"; Filename: "{app}\Privacy Policy.url"
+Name: "{group}\Khmer Calendar"; Filename: "{app}\khmer_calendar.exe"; AppUserModelID: "MounSokdara.KhmerCalendar"
+Name: "{group}\{cm:UninstallProgram,Khmer Calendar}"; Filename: "{app}\uninstall.exe"; IconFilename: "{app}\khmer_calendar.exe"
+Name: "{group}\Privacy Policy"; Filename: "{app}\Privacy Policy.url"; IconFilename: "{app}\khmer_calendar.exe"
 Name: "{autodesktop}\Khmer Calendar"; Filename: "{app}\khmer_calendar.exe"; Tasks: desktopicon
 
 [INI]

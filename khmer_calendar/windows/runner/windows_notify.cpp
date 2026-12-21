@@ -118,6 +118,38 @@ bool SetShortcutAumid(const std::wstring& lnk_path, const std::wstring& aumid,
   return SUCCEEDED(hr);
 }
 
+// Folder\<name>.lnk, made by the setup wizard. Empty when there is none.
+std::wstring InstalledShortcut(REFKNOWNFOLDERID root, const std::wstring& name) {
+  PWSTR path = nullptr;
+  if (FAILED(SHGetKnownFolderPath(root, 0, nullptr, &path)) || path == nullptr) {
+    return std::wstring();
+  }
+  std::wstring lnk = std::wstring(path) + L"\\" + name + L"\\" + name + L".lnk";
+  CoTaskMemFree(path);
+  if (GetFileAttributesW(lnk.c_str()) == INVALID_FILE_ATTRIBUTES) {
+    return std::wstring();
+  }
+  return lnk;
+}
+
+bool ShortcutRunsThisExe(const std::wstring& lnk) {
+  IShellLinkW* link = nullptr;
+  if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                              IID_PPV_ARGS(&link)))) {
+    return false;
+  }
+  wchar_t target[MAX_PATH] = {};
+  IPersistFile* file = nullptr;
+  if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&file)))) {
+    if (SUCCEEDED(file->Load(lnk.c_str(), STGM_READ))) {
+      link->GetPath(target, MAX_PATH, nullptr, 0);
+    }
+    file->Release();
+  }
+  link->Release();
+  return _wcsicmp(target, ExePath().c_str()) == 0;
+}
+
 }  // namespace
 
 bool KhmerRegisterNotificationApp(const std::wstring& app_name,
@@ -137,6 +169,15 @@ bool KhmerRegisterNotificationApp(const std::wstring& app_name,
   if (folder.empty()) return false;
   if (folder.back() != L'\\' && folder.back() != L'/') folder.push_back(L'\\');
   std::wstring lnk = folder + app_name + L".lnk";
+
+  // An installed copy already has a shortcut inside its Start Menu folder: use
+  // that one and remove the second one that earlier versions added.
+  std::wstring own = InstalledShortcut(FOLDERID_Programs, app_name);
+  if (!own.empty() || !InstalledShortcut(FOLDERID_CommonPrograms, app_name).empty()) {
+    DeleteFileW(lnk.c_str());
+    if (!own.empty() && ShortcutRunsThisExe(own)) SetShortcutAumid(own, aumid, icon);
+    return true;
+  }
   return SetShortcutAumid(lnk, aumid, icon);
 }
 
