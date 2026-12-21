@@ -50,6 +50,8 @@ jobs:
             echo "::error title=flutter build linux failed::$(tail -n 25 "$RUNNER_TEMP/build.log" | tr '\n' '|')"
             exit 1
           }
+      - name: Put the full version name into version.json
+        run: bash scripts/patch-version-json.sh khmer_calendar/build/linux/${{ matrix.arch }}/release/bundle
       - name: Draw update and background service icons from the app icon
         run: bash tools/icons/generate.sh
       - name: Build updater into the package folder

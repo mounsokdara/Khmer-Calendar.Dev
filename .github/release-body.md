@@ -21,6 +21,7 @@
 
 ## Fixed:
 - Windows setup and Installed apps said version 1.0.5 instead of 1.0.5.1.
+- Windows and Linux updater read version 1.0.5 instead of 1.0.5.1, so it always offered an update.
 - Windows: a second Start menu shortcut appeared outside the Khmer Calendar folder.
 - Portable Windows copy saved settings, reminders and events in Roaming app data instead of its userdata folder.
 - Events list disappeared while pinching the calendar on wide screens.
