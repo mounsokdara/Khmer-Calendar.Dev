@@ -11,7 +11,7 @@ $ulog = Join-Path $env:RUNNER_TEMP 'kc-uninstall.log'
 $p = Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"", "/LOG=`"$log`"" -Wait -PassThru
 if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "setup exited with $($p.ExitCode)" }
 $problems = @()
-foreach ($f in 'khmer_calendar.exe', 'flutter_windows.dll', 'msvcp140.dll', 'vcruntime140_1.dll', 'data\app.so', 'unins000.exe') {
+foreach ($f in 'khmer_calendar.exe', 'flutter_windows.dll', 'msvcp140.dll', 'vcruntime140_1.dll', 'data\app.so', 'unins000.exe', 'uninstall-guard.ps1') {
   if (-not (Test-Path (Join-Path $dir $f))) { $problems += "after install, missing: $f" }
 }
 $pol = Join-Path $dir 'Privacy Policy.url'
@@ -31,7 +31,12 @@ $locker = Start-Process $helper -ArgumentList '-t', '127.0.0.1' -WindowStyle Hid
 Start-Sleep -Seconds 2
 if ($locker.HasExited) { $problems += "test helper did not start" }
 
-$u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=`"$ulog`"" -Wait -PassThru
+# User data the app would have written; /DELETEUSERDATA must remove it.
+$userData = Join-Path $env:APPDATA 'mounsokdara\khmer_calendar'
+New-Item -ItemType Directory -Force $userData | Out-Null
+Set-Content (Join-Path $userData 'shared_preferences.json') '{}'
+
+$u = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DELETEUSERDATA", "/LOG=`"$ulog`"" -Wait -PassThru
 if ($u.ExitCode -ne 0) {
   $problems += "uninstaller exited with $($u.ExitCode)"
   if (Test-Path $ulog) { Write-Host "::error title=Uninstall log::$((Get-Content $ulog -Tail 25) -join '%0A')" }
@@ -44,6 +49,7 @@ if (Test-Path $pol) { $problems += "uninstall left the Privacy Policy link" }
 if (-not $locker.HasExited) { Start-Sleep -Seconds 2 }
 if (-not $locker.HasExited) { $problems += "uninstall did not close the running program"; Stop-Process -Id $locker.Id -Force -ErrorAction SilentlyContinue }
 if (Test-Path $helper) { $problems += "uninstall left a program that was running" }
+if (Test-Path $userData) { $problems += "uninstall with /DELETEUSERDATA left the user data" }
 if (Get-ItemProperty -Path $runKey -Name 'KhmerCalendar' -ErrorAction SilentlyContinue) { $problems += "uninstall left the autostart entry" }
 
 $msg = if ($problems) { "FAILED: " + ($problems -join "; ") } else { "install, shortcut and uninstall all OK" }

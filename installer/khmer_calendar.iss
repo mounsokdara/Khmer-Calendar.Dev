@@ -71,6 +71,9 @@ Source: "{#Arm64Dir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
 
+; Used only by the uninstaller (data question + "Uninstall Failed" dialog).
+Source: "{#SourcePath}\uninstall-guard.ps1"; DestDir: "{app}"; Flags: ignoreversion
+
 [Icons]
 Name: "{group}\Khmer Calendar"; Filename: "{app}\khmer_calendar.exe"
 Name: "{group}\{cm:UninstallProgram,Khmer Calendar}"; Filename: "{uninstallexe}"
@@ -82,6 +85,7 @@ Filename: "{app}\Privacy Policy.url"; Section: "InternetShortcut"; Key: "URL"; S
 
 [UninstallDelete]
 Type: files; Name: "{app}\Privacy Policy.url"
+Type: files; Name: "{app}\uninstall-guard.ps1"
 
 [Run]
 Filename: "{app}\khmer_calendar.exe"; Description: "{cm:LaunchProgram,Khmer Calendar}"; Flags: nowait postinstall skipifsilent
@@ -130,10 +134,89 @@ begin
   Sleep(500);
 end;
 
-function InitializeUninstall(): Boolean;
+var
+  DeleteUserData: Boolean;
+
+function HasSwitch(const Name: String): Boolean;
+var
+  I: Integer;
 begin
-  StopAppProcesses;
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Name) = 0 then
+      Result := True;
+end;
+
+function PowerShellPath: String;
+begin
+  { The uninstaller is a 32-bit program: use the 64-bit PowerShell when there is one. }
+  Result := ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe');
+  if not FileExists(Result) then
+    Result := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+end;
+
+{ Runs uninstall-guard.ps1 (installed next to the app). Returns False when it could not run at all
+  (script or PowerShell missing), so the uninstall just goes on as before. }
+function RunGuard(const Mode: String; Silent: Boolean; var Code: Integer): Boolean;
+var
+  Script, Ps, Args: String;
+begin
+  Script := ExpandConstant('{app}\uninstall-guard.ps1');
+  Ps := PowerShellPath;
+  Result := False;
+  if not (FileExists(Script) and FileExists(Ps)) then
+    Exit;
+  Args := '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + Script + '" -Mode ' + Mode +
+    ' -AppDir "' + RemoveBackslash(ExpandConstant('{app}')) + '"';
+  if Silent then
+    Args := Args + ' -Silent';
+  Result := Exec(Ps, Args, '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+{ Order matters: ask first (Cancel must leave the app running), then close the app's own programs,
+  then look for OTHER programs that still hold files of the app folder. }
+function InitializeUninstall(): Boolean;
+var
+  Code: Integer;
+begin
   Result := True;
+  DeleteUserData := HasSwitch('/DELETEUSERDATA');
+  if UninstallSilent then
+  begin
+    StopAppProcesses;
+    RunGuard('guard', True, Code);  { no windows: close what can be closed, then carry on }
+    Exit;
+  end;
+  if RunGuard('confirm', False, Code) then
+  begin
+    if Code = 20 then
+      DeleteUserData := True
+    else if Code <> 0 then
+    begin
+      Result := False;  { Cancel }
+      Exit;
+    end;
+  end;
+  StopAppProcesses;
+  if RunGuard('guard', False, Code) and (Code <> 0) then
+    Result := False;  { blocked by another program and the user cancelled }
+end;
+
+{ Settings, reminders and events live in SharedPreferences (shared_preferences.json), the weather
+  cache and the custom sound in the same per-user folders. }
+procedure DeleteUserDataFolders;
+var
+  Roaming, Local: String;
+begin
+  Roaming := ExpandConstant('{userappdata}\mounsokdara');
+  Local := ExpandConstant('{localappdata}\mounsokdara');
+  DelTree(Roaming + '\khmer_calendar', True, True, True);
+  DelTree(Local + '\khmer_calendar', True, True, True);
+  RemoveDir(Roaming);  { only succeeds when empty }
+  RemoveDir(Local);
+  DelTree(ExpandConstant('{%TEMP}\khmer_update_dl'), True, True, True);
+  DeleteFile(ExpandConstant('{%TEMP}\khmer_calendar_bg.log'));
+  DeleteFile(ExpandConstant('{%TEMP}\khmer_calendar_toast.log'));
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -144,6 +227,8 @@ begin
     StopAppProcesses  { once more in case the app was started while the wizard was open }
   else if CurUninstallStep = usPostUninstall then
   begin
+    if DeleteUserData then
+      DeleteUserDataFolders;
     { Remove the autostart entry only when it points into this install. }
     if RegQueryStringValue(HKCU, RunKey, AutostartName, Value) and
        (Pos(Lowercase(RemoveBackslash(ExpandConstant('{app}'))), Lowercase(Value)) > 0) then

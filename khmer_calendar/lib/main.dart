@@ -14,6 +14,7 @@ import 'home_screen.dart';
 import 'i18n.dart';
 import 'net.dart';
 import 'permissions.dart';
+import 'portable.dart';
 import 'reminders.dart';
 import 'screens/events.dart';
 import 'screens/licenses.dart';
@@ -41,6 +42,8 @@ final store = AppStore();
 /// only — no window, no router.
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Portable Windows copy: point the data folders at the app folder before anything reads settings.
+  await setupPortableStorage();
 
   final background =
       args.contains('--autostart') || args.contains('--background');
