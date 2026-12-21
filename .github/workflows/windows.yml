@@ -114,6 +114,9 @@ jobs:
             if (Test-Path $zip) { Expand-Archive $zip "build\$a" } else { Write-Host "::warning::$zip missing - no $a installer" }
           }
       - uses: dart-lang/setup-dart@v1
+      - name: Draw the icons from the SVG files
+        shell: bash
+        run: bash tools/icons/generate.sh
       - name: Build and sign the uninstaller
         shell: pwsh
         env:

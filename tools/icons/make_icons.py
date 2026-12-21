@@ -1,66 +1,27 @@
 #!/usr/bin/env python3
 """Draws the icons for the Khmer Calendar updater, background service and uninstaller.
 
-Each is the app icon with a badge in the bottom-right corner:
-  update.*  down arrow  (the updater)
-  bg.*      gear        (the background service)
-  uninstall.*  cross    (the uninstaller)
+Each is the app icon with a badge in the bottom-right corner. The badges are the SVG
+files in the svg folder, so edit those to change a shape or colour:
+  svg/update.svg     down arrow  (the updater)
+  svg/bg.svg         gear        (the background service)
+  svg/uninstall.svg  cross       (the uninstaller)
 
-Nothing is edited by hand: the badge position comes from the visible shape of the
-app icon and the badge colours are picked from the app icon's own palette, so when
-khmer_calendar/assets/icons/icon-512.png changes, just run this again (CI does it
-before packaging, see generate.sh).
+The app icon underneath is khmer_calendar/assets/icons/icon-512.png. CI runs this before
+packaging (see generate.sh).
 
 Outputs, next to this script: <name>.png (512), <name>.ico (16-256, PNG frames),
-<name>.icns (macOS). Needs Pillow:  pip install pillow
+<name>.icns (macOS). Needs Pillow and resvg:  pip install pillow resvg_py
 Run from anywhere:  python3 tools/icons/make_icons.py
-Options:  --base FILE  --update-color #RRGGBB  --bg-color #RRGGBB  --out DIR
+Options:  --base FILE  --out DIR
 """
-import argparse, colorsys, io, math, os, struct
-from PIL import Image, ImageDraw
+import argparse, io, os, struct
+import resvg_py
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+SVG = os.path.join(HERE, 'svg')
 BASE = os.path.join(HERE, '..', '..', 'khmer_calendar', 'assets', 'icons', 'icon-512.png')
-
-SS = 4                         # supersampling for smooth edges
-# Fallbacks, used only if the palette cannot be read from the icon.
-WHITE = (255, 255, 255, 255)
-UPDATE_COLOR = (107, 33, 32, 255)    # deep maroon
-BG_COLOR = (228, 180, 85, 255)       # gold
-UNINSTALL_COLOR = (209, 52, 56, 255)  # red: removing
-
-
-def hsv(c):
-    h, s, v = colorsys.rgb_to_hsv(c[0] / 255, c[1] / 255, c[2] / 255)
-    return h * 360, s, v
-
-
-def pick_palette(path):
-    """Returns (paper, update_color, bg_color) taken from the app icon itself."""
-    im = Image.open(path).convert('RGBA')
-    px = Image.new('RGB', im.size, (0, 0, 0))
-    px.paste(im, mask=im.getchannel('A'))
-    q = px.quantize(colors=10, method=Image.MEDIANCUT)
-    pal = q.getpalette()
-    found = [(n, tuple(pal[i * 3:i * 3 + 3])) for n, i in q.getcolors()]
-    total = sum(n for n, _ in found)
-    big = [(n, c) for n, c in found if n >= total * 0.01]
-
-    def best(test, key):
-        pool = [(n, c) for n, c in big if test(hsv(c))]
-        return max(pool, key=key)[1] + (255,) if pool else None
-
-    paper = best(lambda t: t[1] < 0.15 and t[2] > 0.9, lambda x: x[0]) or WHITE
-    gold = best(lambda t: 25 <= t[0] <= 60 and t[1] > 0.45 and t[2] > 0.7, lambda x: x[0]) or BG_COLOR
-    dark = best(lambda t: (t[0] <= 20 or t[0] >= 340) and t[1] > 0.45 and t[2] < 0.55,
-                lambda x: -hsv(x[1])[2]) or UPDATE_COLOR
-    return paper, dark, gold
-
-
-def hex_color(v):
-    v = v.lstrip('#')
-    return (int(v[0:2], 16), int(v[2:4], 16), int(v[4:6], 16), 255)
-
 
 def visible_box(base):
     """Fraction box (x0, y0, x1, y1) of the icon's visible shape (transparent margins are skipped)."""
@@ -69,57 +30,20 @@ def visible_box(base):
     return b[0] / w, b[1] / h, b[2] / w, b[3] / h
 
 
-def gear(d, cx, cy, r, color, hole_color):
-    teeth, outer, inner, tooth_w = 8, r, r * 0.74, 0.30
-    pts = []
-    for i in range(teeth):
-        a = 2 * math.pi * i / teeth
-        for da, rad in ((-tooth_w * 1.35, inner), (-tooth_w * 0.8, outer),
-                        (tooth_w * 0.8, outer), (tooth_w * 1.35, inner)):
-            pts.append((cx + rad * math.cos(a + da), cy + rad * math.sin(a + da)))
-    d.polygon(pts, fill=color)
-    d.ellipse([cx - inner, cy - inner, cx + inner, cy + inner], fill=color)
-    hr = r * 0.34
-    d.ellipse([cx - hr, cy - hr, cx + hr, cy + hr], fill=hole_color)
-
-
-def arrow_down(d, cx, cy, r, color):
-    sw = r * 0.26                                  # shaft half width
-    top, neck, tip = cy - r * 0.62, cy + r * 0.02, cy + r * 0.50
-    d.rectangle([cx - sw, top, cx + sw, neck], fill=color)
-    d.polygon([(cx - r * 0.58, neck - r * 0.04), (cx + r * 0.58, neck - r * 0.04), (cx, tip)], fill=color)
-
-
-def cross(d, cx, cy, r, color):
-    a, w = r * 0.42, max(1, int(r * 0.24))
-    for x0, x1 in ((cx - a, cx + a), (cx + a, cx - a)):
-        d.line([(x0, cy - a), (x1, cy + a)], fill=color, width=w)
-        for x, y in ((x0, cy - a), (x1, cy + a)):          # round ends
-            d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=color)
+def badge(kind, size):
+    """The SVG badge drawn at exactly size x size pixels."""
+    with open(os.path.join(SVG, kind + '.svg'), encoding='utf-8') as f:
+        data = resvg_py.svg_to_bytes(svg_string=f.read(), width=size, height=size)
+    return Image.open(io.BytesIO(bytes(data))).convert('RGBA')
 
 
 def render(kind, size):
     base = BASE_IMG.resize((size, size), Image.LANCZOS)
-    big = size * SS
-    layer = Image.new('RGBA', (big, big), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
     frac = 0.60 if size <= 32 else 0.50 if size <= 64 else 0.38   # bigger badge when tiny
-    r = big * frac / 2
-    x0, y0, x1, y1 = BOX
-    cx = big * x1 - r - big * 0.0   # bottom-right corner of the visible icon
-    cy = big * y1 - r - big * 0.0
-    ring = max(SS * 1.2, r * 0.10)
-    fill = {'update': UPDATE_COLOR, 'bg': BG_COLOR, 'uninstall': UNINSTALL_COLOR}[kind]
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=PAPER)
-    d.ellipse([cx - r + ring, cy - r + ring, cx + r - ring, cy + r - ring], fill=fill)
-    inner = r - ring
-    if kind == 'update':
-        arrow_down(d, cx, cy, inner * 0.80, PAPER)
-    elif kind == 'uninstall':
-        cross(d, cx, cy, inner, PAPER)
-    else:
-        gear(d, cx, cy, inner * 0.78, PAPER, fill)
-    layer = layer.resize((size, size), Image.LANCZOS)
+    side = round(size * frac)
+    x1, y1 = BOX[2], BOX[3]                  # bottom-right corner of the visible icon
+    layer = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    layer.paste(badge(kind, side), (round(size * x1) - side, round(size * y1) - side))
     return Image.alpha_composite(base, layer)
 
 
@@ -140,15 +64,9 @@ def write_ico(path, frames):
 ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
 ap.add_argument('--base', default=BASE)
 ap.add_argument('--out', default=HERE)
-ap.add_argument('--update-color')
-ap.add_argument('--bg-color')
 args = ap.parse_args()
 BASE_IMG = Image.open(args.base).convert('RGBA')
 BOX = visible_box(BASE_IMG)
-PAPER, UPDATE_COLOR, BG_COLOR = pick_palette(args.base)
-if args.update_color: UPDATE_COLOR = hex_color(args.update_color)
-if args.bg_color: BG_COLOR = hex_color(args.bg_color)
-print('badge colours: update', UPDATE_COLOR[:3], 'bg', BG_COLOR[:3], 'ring', PAPER[:3], 'icon box', BOX)
 os.makedirs(args.out, exist_ok=True)
 HERE = args.out
 
