@@ -19,3 +19,8 @@ key.properties
 *.log
 .wrangler/
 wrangler.toml
+
+# Icons drawn from tools/icons/svg by tools/icons/generate.sh (CI builds them)
+tools/icons/*.png
+tools/icons/*.ico
+tools/icons/*.icns

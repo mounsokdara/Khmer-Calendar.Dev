@@ -5,13 +5,14 @@ Each is the app icon with a badge in the bottom-right corner. The badges are the
 files in the svg folder, so edit those to change a shape or colour:
   svg/update.svg     down arrow  (the updater)
   svg/bg.svg         gear        (the background service)
-  svg/uninstall.svg  cross       (the uninstaller)
+  svg/uninstall.svg  trash can   (the uninstaller)
 
 The app icon underneath is khmer_calendar/assets/icons/icon-512.png. CI runs this before
 packaging (see generate.sh).
 
-Outputs, next to this script: <name>.png (512), <name>.ico (16-256, PNG frames),
-<name>.icns (macOS). Needs Pillow and resvg:  pip install pillow resvg_py
+Outputs, next to this script and not committed: <name>.png (512, Linux menu) for update
+and bg, <name>.ico (16-256, Windows) for all three. Needs Pillow and resvg:
+  pip install pillow resvg_py
 Run from anywhere:  python3 tools/icons/make_icons.py
 Options:  --base FILE  --out DIR
 """
@@ -73,7 +74,6 @@ HERE = args.out
 for kind, name in (('update', 'update'), ('bg', 'bg'), ('uninstall', 'uninstall')):
     sizes = (16, 24, 32, 48, 64, 128, 256)
     write_ico(os.path.join(HERE, name + '.ico'), [(s, render(kind, s)) for s in sizes])
-    big512 = render(kind, 512)
-    big512.save(os.path.join(HERE, name + '.png'), optimize=True)
-    big512.save(os.path.join(HERE, name + '.icns'), sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512)])
+    if kind != 'uninstall':            # the uninstaller is Windows only
+        render(kind, 512).save(os.path.join(HERE, name + '.png'), optimize=True)
     print('wrote', name)
