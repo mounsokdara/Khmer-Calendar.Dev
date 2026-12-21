@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Draws the icons for the Khmer Calendar update service and background service.
+"""Draws the icons for the Khmer Calendar updater, background service and uninstaller.
 
-Both are the app icon with a badge in the bottom-right corner:
+Each is the app icon with a badge in the bottom-right corner:
   update.*  down arrow  (the updater)
   bg.*      gear        (the background service)
+  uninstall.*  cross    (the uninstaller)
 
 Nothing is edited by hand: the badge position comes from the visible shape of the
 app icon and the badge colours are picked from the app icon's own palette, so when
@@ -26,6 +27,7 @@ SS = 4                         # supersampling for smooth edges
 WHITE = (255, 255, 255, 255)
 UPDATE_COLOR = (107, 33, 32, 255)    # deep maroon
 BG_COLOR = (228, 180, 85, 255)       # gold
+UNINSTALL_COLOR = (209, 52, 56, 255)  # red: removing
 
 
 def hsv(c):
@@ -88,6 +90,14 @@ def arrow_down(d, cx, cy, r, color):
     d.polygon([(cx - r * 0.58, neck - r * 0.04), (cx + r * 0.58, neck - r * 0.04), (cx, tip)], fill=color)
 
 
+def cross(d, cx, cy, r, color):
+    a, w = r * 0.42, max(1, int(r * 0.24))
+    for x0, x1 in ((cx - a, cx + a), (cx + a, cx - a)):
+        d.line([(x0, cy - a), (x1, cy + a)], fill=color, width=w)
+        for x, y in ((x0, cy - a), (x1, cy + a)):          # round ends
+            d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=color)
+
+
 def render(kind, size):
     base = BASE_IMG.resize((size, size), Image.LANCZOS)
     big = size * SS
@@ -99,12 +109,14 @@ def render(kind, size):
     cx = big * x1 - r - big * 0.0   # bottom-right corner of the visible icon
     cy = big * y1 - r - big * 0.0
     ring = max(SS * 1.2, r * 0.10)
-    fill = UPDATE_COLOR if kind == 'update' else BG_COLOR
+    fill = {'update': UPDATE_COLOR, 'bg': BG_COLOR, 'uninstall': UNINSTALL_COLOR}[kind]
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=PAPER)
     d.ellipse([cx - r + ring, cy - r + ring, cx + r - ring, cy + r - ring], fill=fill)
     inner = r - ring
     if kind == 'update':
         arrow_down(d, cx, cy, inner * 0.80, PAPER)
+    elif kind == 'uninstall':
+        cross(d, cx, cy, inner, PAPER)
     else:
         gear(d, cx, cy, inner * 0.78, PAPER, fill)
     layer = layer.resize((size, size), Image.LANCZOS)
@@ -140,7 +152,7 @@ print('badge colours: update', UPDATE_COLOR[:3], 'bg', BG_COLOR[:3], 'ring', PAP
 os.makedirs(args.out, exist_ok=True)
 HERE = args.out
 
-for kind, name in (('update', 'update'), ('bg', 'bg')):
+for kind, name in (('update', 'update'), ('bg', 'bg'), ('uninstall', 'uninstall')):
     sizes = (16, 24, 32, 48, 64, 128, 256)
     write_ico(os.path.join(HERE, name + '.ico'), [(s, render(kind, s)) for s in sizes])
     big512 = render(kind, 512)

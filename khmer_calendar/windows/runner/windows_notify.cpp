@@ -168,17 +168,25 @@ bool KhmerRegisterNotificationApp(const std::wstring& app_name,
   std::wstring folder = ProgramsFolder();
   if (folder.empty()) return false;
   if (folder.back() != L'\\' && folder.back() != L'/') folder.push_back(L'\\');
-  std::wstring lnk = folder + app_name + L".lnk";
 
-  // An installed copy already has a shortcut inside its Start Menu folder: use
-  // that one and remove the second one that earlier versions added.
+  // The shortcut always lives in the app's own Start Menu folder. Remove the
+  // one that earlier versions added outside it.
+  DeleteFileW((folder + app_name + L".lnk").c_str());
+
+  // Installed for all users: the setup wizard's shortcut is already there.
   std::wstring own = InstalledShortcut(FOLDERID_Programs, app_name);
-  if (!own.empty() || !InstalledShortcut(FOLDERID_CommonPrograms, app_name).empty()) {
-    DeleteFileW(lnk.c_str());
-    if (!own.empty() && ShortcutRunsThisExe(own)) SetShortcutAumid(own, aumid, icon);
+  if (own.empty() &&
+      !InstalledShortcut(FOLDERID_CommonPrograms, app_name).empty()) {
     return true;
   }
-  return SetShortcutAumid(lnk, aumid, icon);
+  if (!own.empty()) {
+    // Do not point an installed shortcut at another (portable) copy.
+    if (ShortcutRunsThisExe(own)) SetShortcutAumid(own, aumid, icon);
+    return true;
+  }
+  CreateDirectoryW((folder + app_name).c_str(), nullptr);
+  return SetShortcutAumid(folder + app_name + L"\\" + app_name + L".lnk", aumid,
+                          icon);
 }
 
 bool KhmerRunPowerShell(const std::wstring& script, std::wstring* error_out) {

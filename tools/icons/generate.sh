@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates tools/icons/{update,bg}.{png,ico,icns} from khmer_calendar/assets/icons/icon-512.png.
+# Regenerates tools/icons/{update,bg,uninstall}.{png,ico,icns} from khmer_calendar/assets/icons/icon-512.png.
 # Works on any machine/CI runner: uses Pillow if present, else installs it in a throwaway venv.
 set -euo pipefail
 cd "$(dirname "$0")"

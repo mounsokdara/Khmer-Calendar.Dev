@@ -88,7 +88,7 @@ Type: files; Name: "{userprograms}\Khmer Calendar.lnk"
 
 [Icons]
 Name: "{group}\Khmer Calendar"; Filename: "{app}\khmer_calendar.exe"; AppUserModelID: "MounSokdara.KhmerCalendar"
-Name: "{group}\{cm:UninstallProgram,Khmer Calendar}"; Filename: "{app}\uninstall.exe"; IconFilename: "{app}\khmer_calendar.exe"
+Name: "{group}\{cm:UninstallProgram,Khmer Calendar}"; Filename: "{app}\uninstall.exe"
 Name: "{group}\Privacy Policy"; Filename: "{app}\Privacy Policy.url"; IconFilename: "{app}\khmer_calendar.exe"
 Name: "{autodesktop}\Khmer Calendar"; Filename: "{app}\khmer_calendar.exe"; Tasks: desktopicon
 
