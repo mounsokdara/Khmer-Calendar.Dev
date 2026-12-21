@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme.dart';
 
 import '../../calendar/chhankitek.dart';
+import '../../calendar/date_limits.dart';
 import '../../calendar/observances.dart';
 import '../../dates.dart';
 import '../../i18n.dart';
@@ -54,7 +55,8 @@ class _DateCalcPageState extends State<DateCalcPage> {
         final rest = days.abs() - years * 365 - months * 30;
         final lunarFrom = lunarOf(a);
         final lunarTo = lunarOf(b);
-        final shifted = isoOf(addDays(a, int.tryParse(shift) ?? 0));
+        final target = addDays(a, int.tryParse(shift) ?? 0);
+        final shifted = isoOf(target.isAfter(calendarLastDay) ? calendarLastDay : target.isBefore(calendarFirstDay) ? calendarFirstDay : target);
         final shiftedLunar = lunarOf(fromIso(shifted));
         final cs = Theme.of(context).colorScheme;
 
