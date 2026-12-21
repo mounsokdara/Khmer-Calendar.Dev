@@ -32,6 +32,8 @@ jobs:
           # Shell script works on arm64 and x86_64 (dart compile exe is host-arch only).
           cp tools/background/khmer-calendar-bg-macos.sh "$MACOS_DIR/khmer-calendar-bg"
           chmod +x "$MACOS_DIR/khmer-calendar-bg"
+          # version.txt (full version name) next to the resources: the updater reads it.
+          cp version.txt "$APP/Contents/Resources/version.txt"
       - name: Keep the universal app
         run: |
           APP=$(find khmer_calendar/build/macos -name "*.app" | head -1)

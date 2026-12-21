@@ -62,17 +62,18 @@ int? _parseVersionCode(String text) {
 int _compareVersions(String a, String b) {
   final aa = _parts(a);
   final bb = _parts(b);
-  for (var i = 0; i < 4; i++) {
-    final c = aa[i].compareTo(bb[i]);
+  for (var i = 0; i < aa.length || i < bb.length; i++) {
+    final c = (i < aa.length ? aa[i] : 0).compareTo(i < bb.length ? bb[i] : 0);
     if (c != 0) return c;
   }
   return 0;
 }
 
+/// Any number of dots: 1.0.5, 1.0.5.1, 1.0.5.1.2 ...
 List<int> _parts(String value) {
-  final match = RegExp(r'^\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?').firstMatch(value);
-  if (match == null) return const [0, 0, 0, 0];
-  return [for (var i = 1; i <= 4; i++) int.tryParse(match.group(i) ?? '') ?? 0];
+  final match = RegExp(r'^\s*v?(\d+(?:\.\d+)*)').firstMatch(value);
+  if (match == null) return const [0];
+  return [for (final p in match.group(1)!.split('.')) int.tryParse(p) ?? 0];
 }
 
 Future<bool> openLatestRelease([String? url]) {

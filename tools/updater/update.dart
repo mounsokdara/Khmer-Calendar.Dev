@@ -569,15 +569,16 @@ Future<void> _start(String appDir, String exe) async {
 // ---------------------------------------------------------------- version check (standalone)
 
 List<int> _versionParts(String v) {
-  final m = RegExp(r'^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?').firstMatch(v.trim());
-  if (m == null) return const [0, 0, 0, 0];
-  return [for (var i = 1; i <= 4; i++) int.tryParse(m.group(i) ?? '') ?? 0];
+  final m = RegExp(r'^v?(\d+(?:\.\d+)*)').firstMatch(v.trim());
+  if (m == null) return const [0];
+  return [for (final p in m.group(1)!.split('.')) int.tryParse(p) ?? 0];
 }
 
+/// Any number of dots: 1.0.5 and 1.0.5.1.2 both work.
 int _compareVersions(String a, String b) {
   final x = _versionParts(a), y = _versionParts(b);
-  for (var i = 0; i < 4; i++) {
-    final c = x[i].compareTo(y[i]);
+  for (var i = 0; i < x.length || i < y.length; i++) {
+    final c = (i < x.length ? x[i] : 0).compareTo(i < y.length ? y[i] : 0);
     if (c != 0) return c;
   }
   return 0;

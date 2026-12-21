@@ -155,9 +155,17 @@ Close it and click Retry, or have the updater close it for you (unsaved work in 
 
 # ---------------------------------------------------------------- version check
 # prints -1, 0 or 1 for "$1 compared with $2" (dotted versions)
+# Any number of dots: 1.0.5 and 1.0.5.1.2 both work.
 vcmp() {
-  [ "$1" = "$2" ] && { echo 0; return; }
-  if [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n -k4,4n | head -1)" = "$1" ]; then echo -1; else echo 1; fi
+  local a b i x y
+  IFS=. read -r -a a <<< "${1#v}"
+  IFS=. read -r -a b <<< "${2#v}"
+  for ((i = 0; i < ${#a[@]} || i < ${#b[@]}; i++)); do
+    x=$((10#${a[i]:-0})); y=$((10#${b[i]:-0}))
+    if [ "$x" -lt "$y" ]; then echo -1; return; fi
+    if [ "$x" -gt "$y" ]; then echo 1; return; fi
+  done
+  echo 0
 }
 
 curl_text() { curl -fsSL --max-time 30 -A khmer-calendar-updater "$@"; }
@@ -195,8 +203,15 @@ Open the updater again and select Khmer Calendar.app, or start it with --app-dir
   [ -n "$ver" ] || fail "version.txt has no versionName."
 
   # Is there anything newer than what is installed?
-  inst_v="$(defaults read "$APP/Contents/Info" CFBundleShortVersionString 2>/dev/null)"
-  inst_c="$(defaults read "$APP/Contents/Info" CFBundleVersion 2>/dev/null)"
+  # version.txt inside the app is the source (full name, any number of dots). Older builds only
+  # have the three part name in Info.plist.
+  local own="$APP/Contents/Resources/version.txt"
+  if [ -f "$own" ]; then
+    inst_v="$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*//p' "$own" | head -1 | tr -d '\r ')"
+    inst_c="$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*//p' "$own" | head -1 | tr -d '\r ')"
+  fi
+  [ -n "$inst_v" ] || inst_v="$(defaults read "$APP/Contents/Info" CFBundleShortVersionString 2>/dev/null)"
+  [ -n "$inst_c" ] || inst_c="$(defaults read "$APP/Contents/Info" CFBundleVersion 2>/dev/null)"
   if [ -n "$inst_v" ] && [ -z "$FORCE_UPDATE" ]; then
     cmp="$(vcmp "$ver" "$inst_v")"
     if [ "$cmp" = "-1" ]; then

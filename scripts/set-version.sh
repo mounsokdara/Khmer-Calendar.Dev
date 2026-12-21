@@ -39,7 +39,7 @@ read_state() {
 
 apply_from_txt() {
   read_txt
-  [[ "$TXT_NAME" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || { echo "versionName must look like 1.2.3 or 1.2.3.1" >&2; exit 1; }
+  [[ "$TXT_NAME" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "versionName must look like 1.2.3 or 1.2.3.1.4 (any number of dots)" >&2; exit 1; }
   # Flutter / pub only accept three parts (1.2.3), so pubspec.yaml gets the first three; a fourth
   # part (1.2.3.1 = small update) is kept in version.txt and theme.dart.
   PUB_TXT_NAME=$(printf '%s' "$TXT_NAME" | cut -d. -f1-3)
@@ -145,7 +145,7 @@ esac
 
 NAME="$1"
 CODE="${2:?usage: set-version.sh <versionName> <versionCode> [--tag] [--tag-push]}"
-[[ "$NAME" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || { echo "versionName must look like 1.2.3 or 1.2.3.1" >&2; exit 1; }
+[[ "$NAME" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "versionName must look like 1.2.3 or 1.2.3.1.4 (any number of dots)" >&2; exit 1; }
 [[ "$CODE" =~ ^[0-9]+$ ]] || { echo "versionCode must be a number" >&2; exit 1; }
 
 printf 'versionName=%s\nversionCode=%s\n' "$NAME" "$CODE" > version.txt
