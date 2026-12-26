@@ -13,6 +13,7 @@ import '../../store.dart';
 import '../../theme.dart';
 import '../../web_refresh.dart';
 import '../../widgets/overlay_page.dart';
+import '../../widgets/skeleton.dart';
 import '../../widgets/about_widgets.dart';
 import 'update.dart' show inAppUpdateSupported;
 import 'update_ui.dart';
@@ -91,7 +92,14 @@ class _AuthorCard extends StatelessWidget {
 
   static const _avatarSize = 112.0;
 
-  Widget _avatar(ColorScheme cs, String? url, String letter) {
+  Widget _avatar(ColorScheme cs, String? url, String letter, bool waiting) {
+    Widget skeleton() => Skeleton(
+          child: Container(
+            width: _avatarSize,
+            height: _avatarSize,
+            decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.12), shape: BoxShape.circle),
+          ),
+        );
     Widget fallback() => Container(
           width: _avatarSize,
           height: _avatarSize,
@@ -99,6 +107,7 @@ class _AuthorCard extends StatelessWidget {
           decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
           child: Text(letter, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: cs.onPrimary)),
         );
+    if (waiting) return skeleton();
     if (url == null) return fallback();
     return ClipOval(
       child: Image.network(
@@ -107,7 +116,7 @@ class _AuthorCard extends StatelessWidget {
         height: _avatarSize,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => fallback(),
-        loadingBuilder: (_, child, p) => p == null ? child : fallback(),
+        frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : skeleton(),
       ),
     );
   }
@@ -130,7 +139,7 @@ class _AuthorCard extends StatelessWidget {
               final p = snap.data;
               final name = p?.name ?? appAuthor;
               return Column(children: [
-                _avatar(cs, p?.avatar, name.isEmpty ? '?' : name[0].toUpperCase()),
+                _avatar(cs, p?.avatar, name.isEmpty ? '?' : name[0].toUpperCase(), p == null && snap.connectionState != ConnectionState.done),
                 const SizedBox(height: 16),
                 Text(name, textAlign: TextAlign.center, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),

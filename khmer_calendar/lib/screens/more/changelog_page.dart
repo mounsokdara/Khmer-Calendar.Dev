@@ -61,7 +61,7 @@ class _ChangelogPageState extends State<ChangelogPage> {
         final feed = _feed;
         final releases = feed?.releases ?? const <ReleaseNote>[];
         Widget body;
-        if (_loading && feed == null) {
+        if (_loading) {
           body = Semantics(
             label: t(store.lang, 'loading'),
             child: ListView(
