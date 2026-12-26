@@ -12,6 +12,7 @@
 - Add widget (More): adds the widget to the home screen. The Today widget opens its edit screen first.
 
 ## Improved:
+- Weather and changelog: placeholder layout while loading.
 - Windows uninstaller: the last message now says the app was uninstalled successfully, including your user data when it was deleted.
 - Windows uninstaller removes leftover registry entries (startup, notifications, Installed apps) and shortcuts.
 - The updater, background service and uninstaller icons are drawn from SVG files during the build.

@@ -40,6 +40,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   final _yearsKey = GlobalKey<YearsGridState>();
   String _returnView = 'month';
   String _lastView = '';
+  final _scrolls = ScrollMemory();
   final _zoom = ZoomController();
 
   late final AnimationController _reveal = AnimationController(
@@ -104,6 +105,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         final today = todayIso();
         final view = store.calView;
 
+        if (_lastView != view) _scrolls.keepOnly(_lastView);
         _lastView = view;
 
         final viewIndex = calViewIds.indexOf(view);
@@ -148,6 +150,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final cursor = fromIso(store.cursor);
     return switch (v) {
       'years' => YearsGrid(
+          memory: _scrolls,
           key: _yearsKey,
           store: store,
           initialYear: cursor.year,
@@ -155,8 +158,8 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
           onTopYear: (y) => _topYear.value = y,
           onPickMonth: _pickMonth,
         ),
-      'week' => WeekPager(store: store, onOpenObs: _openObs, onOpenDay: _openDay),
-      'day' => DayView(store: store, onOpenObs: _openObs, onOpenDay: _openDay),
+      'week' => WeekPager(memory: _scrolls, store: store, onOpenObs: _openObs, onOpenDay: _openDay),
+      'day' => DayView(memory: _scrolls, store: store, onOpenObs: _openObs, onOpenDay: _openDay),
       _ => _monthBody(v, reveal),
     };
   }
@@ -189,12 +192,26 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       );
     }
     if (v == 'monthFull') return _monthBlock(cursor, fill: true, full: true, reveal: reveal);
-    return ListView(
-      children: [
-        _monthBlock(cursor, fill: false, full: false, reveal: reveal),
-        _sideWidget(),
-      ],
+    return RememberedScroll(
+      memory: _scrolls,
+      view: 'month',
+      at: store.cursor.substring(0, 7),
+      builder: (controller) => ListView(
+        controller: controller,
+        children: [
+          _monthBlock(cursor, fill: false, full: false, reveal: reveal),
+          _sideWidget(),
+        ],
+      ),
     );
+  }
+
+  static double _nearStart(double t) => 1 - _smooth(t / 0.3);
+
+  double get _weekShift {
+    final saved = _scrolls.read('week', store.cursor);
+    if (saved == null) return 0;
+    return saved - weekIndexOf(fromIso(store.cursor), store.weekStartsOn) * weekBlockH;
   }
 
   static double _smooth(double x) => Curves.easeInOutCubic.transform(x.clamp(0.0, 1.0).toDouble());
@@ -416,8 +433,10 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     return ClipRect(
       child: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Transform.translate(
+          offset: Offset(0, -(_scrolls.read('month', store.cursor.substring(0, 7)) ?? 0) * _nearStart(f)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _lunarLine(cursor, lang),
             _weekdays(lang),
@@ -430,10 +449,12 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
               ),
             ),
           ],
+          ),
         ),
       ),
     );
   }
+
 
   Widget _fullWeekMorph(BuildContext context, Size s, double t) {
     final ws = store.weekStartsOn;
@@ -504,12 +525,14 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final shrink = 1 - _smooth(t * 2);
     final grow = _smooth(t * 2 - 1);
 
+    final shift = _weekShift * _nearStart(1 - t);
+
     final tiles = <Widget>[];
     for (var r = 0; r < 6; r++) {
       if (r == d.star) {
         for (var c = 0; c < 7; c++) {
           final cell = Rect.fromLTWH(8 + c * cw, gy + r * ch, cw, ch);
-          final row = Rect.fromLTWH(weekX, weekHeadH + c * weekDayH, rowW, weekDayH);
+          final row = Rect.fromLTWH(weekX, weekHeadH + c * weekDayH - shift, rowW, weekDayH);
           tiles.add(
             Positioned.fromRect(
               rect: Rect.lerp(cell, row, t)!,
@@ -552,7 +575,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         ...tiles,
         Positioned(left: 0, right: 0, top: -t * gy, height: _lunarH, child: ColoredBox(color: bg, child: _lunarLine(fromIso(store.cursor), lang))),
         Positioned(left: 0, right: 0, top: _lunarH - t * gy, height: _wdH, child: d.weekdays),
-        Positioned(left: weekX, right: weekX, top: -(1 - t) * weekHeadH, height: weekHeadH, child: d.head),
+        Positioned(left: weekX, right: weekX, top: -(1 - t) * weekHeadH - shift, height: weekHeadH, child: d.head),
       ],
     );
   }
@@ -572,7 +595,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         star: ((cursor.weekday % 7) - ws + 7) % 7,
         rows: [for (final r in buildWeekDayRows(store, start, _openObs, _openDay)) RepaintBoundary(child: r)],
         day: RepaintBoundary(
-          child: SizedBox(width: s.width, height: s.height, child: DayView(store: store, onOpenObs: _openObs, onOpenDay: _openDay)),
+          child: SizedBox(width: s.width, height: s.height, child: DayView(memory: _scrolls, store: store, onOpenObs: _openObs, onOpenDay: _openDay)),
         ),
         head: WeekHead(start: start, lang: lang, isThisWeek: weekStartOf(DateTime.now(), ws) == start),
       );
@@ -581,9 +604,11 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final shrink = 1 - _smooth(t * 2);
     final grow = _smooth(t * 2 - 1);
 
+    final shift = _weekShift * _nearStart(t);
+
     final tiles = <Widget>[];
     for (var i = 0; i < 7; i++) {
-      final row = Rect.fromLTWH(weekX, weekHeadH + i * weekDayH, rowW, weekDayH);
+      final row = Rect.fromLTWH(weekX, weekHeadH + i * weekDayH - shift, rowW, weekDayH);
       if (i == d.star) continue;
       final dy = i < d.star ? -t * row.bottom : t * (s.height - row.top);
       tiles.add(
@@ -596,13 +621,13 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         ),
       );
     }
-    final row = Rect.fromLTWH(weekX, weekHeadH + d.star * weekDayH, rowW, weekDayH);
+    final row = Rect.fromLTWH(weekX, weekHeadH + d.star * weekDayH - shift, rowW, weekDayH);
     return Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.hardEdge,
       children: [
         ...tiles,
-        Positioned(left: weekX, right: weekX, top: -t * weekHeadH, height: weekHeadH, child: d.head),
+        Positioned(left: weekX, right: weekX, top: -t * weekHeadH - shift, height: weekHeadH, child: d.head),
         Positioned.fromRect(
           rect: Rect.lerp(row, full, t)!,
           child: ColoredBox(

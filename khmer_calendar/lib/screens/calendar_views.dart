@@ -14,6 +14,45 @@ import '../widgets/obs_row.dart';
 import '../widgets/overlay_page.dart' show ContentWidth;
 import '../widgets/sil_mark.dart';
 
+class ScrollMemory {
+  final _saved = <String, ({double offset, String at})>{};
+
+  double? read(String view, String at) {
+    final s = _saved[view];
+    return s != null && s.at == at ? s.offset : null;
+  }
+
+  void save(String view, double offset, String at) => _saved[view] = (offset: offset, at: at);
+
+  void keepOnly(String view) => _saved.removeWhere((k, _) => k != view);
+}
+
+class RememberedScroll extends StatefulWidget {
+  const RememberedScroll({super.key, required this.memory, required this.view, required this.at, required this.builder});
+
+  final ScrollMemory memory;
+  final String view;
+  final String at;
+  final Widget Function(ScrollController controller) builder;
+
+  @override
+  State<RememberedScroll> createState() => _RememberedScrollState();
+}
+
+class _RememberedScrollState extends State<RememberedScroll> {
+  late final ScrollController _c = ScrollController(initialScrollOffset: widget.memory.read(widget.view, widget.at) ?? 0)
+    ..addListener(() => widget.memory.save(widget.view, _c.offset, widget.at));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_c);
+}
+
 class YearsJump extends ChangeNotifier {
   int year = 0;
 
@@ -24,7 +63,7 @@ class YearsJump extends ChangeNotifier {
 }
 
 class YearsGrid extends StatefulWidget {
-  const YearsGrid({
+  const YearsGrid({this.memory, 
     super.key,
     required this.store,
     required this.initialYear,
@@ -38,6 +77,8 @@ class YearsGrid extends StatefulWidget {
   final YearsJump jump;
   final ValueChanged<int> onTopYear;
   final void Function(DateTime month, Offset globalCenter) onPickMonth;
+
+  final ScrollMemory? memory;
 
   @override
   State<YearsGrid> createState() => YearsGridState();
@@ -110,6 +151,7 @@ class YearsGridState extends State<YearsGrid> {
   void _onScroll() {
     final c = _c;
     if (c == null || !c.hasClients) return;
+    widget.memory?.save('years', c.offset, widget.store.cursor);
     final y = _yearAtOffset(c.offset);
     if (y == _lastTop) return;
     _lastTop = y;
@@ -135,7 +177,7 @@ class YearsGridState extends State<YearsGrid> {
         final ext = _extentFor(w);
         if (_c == null) {
           _extent = ext;
-          _c = ScrollController(initialScrollOffset: _offsetOf(widget.initialYear))..addListener(_onScroll);
+          _c = ScrollController(initialScrollOffset: widget.memory?.read('years', widget.store.cursor) ?? _offsetOf(widget.initialYear))..addListener(_onScroll);
         } else if ((ext - _extent).abs() > 0.5) {
           final keep = _yearAtOffset(_c!.hasClients ? _c!.offset : 0);
           _extent = ext;
@@ -476,11 +518,13 @@ const double weekDayH = 112;
 const double weekBlockH = weekHeadH + 7 * weekDayH;
 
 class WeekPager extends StatefulWidget {
-  const WeekPager({super.key, required this.store, required this.onOpenObs, required this.onOpenDay});
+  const WeekPager({this.memory, super.key, required this.store, required this.onOpenObs, required this.onOpenDay});
 
   final AppStore store;
   final ValueChanged<Observance> onOpenObs;
   final ValueChanged<DateTime> onOpenDay;
+
+  final ScrollMemory? memory;
 
   @override
   State<WeekPager> createState() => _WeekPagerState();
@@ -498,7 +542,7 @@ class _WeekPagerState extends State<WeekPager> {
     super.initState();
     _ws = store.weekStartsOn;
     _reported = _cursorWeek();
-    _c = ScrollController(initialScrollOffset: _reported * weekBlockH)..addListener(_onScroll);
+    _c = ScrollController(initialScrollOffset: widget.memory?.read('week', store.cursor) ?? _reported * weekBlockH)..addListener(_onScroll);
   }
 
   @override
@@ -512,11 +556,13 @@ class _WeekPagerState extends State<WeekPager> {
   void _onScroll() {
     if (!_c.hasClients) return;
     final top = ((_c.offset + weekBlockH * 0.3) / weekBlockH).floor().clamp(0, weekCount(_ws) - 1);
-    if (top == _reported) return;
-    _reported = top;
-    final cur = fromIso(store.cursor);
-    final dayOffset = ((cur.weekday % 7) - _ws + 7) % 7;
-    store.setCursor(isoOf(addDays(weekFromIndex(top, _ws), dayOffset)));
+    if (top != _reported) {
+      _reported = top;
+      final cur = fromIso(store.cursor);
+      final dayOffset = ((cur.weekday % 7) - _ws + 7) % 7;
+      store.setCursor(isoOf(addDays(weekFromIndex(top, _ws), dayOffset)));
+    }
+    widget.memory?.save('week', _c.offset, store.cursor);
   }
 
   void _jumpTo(int week) {
@@ -884,11 +930,13 @@ String _hhmm(int minutes) {
 }
 
 class DayView extends StatefulWidget {
-  const DayView({super.key, required this.store, required this.onOpenObs, required this.onOpenDay});
+  const DayView({this.memory, super.key, required this.store, required this.onOpenObs, required this.onOpenDay});
 
   final AppStore store;
   final ValueChanged<Observance> onOpenObs;
   final ValueChanged<DateTime> onOpenDay;
+
+  final ScrollMemory? memory;
 
   @override
   State<DayView> createState() => _DayViewState();
@@ -927,7 +975,7 @@ class _DayViewState extends State<DayView> {
     super.initState();
     _reported = _cursorIndex();
     _stickyIndex = _reported;
-    _c = ScrollController(initialScrollOffset: _offsetFor(_reported))..addListener(_onScroll);
+    _c = ScrollController(initialScrollOffset: widget.memory?.read('day', store.cursor) ?? _offsetFor(_reported))..addListener(_onScroll);
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
@@ -985,9 +1033,11 @@ class _DayViewState extends State<DayView> {
     _syncStickyFromOffset();
     final offset = _c.offset;
     final top = ((offset + _c.position.viewportDimension * 0.35) / _blockH).floor().clamp(0, _count - 1).toInt();
-    if (top == _reported) return;
-    _reported = top;
-    store.setCursor(isoOf(_dayAt(top)));
+    if (top != _reported) {
+      _reported = top;
+      store.setCursor(isoOf(_dayAt(top)));
+    }
+    widget.memory?.save('day', offset, store.cursor);
   }
 
   void _jumpTo(int i) {

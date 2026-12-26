@@ -68,6 +68,8 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
 
   static const _snapEps = 0.004;
 
+  static const _slop = 0.12;
+
   late final AnimationController _c = AnimationController(vsync: this, duration: _duration, value: 1)
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed && _from != null && mounted) {
@@ -84,6 +86,8 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
   bool _settling = false;
   bool _suppress = false;
   bool _atLimit = false;
+  bool _armed = false;
+  double _offset = 0;
   double _origin = 0;
   int _gen = 0;
 
@@ -165,6 +169,13 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
 
   void _start(Offset focal) {
     if (_settling && _suppress) return;
+    _offset = 0;
+    _armed = !(_live && _settling);
+    if (!_armed) _engage();
+  }
+
+  void _engage() {
+    _armed = false;
     _c.stop();
     final carry = _live && _settling ? _z.value : 0.0;
     _gen++;
@@ -181,8 +192,15 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
   }
 
   void _update(double scale) {
-    if (!_live || _settling || scale <= 0) return;
-    final raw = _origin + math.log(scale) / math.log(_fullPinch);
+    if (scale <= 0) return;
+    final moved = math.log(scale) / math.log(_fullPinch);
+    if (_armed) {
+      if (moved.abs() < _slop) return;
+      _offset = moved.sign * _slop;
+      _engage();
+    }
+    if (!_live || _settling) return;
+    final raw = _origin + moved - _offset;
     final over = raw > _hi || raw < _lo;
     if (over && !_atLimit) {
       _atLimit = true;
@@ -194,6 +212,7 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
   }
 
   void _end() {
+    _armed = false;
     if (!_live || _settling) return;
     final z = _z.value;
     final a = z.abs();

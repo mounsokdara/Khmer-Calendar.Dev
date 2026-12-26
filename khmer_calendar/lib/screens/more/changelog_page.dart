@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../i18n.dart';
 import '../../store.dart';
 import '../../widgets/overlay_page.dart';
+import '../../widgets/skeleton.dart';
 import 'release_notes.dart';
 
 Future<void> _open(String url) async {
@@ -61,7 +62,37 @@ class _ChangelogPageState extends State<ChangelogPage> {
         final releases = feed?.releases ?? const <ReleaseNote>[];
         Widget body;
         if (_loading && feed == null) {
-          body = const Center(child: CircularProgressIndicator());
+          body = Semantics(
+            label: t(store.lang, 'loading'),
+            child: ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: contentMaxWidth, base: const EdgeInsets.fromLTRB(16, 8, 16, 32)),
+              children: [
+                for (var i = 0; i < 4; i++)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(20)),
+                    child: const Skeleton(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SkeletonBox(width: 180, height: 20),
+                          SizedBox(height: 8),
+                          SkeletonBox(width: 96, height: 12),
+                          SizedBox(height: 16),
+                          SkeletonBox(),
+                          SizedBox(height: 8),
+                          SkeletonBox(),
+                          SizedBox(height: 8),
+                          SkeletonBox(width: 220),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
         } else if (releases.isEmpty) {
           body = Center(
             child: Padding(
