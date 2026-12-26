@@ -43,6 +43,9 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   final _scrolls = ScrollMemory();
   final _zoom = ZoomController();
 
+  // Where the years list was before a pinch started moving it.
+  double? _yearsFrom;
+
   late final AnimationController _reveal = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 450),
@@ -116,7 +119,10 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         }
 
         return PinchZoom(
-          onStart: _zoom.start,
+          onStart: (focal) {
+            if (_zoom.liveStep.value == null) _yearsFrom = null;
+            _zoom.start(focal);
+          },
           onUpdate: _zoom.update,
           onEnd: _zoom.end,
           child: Column(
@@ -235,7 +241,30 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     return (_memoCache[name] ??= make()) as T;
   }
 
+  void _scrollYearsAfterFrame(double offset) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _yearsKey.currentState?.scrollTo(offset);
+    });
+  }
+
+  // Zooming in from the years list scrolls until the month that grows is on screen.
+  // The scroll follows the pinch, so pinching back returns to where it was.
+  double? _yearsOffsetAt(Size s, DateTime month, double t) {
+    final now = _yearsKey.currentState?.scrollOffset;
+    if (store.calView != 'years' || now == null) return now;
+    final from = _yearsFrom ??= now;
+    final grid = YearsGridState.miniGridRect(s, month, 0);
+    final highest = math.max(0.0, grid.top - YearsGridState.monthLabelH);
+    final lowest = math.min(highest, math.max(0.0, grid.bottom + 8 - s.height));
+    final to = from.clamp(lowest, highest).toDouble();
+    final offset = from + (to - from) * _smooth(t / 0.3);
+    if ((offset - now).abs() > 0.5) _scrollYearsAfterFrame(offset);
+    return offset;
+  }
+
   Widget _morphFrame(BuildContext context, Size s, int lower, double t) {
+    final yearsFrom = _yearsFrom;
+    if (t <= 0 && lower == 0 && yearsFrom != null && store.calView == 'years') _scrollYearsAfterFrame(yearsFrom);
     if (t <= 0) return _bodyFor(calViewIds[lower], 1);
     if (t >= 1) return _bodyFor(calViewIds[lower + 1], 1);
     final pair = '${calViewIds[lower]}>${calViewIds[lower + 1]}';
@@ -265,7 +294,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final lang = store.lang;
     final month = DateTime(cursor.year, cursor.month, 1);
     final lay = _monthLayout(s);
-    final src = YearsGridState.miniGridRect(s, month, _yearsKey.currentState?.scrollOffset);
+    final src = YearsGridState.miniGridRect(s, month, _yearsOffsetAt(s, month, t));
     final dst = lay.grid;
     final sx = math.pow(dst.width / src.width, t).toDouble();
     final sy = math.pow(dst.height / src.height, t).toDouble();
@@ -604,7 +633,16 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     final shrink = 1 - _smooth(t * 2);
     final grow = _smooth(t * 2 - 1);
 
-    final shift = _weekShift * _nearStart(t);
+    // Zooming in from the week list scrolls just enough to show the whole day that grows.
+    // At t = 0 the shift is the real scroll position, so pinching back returns to it.
+    var shift = _weekShift * _nearStart(t);
+    if (store.calView == 'week') {
+      final from = _weekShift;
+      final highest = weekHeadH + d.star * weekDayH;
+      final lowest = math.min(highest, highest + weekDayH - s.height);
+      final to = from.clamp(lowest, highest).toDouble();
+      shift = from + (to - from) * _smooth(t / 0.3);
+    }
 
     final tiles = <Widget>[];
     for (var i = 0; i < 7; i++) {

@@ -101,6 +101,14 @@ class YearsGridState extends State<YearsGrid> {
 
   double? get scrollOffset => (_c != null && _c!.hasClients) ? _c!.offset : null;
 
+  static const monthLabelH = _monthTitleH + 3;
+
+  void scrollTo(double offset) {
+    final c = _c;
+    if (c == null || !c.hasClients) return;
+    c.jumpTo(offset.clamp(0.0, c.position.maxScrollExtent).toDouble());
+  }
+
   static Rect miniGridRect(Size size, DateTime month, double? offset) {
     final w = size.width > maxWidth ? maxWidth : size.width;
     final sideX = (size.width - w) / 2;
