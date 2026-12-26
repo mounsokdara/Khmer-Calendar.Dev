@@ -169,7 +169,7 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
         ],
       ),
       body: !loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: SizedBox(width: 200, child: LinearProgressIndicator()))
           : ListView(
               padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: listMaxWidth, base: const EdgeInsets.fromLTRB(16, 8, 16, 24)),
               children: [
@@ -222,7 +222,7 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
                     child: FilledButton(
                       onPressed: (!loaded || saving) ? null : _save,
                       child: saving
-                          ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                          ? const SizedBox(width: 48, child: LinearProgressIndicator())
                           : Text(tr('wcSave')),
                     ),
                   ),

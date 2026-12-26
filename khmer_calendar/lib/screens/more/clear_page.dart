@@ -71,7 +71,7 @@ class _ClearPageState extends State<ClearPage> {
           child: AlertDialog(
             content: Row(
               children: [
-                const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
+                const SizedBox(width: 48, child: LinearProgressIndicator()),
                 const SizedBox(width: 20),
                 Expanded(child: Text(t(lang, messageKey))),
               ],

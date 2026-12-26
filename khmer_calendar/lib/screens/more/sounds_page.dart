@@ -47,7 +47,7 @@ Future<void> showWheelSoundDialog(BuildContext context, AppStore store) {
             title: Text(t(store.lang, 'wheelPickerSound')),
             content: const SizedBox(
               height: 72,
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: SizedBox(width: 200, child: LinearProgressIndicator())),
             ),
           );
         }

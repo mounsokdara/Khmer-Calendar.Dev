@@ -169,7 +169,7 @@ class _OssLicensePageState extends State<OssLicensePage> {
                   if (snap.connectionState != ConnectionState.done)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Center(child: CircularProgressIndicator()),
+                      child: Center(child: SizedBox(width: 200, child: LinearProgressIndicator())),
                     )
                   else if (snap.hasError)
                     Padding(
@@ -274,7 +274,7 @@ class PackageLicensePage extends StatelessWidget {
             future: loadLicenseMap(),
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: SizedBox(width: 200, child: LinearProgressIndicator()));
               }
               final entries = snap.data?[package] ?? const <LicenseEntry>[];
               if (entries.isEmpty) {

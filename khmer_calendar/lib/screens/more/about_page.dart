@@ -288,7 +288,7 @@ Future<void> _checkForUpdate(BuildContext context, Lang lang) async {
       content: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2)),
+          const SizedBox(width: 40, child: LinearProgressIndicator()),
           const SizedBox(width: 16),
           Text(lang == Lang.km ? 'កំពុងពិនិត្យកំណែថ្មី…' : 'Checking for updates…'),
         ],

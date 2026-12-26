@@ -16,7 +16,7 @@
   <meta name="twitter:title" content="ប្រតិទិនខ្មែរ">
   <meta name="twitter:description" content="Khmer lunar calendar, holy days, holidays, weather, and reminders.">
   <meta name="twitter:image" content="https://khmercalendar.pages.dev/og.jpg">
-  <meta name="theme-color" content="#1C1919">
+  <meta name="theme-color" content="#D9786C">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -26,21 +26,63 @@
   <title>ប្រតិទិនខ្មែរ</title>
   <link rel="manifest" href="manifest.json">
   <style>
-    html, body { height: 100%; margin: 0; background: #1c1919; color: #fff; font-family: "Kantumruy Pro", system-ui, sans-serif; }
-    .boot { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: linear-gradient(165deg,#2b2222 0%,#1c1919 55%,#141212 100%); position: relative; overflow: hidden; }
-    .boot h1 { font-size: 1.85rem; margin: 0; font-weight: 700; }
-    .boot p { margin: 0; opacity: .78; }
-    .boot-bar { width: min(72vw, 260px); height: 4px; border-radius: 99px; background: #ffffff47; overflow: hidden; margin-top: 20px; }
-    .boot-bar > span { display: block; height: 100%; width: 32%; background: #fff; border-radius: inherit; animation: bootfill 1.2s linear infinite; }
-    @keyframes bootfill { 0% { width: 8%; } 100% { width: 92%; } }
+    html, body { height: 100%; margin: 0; background: #9a3b38; color: #fff; font-family: "Kantumruy Pro", system-ui, sans-serif; }
+    @font-face { font-family: "Kantumruy Pro"; src: url("assets/assets/fonts/KantumruyPro.ttf"); font-display: swap; }
+    /* Fixed and on top, so nothing Flutter draws before its first frame shows through. */
+    .boot { position: fixed; inset: 0; z-index: 2147483647; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; background: linear-gradient(var(--boot-angle, 155deg), #d9786c 0%, #9a3b38 42%, #5c1a1c 78%, #3a0f14 100%); }
+    .boot i { position: absolute; border-radius: 50%; }
+    .boot i.top { top: -80px; right: -90px; width: 280px; height: 280px; background: rgba(255,180,160,.28); }
+    .boot i.low { bottom: -100px; left: -110px; width: 320px; height: 320px; background: rgba(80,20,30,.45); }
+    .boot-center { position: relative; width: 100%; max-width: 320px; padding: 0 28px; box-sizing: border-box; }
+    .boot-icon { width: 128px; height: 128px; margin: 0 auto; border-radius: 32px; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 18px 40px rgba(0,0,0,.28), 0 0 0 10px rgba(255,255,255,.12); }
+    .boot-icon img { width: 96px; height: 96px; border-radius: 22px; }
+    .boot h1 { margin: 28px 0 0; font-size: 30px; line-height: 1.25; font-weight: 700; }
+    .boot p { margin: 8px 0 0; font-size: 15px; font-weight: 500; color: rgba(255,255,255,.78); }
+    /* Same motion as Flutter's indeterminate LinearProgressIndicator. */
+    .boot-bar { position: relative; height: 4px; margin-top: 36px; border-radius: 99px; background: rgba(255,255,255,.28); overflow: hidden; }
+    .boot-bar span { position: absolute; top: 0; bottom: 0; background: #fff; left: 0; right: 100%; }
+    .boot-bar span.one { animation: head1 1.8s infinite, tail1 1.8s infinite; }
+    .boot-bar span.two { animation: head2 1.8s infinite, tail2 1.8s infinite; }
+    @keyframes head1 { 0% { right: 100%; animation-timing-function: cubic-bezier(.2,0,.8,1); } 41.67%, 100% { right: 0; } }
+    @keyframes tail1 { 0%, 18.5% { left: 0; animation-timing-function: cubic-bezier(.4,0,1,1); } 60.17%, 100% { left: 100%; } }
+    @keyframes head2 { 0%, 55.56% { right: 100%; animation-timing-function: cubic-bezier(0,0,.65,1); } 87.06%, 100% { right: 0; } }
+    @keyframes tail2 { 0%, 70.39% { left: 0; animation-timing-function: cubic-bezier(.1,0,.45,1); } 100% { left: 100%; } }
+    .boot-version { position: absolute; bottom: 28px; left: 0; right: 0; font-size: 13px; color: rgba(255,255,255,.62); }
   </style>
 </head>
 <body>
   <div class="boot" id="boot">
-    <h1>ប្រតិទិនខ្មែរ</h1>
-    <p>ប្រតិទិនចន្ទគតិខ្មែរ</p>
-    <div class="boot-bar" aria-hidden="true"><span></span></div>
+    <i class="top"></i><i class="low"></i>
+    <div class="boot-center">
+      <div class="boot-icon"><img src="icons/Icon-192.png" alt=""></div>
+      <h1 id="boot-name">ប្រតិទិនខ្មែរ</h1>
+      <p id="boot-tag">ប្រតិទិនចន្ទគតិខ្មែរ</p>
+      <div class="boot-bar" role="progressbar"><span class="one"></span><span class="two"></span></div>
+    </div>
+    <div class="boot-version" id="boot-version"></div>
   </div>
+  <script>
+    (function () {
+      // Corner to corner gradient, like the one on the Dart splash.
+      var angle = 180 - Math.atan(window.innerWidth / window.innerHeight) * 180 / Math.PI;
+      document.getElementById('boot').style.setProperty('--boot-angle', angle + 'deg');
+      // Same language rule as resolveLang in lib/i18n.dart.
+      var pref = 'auto';
+      try {
+        var saved = JSON.parse(JSON.parse(localStorage.getItem('flutter.khmer-calendar-v4')));
+        if (saved && saved.langPref) pref = saved.langPref;
+      } catch (_) {}
+      if (pref === 'en' || (pref === 'auto' && !/^km/i.test(navigator.language || ''))) {
+        document.getElementById('boot-name').textContent = 'Khmer Calendar';
+        document.getElementById('boot-tag').textContent = 'Khmer lunar calendar';
+      }
+      fetch('version.txt', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (text) {
+        var m = /^\s*versionName\s*=\s*(\S+)\s*$/m.exec(text);
+        var el = document.getElementById('boot-version');
+        if (m && el) el.textContent = 'Version ' + m[1];
+      }).catch(function () {});
+    })();
+  </script>
   <script>
     (function () {
       window.__khmerHapticsTick = function () {

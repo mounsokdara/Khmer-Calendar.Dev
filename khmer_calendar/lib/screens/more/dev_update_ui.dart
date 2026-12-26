@@ -53,7 +53,7 @@ Future<void> runInAppUpdateCheck(BuildContext context, Lang lang) async {
       content: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2)),
+          const SizedBox(width: 40, child: LinearProgressIndicator()),
           const SizedBox(width: 16),
           Text(_s(lang, 'កំពុងពិនិត្យកំណែថ្មី…', 'Checking for updates…')),
         ],
@@ -258,7 +258,7 @@ Future<void> _install(BuildContext context, Lang lang, String path, UpdateBuild 
           content: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2)),
+              const SizedBox(width: 40, child: LinearProgressIndicator()),
               const SizedBox(width: 16),
               Flexible(
                 child: Text(_s(lang, 'កំពុងធ្វើបច្ចុប្បន្នភាព កម្មវិធីនឹងចាប់ផ្តើមឡើងវិញ…', 'Updating, the app will restart…')),
