@@ -51,3 +51,31 @@ class SkeletonBox extends StatelessWidget {
     );
   }
 }
+
+// Placeholder rows with a title and a subtitle line, for lists that are still loading.
+class SkeletonList extends StatelessWidget {
+  const SkeletonList({super.key, this.rows = 6});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Skeleton(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < rows; i++) ...const [
+              SizedBox(height: 10),
+              SkeletonBox(width: 180, height: 16),
+              SizedBox(height: 8),
+              SkeletonBox(height: 12),
+              SizedBox(height: 10),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

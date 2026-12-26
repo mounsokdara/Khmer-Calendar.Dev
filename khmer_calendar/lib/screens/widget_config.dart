@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../weather.dart';
+import '../widgets/skeleton.dart';
 
 const _channel = MethodChannel('khmer.permissions');
 
@@ -169,7 +170,7 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
         ],
       ),
       body: !loaded
-          ? const Center(child: SizedBox(width: 200, child: LinearProgressIndicator()))
+          ? const SingleChildScrollView(child: SkeletonList(rows: 8))
           : ListView(
               padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: listMaxWidth, base: const EdgeInsets.fromLTRB(16, 8, 16, 24)),
               children: [

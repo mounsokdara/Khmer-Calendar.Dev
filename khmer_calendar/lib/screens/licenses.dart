@@ -8,6 +8,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../widgets/overlay_page.dart';
 import '../widgets/segmented_list.dart';
+import '../widgets/skeleton.dart';
 
 class _Credit {
   const _Credit(this.title, this.subtitle, {this.url});
@@ -167,10 +168,7 @@ class _OssLicensePageState extends State<OssLicensePage> {
                   _creditGroup(_other),
                   _label(context, t(lang, 'creditsPackages')),
                   if (snap.connectionState != ConnectionState.done)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Center(child: SizedBox(width: 200, child: LinearProgressIndicator())),
-                    )
+                    const SkeletonList()
                   else if (snap.hasError)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
@@ -274,7 +272,7 @@ class PackageLicensePage extends StatelessWidget {
             future: loadLicenseMap(),
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) {
-                return const Center(child: SizedBox(width: 200, child: LinearProgressIndicator()));
+                return const SingleChildScrollView(child: SkeletonList(rows: 10));
               }
               final entries = snap.data?[package] ?? const <LicenseEntry>[];
               if (entries.isEmpty) {
