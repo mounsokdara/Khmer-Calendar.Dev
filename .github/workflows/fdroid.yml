@@ -1,0 +1,143 @@
+name: F-Droid build
+
+# Builds the F-Droid flavor the way the F-Droid recipe will: the source at a fixed path, Flutter checked out
+# from git at the pinned version, no signing key during the build, one APK per CPU (--split-per-abi).
+# The finished APKs are then signed with the release key (same key as the GitHub builds) and kept as artifacts.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: fdroid-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  fdroidApp: /home/vagrant/build/com.mounsokdara.khmercalendar
+  fdroidFlutter: /home/vagrant/build/srclib/flutter
+  flutterVersion: "3.47.4"
+
+jobs:
+  fdroid:
+    name: fdroid-${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: armeabi-v7a, platform: android-arm,   digit: 1, label: armeabi }
+          - { abi: arm64-v8a,   platform: android-arm64, digit: 2, label: arm64 }
+          - { abi: x86_64,      platform: android-x64,   digit: 3, label: x86_64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Copy the source to the F-Droid build path
+        run: |
+          sudo mkdir -p /home/vagrant/build/srclib
+          sudo chown -R "$USER" /home/vagrant
+          rsync -a --exclude=.github "$GITHUB_WORKSPACE"/ "$fdroidApp"/
+          cd "$fdroidApp" && node tools/gen-assets.mjs khmer_calendar
+
+      - name: Flutter SDK like the F-Droid recipe (git checkout of the pinned version)
+        run: |
+          git clone --branch "$flutterVersion" --depth 1 https://github.com/flutter/flutter.git "$fdroidFlutter"
+          cd "$fdroidApp/khmer_calendar"
+          export PUB_CACHE="$fdroidApp/.pub-cache"
+          "$fdroidFlutter/bin/flutter" config --no-analytics
+          "$fdroidFlutter/bin/flutter" pub get --enforce-lockfile
+
+      - name: Install the NDK first (retry, Gradle's own download can fail)
+        run: |
+          ndkVer=$(grep -rhE 'ndkVersion.*"[0-9]+\.[0-9]+\.[0-9]+"' "$fdroidFlutter/packages/flutter_tools/gradle" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+          test -n "$ndkVer" || { echo "::error::could not read Flutter's ndkVersion"; exit 1; }
+          sdkTool="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          for attempt in 1 2 3 4 5; do
+            if yes | "$sdkTool" --install "ndk;$ndkVer" > /tmp/ndk.log && test -f "$ANDROID_HOME/ndk/$ndkVer/source.properties"; then exit 0; fi
+            echo "NDK install attempt $attempt failed"; tail -5 /tmp/ndk.log
+            rm -rf "$ANDROID_HOME/ndk/$ndkVer"
+            sleep $(( attempt * 20 ))
+          done
+          echo "::error::NDK $ndkVer could not be installed"; exit 1
+
+      - name: Build (like the F-Droid recipe, no signing key present)
+        working-directory: /home/vagrant/build/com.mounsokdara.khmercalendar/khmer_calendar
+        env:
+          FDROID_BUILD: "1"
+        run: |
+          set +e
+          export PUB_CACHE="$fdroidApp/.pub-cache"
+          cmd=("$fdroidFlutter/bin/flutter" build apk --release --flavor fdroid --split-per-abi --target-platform ${{ matrix.platform }} --dart-define=FDROID=true)
+          # Gradle downloads sometimes fail with 429 or a timeout; the same command works a minute later.
+          code=1
+          for attempt in 1 2 3 4; do
+            echo "Build attempt $attempt"
+            "${cmd[@]}" 2>&1 | tee /tmp/build.log
+            code=${PIPESTATUS[0]}
+            [ "$code" -eq 0 ] && break
+            if grep -qE "Too Many Requests|status code 429|Could not GET|Could not resolve|Gradle threw an error while downloading artifacts|Read timed out|Connection reset|was not found in any of the following sources" /tmp/build.log; then
+              echo "Transient network or rate-limit failure; waiting then retrying"
+              sleep $((attempt * 45))
+              continue
+            fi
+            break
+          done
+          if [ "$code" -ne 0 ]; then
+            grep -n -E "^e: |error:|FAILURE|What went wrong|Execution failed|AAPT|not found|Unresolved|Could not" /tmp/build.log | head -15 | while IFS= read -r l; do echo "::error::${l:0:480}"; done
+          fi
+          exit $code
+
+      - name: Check versionCode and that no runner path leaked into the app
+        working-directory: /home/vagrant/build/com.mounsokdara.khmercalendar
+        run: |
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          base=$(sed -n 's/^versionCode=//p' version.txt | head -1 | tr -d '[:space:]')
+          want=$(( base * 10 + ${{ matrix.digit }} ))
+          apk=khmer_calendar/build/app/outputs/flutter-apk/app-${{ matrix.abi }}-fdroid-release.apk
+          test -f "$apk" || { echo "::error::$apk was not produced"; exit 1; }
+          out=$("$AAPT" dump badging "$apk" | grep -m1 "^package:")
+          echo "$out"
+          echo "$out" | grep -q "versionCode='$want'" || { echo "::error::expected versionCode $want"; exit 1; }
+          rm -rf /tmp/chk && mkdir /tmp/chk && unzip -q "$apk" 'lib/*' -d /tmp/chk
+          if strings -a /tmp/chk/lib/*/libapp.so | grep -q '/home/runner'; then echo "::error::runner path embedded in libapp.so"; exit 1; fi
+
+      - name: Restore the signing key (after the build, so the build itself never sees it)
+        env:
+          keystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$keystoreBase64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing"; exit 1; }
+          echo "$keystoreBase64" | base64 -d > "$RUNNER_TEMP/khmer-release.keystore"
+
+      - name: Sign and verify the APK
+        working-directory: /home/vagrant/build/com.mounsokdara.khmercalendar
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          dir=khmer_calendar/build/app/outputs/flutter-apk
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          KS_FILE="$RUNNER_TEMP/khmer-release.keystore" bash scripts/sign-apk.sh \
+            "$dir/app-${{ matrix.abi }}-fdroid-release.apk" "$GITHUB_WORKSPACE/dist/KhmerCalendar-fdroid-${{ matrix.label }}.apk"
+          rm -f "$RUNNER_TEMP/khmer-release.keystore"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-fdroid-${{ matrix.label }}
+          path: dist/KhmerCalendar-fdroid-${{ matrix.label }}.apk
+          if-no-files-found: error
+          retention-days: 14
