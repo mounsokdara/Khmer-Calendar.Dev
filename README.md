@@ -14,6 +14,8 @@ flutter pub get
 flutter run
 ```
 
+On Android the app has two flavors, so use `flutter run --flavor github` (the build with the in-app updater) or `--flavor fdroid --dart-define=FDROID=true` (the F-Droid build, no installer permission).
+
 To run the web version:
 
 ```bash

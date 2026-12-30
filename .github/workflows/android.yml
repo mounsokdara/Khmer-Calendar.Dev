@@ -17,11 +17,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: arm32,     btype: Arm32, target: "android-arm",                           mode: release, split: false,  out: app-release.apk, experimental: false }
-          - { name: arm64,     btype: Arm64, target: "android-arm64",                         mode: release, split: false,  out: app-release.apk,   experimental: false }
-          - { name: x64,       btype: X64, target: "android-x64",                           mode: release, split: false,  out: app-release.apk,      experimental: false }
-          - { name: arm32_64,  btype: Arm32_64, target: "android-arm,android-arm64",             mode: release, split: false, out: app-release.apk,            experimental: false }
-          - { name: universal, btype: Universal, target: "android-arm,android-arm64,android-x64", mode: release, split: false, out: app-release.apk,            experimental: false }
+          - { name: arm32,     btype: Arm32, target: "android-arm",                           mode: release, split: false,  out: app-github-release.apk, experimental: false }
+          - { name: arm64,     btype: Arm64, target: "android-arm64",                         mode: release, split: false,  out: app-github-release.apk,   experimental: false }
+          - { name: x64,       btype: X64, target: "android-x64",                           mode: release, split: false,  out: app-github-release.apk,      experimental: false }
+          - { name: arm32_64,  btype: Arm32_64, target: "android-arm,android-arm64",             mode: release, split: false, out: app-github-release.apk,            experimental: false }
+          - { name: universal, btype: Universal, target: "android-arm,android-arm64,android-x64", mode: release, split: false, out: app-github-release.apk,            experimental: false }
     steps:
       - uses: actions/checkout@v4
       - name: Apply version.txt
@@ -59,7 +59,7 @@ jobs:
         run: |
           set -o pipefail
           for i in 1 2 3 4; do
-            if flutter build apk --${{ matrix.mode }} ${{ matrix.split && '--split-per-abi' || '' }} --target-platform ${{ matrix.target }} --dart-define=BUILD_TYPE=${{ matrix.btype }} ${{ matrix.mode == 'release' && '--split-debug-info=build/symbols' || '' }} 2>&1 | tee "$RUNNER_TEMP/apk-build.log"; then
+            if flutter build apk --flavor github --${{ matrix.mode }} ${{ matrix.split && '--split-per-abi' || '' }} --target-platform ${{ matrix.target }} --dart-define=BUILD_TYPE=${{ matrix.btype }} ${{ matrix.mode == 'release' && '--split-debug-info=build/symbols' || '' }} 2>&1 | tee "$RUNNER_TEMP/apk-build.log"; then
               exit 0
             fi
             if ! grep -qE "Received status code 429|Could not GET|Could not resolve|Gradle threw an error while downloading artifacts|Read timed out|Connection reset|Premature end of Content-Length" "$RUNNER_TEMP/apk-build.log"; then

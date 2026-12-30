@@ -51,7 +51,7 @@ class _ShellBodyState extends State<_ShellBody> {
   void initState() {
     super.initState();
     Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) maybeRemindUpdate(context, widget.store);
+      if (mounted && !appIsFdroid) maybeRemindUpdate(context, widget.store);
     });
     if (inAppUpdateSupported && !_updateReportChecked) {
       _updateReportChecked = true;

@@ -190,7 +190,6 @@ class AboutPage extends StatelessWidget {
       builder: (context, store) {
         final lang = store.lang;
         final km = lang == Lang.km;
-        final isFdroid = const bool.fromEnvironment('FDROID');
         final cs = Theme.of(context).colorScheme;
         void open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
         return OverlayScaffold(
@@ -217,7 +216,7 @@ class AboutPage extends StatelessWidget {
                           label: 'GitHub',
                           onTap: () => open(appSourceUrl),
                         ),
-                        if (!isFdroid)
+                        if (!appIsFdroid)
                           QuickAction(
                             icon: Icons.system_update_outlined,
                             label: km ? 'ពិនិត្យកំណែថ្មី' : 'Check For Update',
@@ -243,7 +242,7 @@ class AboutPage extends StatelessWidget {
                         AboutItem(
                           icon: Icons.info_outline,
                           title: km ? 'កំណែ' : 'Version',
-                          subtitle: 'v$appVersion${appBuildType.isEmpty ? '' : '_${appBuildType.toLowerCase()}'} ($appBuildNumber)',
+                          subtitle: 'v$appVersion${appBuildType.isEmpty ? '' : '_${appBuildType.toLowerCase()}'} ($appBuildNumber)\n$appChannel',
                           chevron: false,
                         ),
                         AboutItem(
@@ -256,7 +255,7 @@ class AboutPage extends StatelessWidget {
                         AboutItem(
                           icon: Icons.description_outlined,
                           title: t(lang, 'openSourceLicense'),
-                          subtitle: t(lang, 'mitLicense'),
+                          subtitle: t(lang, 'appLicense'),
                           onTap: () => context.push('/license'),
                         ),
                         AboutItem(

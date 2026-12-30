@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-APK=khmer_calendar/build/app/outputs/flutter-apk/app-release.apk
+APK=khmer_calendar/build/app/outputs/flutter-apk/app-arm64-v8a-fdroid-release.apk
 test -f "$APK" || { echo "::error::$APK was not produced"; exit 1; }
 AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
 BADGING=$("$AAPT" dump badging "$APK")

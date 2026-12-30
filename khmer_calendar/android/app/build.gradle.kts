@@ -31,6 +31,12 @@ android {
         versionName = versionTxt["versionName"]?.takeIf { it.isNotEmpty() } ?: flutter.versionName
     }
 
+    flavorDimensions += "channel"
+    productFlavors {
+        create("github") { dimension = "channel" }
+        create("fdroid") { dimension = "channel" }
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = true
@@ -66,24 +72,27 @@ android {
     }
 }
 
-val abiNames = mapOf("armeabi-v7a" to "Arm32", "arm64-v8a" to "Arm64", "x86_64" to "X64", "x86" to "X86")
-val targetPlatformNames = mapOf(
-    setOf("android-arm") to "Arm32",
-    setOf("android-arm64") to "Arm64",
-    setOf("android-x64") to "X64",
-    setOf("android-arm", "android-arm64") to "Arm32_64",
-    setOf("android-x86", "android-x64") to "X86_X64",
-    setOf("android-x86") to "X86",
+val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
+val archLabels = mapOf("armeabi-v7a" to "armeabi", "arm64-v8a" to "arm64", "x86_64" to "x86_64", "x86" to "x86")
+val targetLabels = mapOf(
+    setOf("android-arm") to "armeabi",
+    setOf("android-arm64") to "arm64",
+    setOf("android-x64") to "x86_64",
+    setOf("android-arm", "android-arm64") to "arm32_64",
+    setOf("android-x86", "android-x64") to "x86_x64",
+    setOf("android-x86") to "x86",
 )
 val builtTargets: Set<String>? = (project.findProperty("target-platform") as String?)
     ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
 android.applicationVariants.configureEach {
     val variant = this
     variant.outputs.forEach { output ->
+        val out = output as ApkVariantOutputImpl
         val abi = output.filters.find { it.filterType == "ABI" }?.identifier
-        val type = if (abi != null) abiNames[abi] else (builtTargets?.let { targetPlatformNames[it] } ?: "Universal")
-        if (type != null) {
-            (output as ApkVariantOutputImpl).versionNameOverride = "${variant.versionName}_$type"
+        abiCodes[abi]?.let { out.versionCodeOverride = variant.versionCode * 10 + it }
+        if (variant.flavorName == "github") {
+            val label = if (abi != null) archLabels[abi] else (builtTargets?.let { targetLabels[it] } ?: "universal")
+            if (label != null) out.versionNameOverride = "v${variant.versionName}_$label-Github+Android"
         }
     }
 }

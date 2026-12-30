@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../i18n.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../widgets/markdown_view.dart';
 import '../widgets/overlay_page.dart';
 import '../widgets/segmented_list.dart';
 import '../widgets/skeleton.dart';
@@ -151,7 +153,7 @@ class _OssLicensePageState extends State<OssLicensePage> {
                     children: [
                       SegmentedTile(
                         leading: const Icon(Icons.gavel_outlined),
-                        title: t(lang, 'mitLicense'),
+                        title: t(lang, 'appLicense'),
                         subtitle: '$appAuthor · $appVersion',
                         trailing: const Icon(Icons.chevron_right, size: 18),
                         onTap: () => context.push('/license/app'),
@@ -222,30 +224,42 @@ class _OssLicensePageState extends State<OssLicensePage> {
   }
 }
 
-class AppMitLicensePage extends StatelessWidget {
-  const AppMitLicensePage({super.key, required this.store});
+class AppLicensePage extends StatefulWidget {
+  const AppLicensePage({super.key, required this.store});
   final AppStore store;
+
+  @override
+  State<AppLicensePage> createState() => _AppLicensePageState();
+}
+
+class _AppLicensePageState extends State<AppLicensePage> {
+  late final Future<String> _text = rootBundle.loadString('assets/licenses/AGPL-3.0.md');
 
   @override
   Widget build(BuildContext context) {
     return WatchStore(
-      store: store,
+      store: widget.store,
       builder: (context, store) {
         final lang = store.lang;
         final cs = Theme.of(context).colorScheme;
         return OverlayScaffold(
-          title: t(lang, 'mitLicense'),
+          title: t(lang, 'appLicense'),
           body: ListView(
             padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: contentMaxWidth, base: const EdgeInsets.fromLTRB(20, 8, 20, 32)),
             children: [
               Text(t(lang, 'creditsApp'), style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
-              SelectableText(
-                mitLicenseText,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      height: 1.45,
-                      color: cs.onSurface,
-                    ),
+              FutureBuilder<String>(
+                future: _text,
+                builder: (context, snap) {
+                  final text = snap.data;
+                  if (text == null) return const SizedBox.shrink();
+                  return MarkdownView(
+                    text,
+                    joinWrappedLines: true,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.45, color: cs.onSurface),
+                  );
+                },
               ),
             ],
           ),

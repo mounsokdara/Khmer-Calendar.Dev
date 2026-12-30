@@ -38,6 +38,9 @@ import 'windows_native.dart';
 final store = AppStore();
 
 Future<void> main(List<String> args) async {
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Kantumruy Pro'], await rootBundle.loadString('assets/licenses/KantumruyPro-OFL.txt'));
+  });
   WidgetsFlutterBinding.ensureInitialized();
   await setupPortableStorage();
 
@@ -240,7 +243,7 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
           routes: [
             GoRoute(
                 path: 'app',
-                builder: (_, _) => AppMitLicensePage(store: widget.store)),
+                builder: (_, _) => AppLicensePage(store: widget.store)),
             GoRoute(
               path: 'pkg/:name',
               builder: (_, state) => PackageLicensePage(
