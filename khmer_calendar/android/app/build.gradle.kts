@@ -89,7 +89,9 @@ android.applicationVariants.configureEach {
     variant.outputs.forEach { output ->
         val out = output as ApkVariantOutputImpl
         val abi = output.filters.find { it.filterType == "ABI" }?.identifier
-        abiCodes[abi]?.let { out.versionCodeOverride = variant.versionCode * 10 + it }
+        if (variant.flavorName == "fdroid") {
+            abiCodes[abi]?.let { out.versionCodeOverride = variant.versionCode * 10 + it }
+        }
         if (variant.flavorName == "github") {
             val label = if (abi != null) archLabels[abi] else (builtTargets?.let { targetLabels[it] } ?: "universal")
             if (label != null) out.versionNameOverride = "v${variant.versionName}_$label-Github+Android"
