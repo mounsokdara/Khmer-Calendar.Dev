@@ -1,9 +1,11 @@
 Khmer Calendar 1.0.5.1
-- Weather: full screen city page, photo previews when adding a city
+- Today widget setup screen
+- Add widgets from More
+- Update reminder (F-Droid build opens the F-Droid page)
+- Weather: full screen city page and city photos
 - Day view: sticky header, day in the date wheel
-- Add widget from More
+- Loading placeholders
 - Max width on wide screens
-- Shorter, clearer reminder text
-- Fixed: Save with an empty title turns the field red until you type
-- Linear loading bars
-- Fixed: more accurate Khmer New Year and holiday dates
+- Shorter reminder text
+- Red field on empty task title
+- Fixes to Khmer New Year and holiday dates

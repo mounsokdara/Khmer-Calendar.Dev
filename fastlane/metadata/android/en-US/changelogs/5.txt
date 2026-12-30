@@ -1,12 +1,9 @@
 Khmer Calendar 1.0.4
-- Holidays and events now use one shared source everywhere (month, year, week, day, events, reminders, widgets)
-- Fixed holiday/event dates for older years
-- Year view now shows holiday colors
-- Today's highlight no longer hides the holiday color
-- Tomorrow's events and tasks reminder
-- Navigation bar follows the app theme instead of staying black
-- Improved widgets and About page
-- Vibration is only built into mobile and web builds
-- Per-ABI APKs (armeabi-v7a, arm64-v8a, x86_64) plus a universal APK
-- Fixed Notification Dosent work on PC (Not Confirmed yet: Mac, Linux)
-- Fixed Background Dosent work on PC (Not Confirmed yet: Mac, Linux)
+- One holiday and event source across views, reminders and widgets
+- Fixed holiday dates for older years
+- Holiday colors in Year view and under today's highlight
+- Reminder for tomorrow's events and tasks
+- Navigation bar follows the app theme
+- Better widgets and About page
+- APKs per CPU plus universal
+- Fixed desktop notifications and background (Mac and Linux not confirmed)
