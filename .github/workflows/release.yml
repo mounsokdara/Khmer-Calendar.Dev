@@ -26,6 +26,10 @@ jobs:
     uses: ./.github/workflows/android.yml
     secrets: inherit
 
+  fdroid:
+    uses: ./.github/workflows/fdroid.yml
+    secrets: inherit
+
   linux:
     uses: ./.github/workflows/linux.yml
     secrets: inherit
@@ -79,7 +83,7 @@ jobs:
           path: KhmerCalendar-web.zip
 
   release:
-    needs: [android, linux, windows, macos, project, web]
+    needs: [android, fdroid, linux, windows, macos, project, web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

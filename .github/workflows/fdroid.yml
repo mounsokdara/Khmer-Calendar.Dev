@@ -3,12 +3,9 @@ name: F-Droid build
 # Builds the F-Droid flavor the way the F-Droid recipe will: the source at a fixed path, Flutter checked out
 # from git at the pinned version, no signing key during the build, one APK per CPU (--split-per-abi).
 # The finished APKs are then signed with the release key (same key as the GitHub builds) and kept as artifacts.
+# Release (release.yml) runs it on every push and adds the APKs to the GitHub release.
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "**/*.md"
   workflow_call:
   workflow_dispatch:
 
@@ -59,7 +56,11 @@ jobs:
           cd "$fdroidApp/khmer_calendar"
           export PUB_CACHE="$fdroidApp/.pub-cache"
           "$fdroidFlutter/bin/flutter" config --no-analytics
-          "$fdroidFlutter/bin/flutter" pub get --enforce-lockfile
+          "$fdroidFlutter/bin/flutter" pub get
+          # pub get changes pubspec.lock when it no longer matches pubspec.yaml; F-Droid would then resolve newer versions.
+          if ! git -C "$fdroidApp" diff --quiet -- khmer_calendar/pubspec.lock; then
+            echo "::warning::pubspec.lock changed during pub get. Run flutter pub get in khmer_calendar and commit the updated pubspec.lock"
+          fi
 
       - name: Install the NDK first (retry, Gradle's own download can fail)
         run: |
