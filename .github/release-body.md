@@ -1,8 +1,5 @@
 ## Changes log:
-**Khmer Calendar V1.0.5.1:**
-
-Compared with the public build 1.0.5 (build 6).
-
+**Khmer Calendar V1.0.6:**
 ## Added:
 - Today widget: setup screen to pick and reorder its parts, with more options.
 - F-Droid build: no installer permission. Update opens the F-Droid page (not live until F-Droid publishes the app).
