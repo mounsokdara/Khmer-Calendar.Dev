@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Khmer Calendar</string>
+    <string name="app_name_en" translatable="false">Khmer Calendar</string>
+    <string name="app_name_km" translatable="false">ប្រតិទិនខ្មែរ</string>
     <string name="widget_name">ប្រតិទិនខ្មែរ</string>
     <string name="widget_description">Today\'s Khmer calendar date</string>
     <string name="widget_month_name">ខែ</string>

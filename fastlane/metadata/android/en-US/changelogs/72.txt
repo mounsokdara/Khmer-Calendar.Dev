@@ -9,3 +9,4 @@ Khmer Calendar 1.0.6
 - Shorter reminder text
 - Red field on empty task title
 - Fixes to Khmer New Year and holiday dates
+- App name follows the app language

@@ -1,6 +1,7 @@
 ## Changes log:
 **Khmer Calendar V1.0.6:**
 ## Added:
+- Android: the app name on the home screen follows the app language (Khmer Calendar in English).
 - Day view: a new calendar view with an hour timeline and continuous up and down scroll.
 - Ctrl (or Cmd) + mouse wheel changes the calendar view, like a pinch.
 - Today widget: setup screen to pick and reorder its parts, with more options.

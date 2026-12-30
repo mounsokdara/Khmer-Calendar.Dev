@@ -219,6 +219,11 @@ open class MainActivity : FlutterActivity() {
         if (touchesNotify) NotifyKit.sync(this)
     }
 
+    override fun onStop() {
+        super.onStop()
+        LauncherName.apply(this)
+    }
+
     override fun onDestroy() {
         worker.shutdown()
         super.onDestroy()
