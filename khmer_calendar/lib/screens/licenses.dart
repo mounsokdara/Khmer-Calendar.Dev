@@ -154,7 +154,7 @@ class _OssLicensePageState extends State<OssLicensePage> {
                       SegmentedTile(
                         leading: const Icon(Icons.gavel_outlined),
                         title: t(lang, 'appLicense'),
-                        subtitle: '$appAuthor · $appVersion',
+                        subtitle: '$appAuthor · $appVersionLabel',
                         trailing: const Icon(Icons.chevron_right, size: 18),
                         onTap: () => context.push('/license/app'),
                       ),

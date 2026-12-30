@@ -1,7 +1,8 @@
 name: F-Droid build
 
 # Builds the F-Droid flavor the way the F-Droid recipe will: the source at a fixed path, Flutter checked out
-# from git at the pinned version, no signing key during the build, one APK per CPU (--split-per-abi).
+# from git at the pinned version, no signing key during the build, one APK per CPU (--split-per-abi),
+# plus arm32_64 and universal APKs so both channels offer the same CPU types.
 # The finished APKs are then signed with the release key (same key as the GitHub builds) and kept as artifacts.
 # Release (release.yml) runs it on every push and adds the APKs to the GitHub release.
 
@@ -30,9 +31,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { abi: armeabi-v7a, platform: android-arm,   digit: 1, label: armeabi }
-          - { abi: arm64-v8a,   platform: android-arm64, digit: 2, label: arm64 }
-          - { abi: x86_64,      platform: android-x64,   digit: 3, label: x86_64 }
+          - { abi: armeabi-v7a, platform: android-arm,   digit: 1, label: armeabi,   split: true,  btype: '' }
+          - { abi: arm64-v8a,   platform: android-arm64, digit: 2, label: arm64,     split: true,  btype: '' }
+          - { abi: x86_64,      platform: android-x64,   digit: 3, label: x86_64,    split: true,  btype: '' }
+          - { abi: arm32_64,    platform: 'android-arm,android-arm64',             digit: '', label: arm32_64,  split: false, btype: Arm32_64 }
+          - { abi: universal,   platform: 'android-arm,android-arm64,android-x64', digit: '', label: universal, split: false, btype: Universal }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -82,7 +85,7 @@ jobs:
         run: |
           set +e
           export PUB_CACHE="$fdroidApp/.pub-cache"
-          cmd=("$fdroidFlutter/bin/flutter" build apk --release --flavor fdroid --split-per-abi --target-platform ${{ matrix.platform }} --dart-define=FDROID=true)
+          cmd=("$fdroidFlutter/bin/flutter" build apk --release --flavor fdroid ${{ matrix.split && '--split-per-abi' || '' }} --target-platform ${{ matrix.platform }} --dart-define=FDROID=true ${{ matrix.btype && format('--dart-define=BUILD_TYPE={0}', matrix.btype) || '' }})
           # Gradle downloads sometimes fail with 429 or a timeout; the same command works a minute later.
           code=1
           for attempt in 1 2 3 4; do
@@ -107,8 +110,8 @@ jobs:
         run: |
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           base=$(sed -n 's/^versionCode=//p' version.txt | head -1 | tr -d '[:space:]')
-          want=$(( base * 10 + ${{ matrix.digit }} ))
-          apk=khmer_calendar/build/app/outputs/flutter-apk/app-${{ matrix.abi }}-fdroid-release.apk
+          if [ -n "${{ matrix.digit }}" ]; then want="${base}${{ matrix.digit }}"; else want="$base"; fi
+          apk=khmer_calendar/build/app/outputs/flutter-apk/app-${{ matrix.split && format('{0}-', matrix.abi) || '' }}fdroid-release.apk
           test -f "$apk" || { echo "::error::$apk was not produced"; exit 1; }
           out=$("$AAPT" dump badging "$apk" | grep -m1 "^package:")
           echo "$out"
@@ -133,7 +136,7 @@ jobs:
           dir=khmer_calendar/build/app/outputs/flutter-apk
           mkdir -p "$GITHUB_WORKSPACE/dist"
           KS_FILE="$RUNNER_TEMP/khmer-release.keystore" bash scripts/sign-apk.sh \
-            "$dir/app-${{ matrix.abi }}-fdroid-release.apk" "$GITHUB_WORKSPACE/dist/KhmerCalendar-fdroid-${{ matrix.label }}.apk"
+            "$dir/app-${{ matrix.split && format('{0}-', matrix.abi) || '' }}fdroid-release.apk" "$GITHUB_WORKSPACE/dist/KhmerCalendar-fdroid-${{ matrix.label }}.apk"
           rm -f "$RUNNER_TEMP/khmer-release.keystore"
 
       - uses: actions/upload-artifact@v4

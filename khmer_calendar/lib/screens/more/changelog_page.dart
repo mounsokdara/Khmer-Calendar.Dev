@@ -107,7 +107,7 @@ class _ChangelogPageState extends State<ChangelogPage> {
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () => _open(releasesPageUrl),
-                  child: Text(km ? 'បើកនៅ GitHub' : 'Open on GitHub'),
+                  child: Text(isAndroidApp ? (km ? 'បើកនៅ GitHub' : 'Open on GitHub') : (km ? 'បើកក្នុងកម្មវិធីរុករក' : 'Open in browser')),
                 ),
               ]),
             ),

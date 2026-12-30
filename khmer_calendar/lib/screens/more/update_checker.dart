@@ -1,7 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../theme.dart' show appVersion;
+import '../../theme.dart' show appFdroidUrl, appIsFdroid, appVersion;
 import '../../theme.dart' as theme show appBuildNumber;
 import '../../web_refresh.dart';
 import 'update_types.dart' show updateRepo, updateVersionFileUrl;
@@ -37,7 +37,7 @@ Future<UpdateInfo?> checkForAppUpdate() async {
   if (c == 0) {
     if (code == null || code <= theme.appBuildNumber) return null;
   }
-  return UpdateInfo(version: latest, url: latestReleaseUrl, build: code);
+  return UpdateInfo(version: latest, url: appIsFdroid ? appFdroidUrl : latestReleaseUrl, build: code);
 }
 
 Future<UpdateInfo?> checkForWebUpdate() async {

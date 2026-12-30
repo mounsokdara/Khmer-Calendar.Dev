@@ -164,7 +164,7 @@ class _AuthorCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   IconButton(
-                    tooltip: km ? 'ទំព័រ GitHub' : 'GitHub profile',
+                    tooltip: isAndroidApp ? (km ? 'ទំព័រ GitHub' : 'GitHub profile') : (km ? 'ប្រវត្តិរូប' : 'Profile'),
                     iconSize: 28,
                     onPressed: onOpen,
                     icon: _githubIcon(color: cs.onSurface),
@@ -213,15 +213,14 @@ class AboutPage extends StatelessWidget {
                         ),
                         QuickAction(
                           iconWidget: _githubIcon(color: cs.onSurface),
-                          label: 'GitHub',
+                          label: isAndroidApp ? 'GitHub' : (km ? 'កូដប្រភព' : 'Source code'),
                           onTap: () => open(appSourceUrl),
                         ),
-                        if (!appIsFdroid)
-                          QuickAction(
-                            icon: Icons.system_update_outlined,
-                            label: km ? 'ពិនិត្យកំណែថ្មី' : 'Check For Update',
-                            onTap: () => _checkForUpdate(context, lang),
-                          ),
+                        QuickAction(
+                          icon: Icons.system_update_outlined,
+                          label: km ? 'ពិនិត្យកំណែថ្មី' : 'Check For Update',
+                          onTap: () => _checkForUpdate(context, lang),
+                        ),
                         QuickAction(
                           icon: Icons.bug_report_outlined,
                           label: km ? 'បញ្ហា' : 'Issues',
@@ -242,7 +241,7 @@ class AboutPage extends StatelessWidget {
                         AboutItem(
                           icon: Icons.info_outline,
                           title: km ? 'កំណែ' : 'Version',
-                          subtitle: 'v$appVersion${appBuildType.isEmpty ? '' : '_${appBuildType.toLowerCase()}'} ($appBuildNumber)\n$appChannel',
+                          subtitle: '$appVersionLabel\nBuildNum: $appBuildNumber',
                           chevron: false,
                         ),
                         AboutItem(
@@ -287,7 +286,7 @@ Future<void> _checkForUpdate(BuildContext context, Lang lang) async {
       content: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(width: 40, child: LinearProgressIndicator()),
+          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2)),
           const SizedBox(width: 16),
           Text(lang == Lang.km ? 'កំពុងពិនិត្យកំណែថ្មី…' : 'Checking for updates…'),
         ],
@@ -366,7 +365,9 @@ Future<void> _checkForUpdate(BuildContext context, Lang lang) async {
           child: Text(
             kIsWeb
                 ? (lang == Lang.km ? 'ធ្វើបច្ចុប្បន្នភាព' : 'Update now')
-                : (lang == Lang.km ? 'មើលកំណែថ្មី' : 'View update'),
+                : appIsFdroid
+                    ? (lang == Lang.km ? 'ធ្វើបច្ចុប្បន្នភាព' : 'Update')
+                    : (lang == Lang.km ? 'មើលកំណែថ្មី' : 'View update'),
           ),
         ),
       ],

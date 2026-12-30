@@ -116,7 +116,7 @@ class _WeatherPageState extends State<WeatherPage> {
                     ? const SizedBox(
                         width: 22,
                         height: 22,
-                        child: LinearProgressIndicator(),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.my_location),
               ),

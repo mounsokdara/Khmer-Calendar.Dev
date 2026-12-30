@@ -223,7 +223,7 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
                     child: FilledButton(
                       onPressed: (!loaded || saving) ? null : _save,
                       child: saving
-                          ? const SizedBox(width: 48, child: LinearProgressIndicator())
+                          ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
                           : Text(tr('wcSave')),
                     ),
                   ),

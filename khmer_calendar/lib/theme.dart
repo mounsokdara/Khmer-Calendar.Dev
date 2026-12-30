@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import 'screens/more/device_arch.dart';
 
 enum ColorSchemeId {
   rose,
@@ -447,7 +450,25 @@ const appVersion = '1.0.5.1';
 const appBuildNumber = 7;
 const appBuildType = String.fromEnvironment('BUILD_TYPE');
 const appIsFdroid = bool.fromEnvironment('FDROID');
-const appChannel = appIsFdroid ? 'F-Droid' : 'GitHub';
+const appChannel = appIsFdroid ? 'Fdroid' : 'Github';
+const appFdroidUrl = 'https://f-droid.org/packages/com.mounsokdara.khmercalendar/';
+
+bool get isAndroidApp => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+String get appCpuType => appBuildType.isNotEmpty ? appBuildType.toLowerCase() : (deviceArch() ?? 'universal');
+
+String get appPlatformName => kIsWeb
+    ? 'Web'
+    : switch (defaultTargetPlatform) {
+        TargetPlatform.android => 'Android',
+        TargetPlatform.iOS => 'Ios',
+        TargetPlatform.linux => 'Linux',
+        TargetPlatform.macOS => 'Macos',
+        TargetPlatform.windows => 'Windows',
+        TargetPlatform.fuchsia => 'Fuchsia',
+      };
+
+String get appVersionLabel => 'V${appVersion}_$appCpuType${isAndroidApp ? '-b_$appChannel' : ''}+pf_$appPlatformName';
 const appAuthor = 'Moun Sokdara';
 const appSourceUrl = 'https://github.com/mounsokdara/Khmer-Calendar';
 const appWebsiteUrl = 'https://khmercalendar.pages.dev';

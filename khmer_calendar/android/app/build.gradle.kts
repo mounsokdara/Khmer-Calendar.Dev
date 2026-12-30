@@ -94,7 +94,7 @@ android.applicationVariants.configureEach {
         }
         if (variant.flavorName == "github") {
             val label = if (abi != null) archLabels[abi] else (builtTargets?.let { targetLabels[it] } ?: "universal")
-            if (label != null) out.versionNameOverride = "v${variant.versionName}_$label-Github+Android"
+            if (label != null) out.versionNameOverride = "V${variant.versionName}_$label-b_Github+pf_Android"
         }
     }
 }

@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../i18n.dart';
 import '../screens/more/device_arch.dart';
 import '../screens/more/install_helpers.dart';
-import '../theme.dart' show appVersion;
+import '../theme.dart' show appVersion, isAndroidApp;
 import 'os_logo.dart';
 import 'segmented_list.dart';
 
@@ -206,7 +206,7 @@ class _PackageDownloadsState extends State<PackageDownloads> {
                 mode: LaunchMode.externalApplication,
               ),
               icon: const Icon(Icons.open_in_new, size: 18),
-              label: Text(tr('កំណែទាំងអស់នៅលើ GitHub', 'All releases on GitHub')),
+              label: Text(isAndroidApp ? tr('កំណែទាំងអស់នៅលើ GitHub', 'All releases on GitHub') : tr('កំណែទាំងអស់', 'All releases')),
             ),
           ),
         ],

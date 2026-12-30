@@ -74,7 +74,7 @@ bool _isSslCertError(Object e) {
 
 const _sslCertHint =
     'Secure connection failed (missing system certificate). '
-    'Check the date/time is correct, open https://github.com in a browser once, '
+    'Check the date/time is correct, open the download page in a browser once, '
     'or turn off antivirus HTTPS scanning, then try again.';
 
 String _joinPath(List<String> parts) => parts.where((p) => p.isNotEmpty).join(Platform.pathSeparator);
@@ -296,7 +296,7 @@ Future<UpdateBuild?> fetchUpdateBuild() async {
     throw UpdateException('Release $tag not found yet');
   }
   if (res.statusCode != 200) {
-    throw UpdateException('GitHub answered ${res.statusCode}');
+    throw UpdateException('Server answered ${res.statusCode}');
   }
 
   final release = jsonDecode(res.body) as Map<String, dynamic>;

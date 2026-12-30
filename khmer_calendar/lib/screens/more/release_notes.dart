@@ -103,7 +103,7 @@ class ReleaseNotes {
       final res = await http
           .get(Uri.parse(_releasesApi), headers: const {'Accept': 'application/vnd.github+json'})
           .timeout(const Duration(seconds: 12));
-      if (res.statusCode != 200) throw StateError('GitHub answered ${res.statusCode}');
+      if (res.statusCode != 200) throw StateError('Server answered ${res.statusCode}');
       final list = <ReleaseNote>[
         for (final e in jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>)
           if ((e as Map<String, dynamic>)['draft'] != true) ReleaseNote.fromJson(e),
