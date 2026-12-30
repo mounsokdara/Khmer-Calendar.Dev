@@ -147,11 +147,11 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
                   ),
                 ),
               ),
-              const Positioned(
+              Positioned(
                 bottom: 28,
                 left: 0,
                 right: 0,
-                child: Text(appVersionLabel, textAlign: TextAlign.center, style: TextStyle(color: Color(0x9EFFFFFF), fontSize: 13)),
+                child: Text(appVersionLabel, textAlign: TextAlign.center, style: const TextStyle(color: Color(0x9EFFFFFF), fontSize: 13)),
               ),
             ],
           ),
