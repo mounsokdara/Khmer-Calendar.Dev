@@ -1,6 +1,8 @@
 ## Changes log:
 **Khmer Calendar V1.0.6:**
 ## Added:
+- Day view: a new calendar view with an hour timeline and continuous up and down scroll.
+- Ctrl (or Cmd) + mouse wheel changes the calendar view, like a pinch.
 - Today widget: setup screen to pick and reorder its parts, with more options.
 - F-Droid build: no installer permission. Update opens the F-Droid page (not live until F-Droid publishes the app).
 - F-Droid APKs in the release, and extra CPU file names (arm64-v8a, armeabi-v7a, x86_64 are copies of arm64, arm32, x64).
@@ -10,11 +12,13 @@
 - Windows uninstaller: a "Clean up leftovers" window when the app is gone but shortcuts, registry entries or saved data are still there.
 - Weather: a city opens as a full screen page with its photo behind light see-through cards.
 - Add city: each city shows a photo preview.
-- Day view: sticky day header. Tap it to jump to the start of the day.
+- Day view: sticky day header. Tap it to open that day.
 - Day wheel: day, month and year.
 - Add widget (More): adds the widget to the home screen. The Today widget opens its edit screen first.
 
 ## Improved:
+- The app license is now AGPL-3.0, shown on a formatted license page.
+- Version names with four parts work in the desktop updaters and installers.
 - Weather, changelog and the About profile picture: placeholder layout while loading.
 - Windows uninstaller: the last message now says the app was uninstalled successfully, including your user data when it was deleted.
 - Windows uninstaller removes leftover registry entries (startup, notifications, Installed apps) and shortcuts.

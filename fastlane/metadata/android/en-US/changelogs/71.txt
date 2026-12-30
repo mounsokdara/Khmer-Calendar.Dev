@@ -1,9 +1,9 @@
-Khmer Calendar 1.0.5.1
+Khmer Calendar 1.0.6
 - Today widget setup screen
 - Add widgets from More
 - Update reminder (F-Droid build opens the F-Droid page)
 - Weather: full screen city page and city photos
-- Day view: sticky header, day in the date wheel
+- New Day view with hour timeline
 - Loading placeholders
 - Max width on wide screens
 - Shorter reminder text
