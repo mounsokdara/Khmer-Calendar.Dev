@@ -1,6 +1,8 @@
 ## Changes log:
 **Khmer Calendar V1.0.6:**
 ## Added:
+- Today widget: time format toggle (24h, 12h, 12h AM/PM), clock size, big weekday, and a countdown to the next public holiday and Sil day.
+- Today widget: items are no longer shown twice.
 - Android: the app name on the home screen follows the app language (Khmer Calendar in English).
 - Day view: a new calendar view with an hour timeline and continuous up and down scroll.
 - Ctrl (or Cmd) + mouse wheel changes the calendar view, like a pinch.

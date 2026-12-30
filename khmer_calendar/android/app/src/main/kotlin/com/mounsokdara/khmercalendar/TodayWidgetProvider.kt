@@ -12,6 +12,7 @@ import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.TimeZone
 
 class TodayWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -105,6 +106,8 @@ class TodayWidgetProvider : AppWidgetProvider() {
             views.removeAllViews(R.id.widget_content)
             var budget = heightBudget(context, id, showTitle, scale)
             var added = 0
+            val next = upcoming(context, cfg.getJSONObject("countdown"), en)
+            val skip = shownElsewhere(context, cfg, next)
             val order = cfg.getJSONArray("order")
             for (i in 0 until order.length()) {
                 val name = order.getString(i)
@@ -115,7 +118,8 @@ class TodayWidgetProvider : AppWidgetProvider() {
                     "clock" -> clockSection(context, pal, section, scale, align)
                     "weather" -> weatherSection(context, pal, section, scale, align, en)
                     "date" -> dateSection(context, pal, section, scale, align, en)
-                    "events" -> eventsSection(context, pal, section, scale, align, en, room)
+                    "countdown" -> countdownSection(context, pal, next, scale, align, en)
+                    "events" -> eventsSection(context, pal, section, scale, align, en, room, skip)
                     else -> null
                 } ?: continue
                 if (added > 0 && sec.cost > budget) continue
@@ -155,17 +159,101 @@ class TodayWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        private class Next(val kind: String, val date: String, val title: String)
+
+        private val leadingWeekday = Regex("^(ថ្ងៃ(អាទិត្យ|ចន្ទ|អង្គារ|ពុធ|ព្រហស្បតិ៍|សុក្រ|សៅរ៍)|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\\s+")
+
+        private fun withoutWeekday(text: String) = text.replaceFirst(leadingWeekday, "")
+
+        private fun upcoming(context: Context, s: JSONObject, en: Boolean): List<Next> {
+            if (!s.optBoolean("on", false)) return emptyList()
+            val out = ArrayList<Next>()
+            val today = WidgetStore.todayIso()
+            if (s.optBoolean("holiday", true)) {
+                try {
+                    val list = JSONArray(WidgetStore.prefs(context).getString("public_hols", "[]"))
+                    for (i in 0 until list.length()) {
+                        val item = list.getJSONObject(i)
+                        val date = item.optString("d")
+                        if (date <= today) continue
+                        out.add(Next("public", date, item.optString(if (en) "en" else "km")))
+                        break
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            if (s.optBoolean("sil", true)) {
+                val date = WidgetStore.silIsoList(context).filter { it > today }.minOrNull()
+                if (date != null) out.add(Next("sil", date, if (en) "Sil day" else "ថ្ងៃសីល"))
+            }
+            return out
+        }
+
+        private fun shownElsewhere(context: Context, cfg: JSONObject, next: List<Next>): Set<String> {
+            val out = HashSet<String>()
+            val date = cfg.getJSONObject("date")
+            if (date.optBoolean("on", false) && date.optBoolean("holiday", true)) {
+                out.add(WidgetStore.todayIso() + "|" + todayFields(context)("holiday"))
+            }
+            for (n in next) out.add(if (n.kind == "sil") "${n.date}|sil" else "${n.date}|${n.title}")
+            return out
+        }
+
+        private fun daysUntil(iso: String): Int {
+            val parts = iso.split("-").mapNotNull { it.toIntOrNull() }
+            if (parts.size != 3) return 0
+            val utc = TimeZone.getTimeZone("UTC")
+            val now = Calendar.getInstance()
+            val from = Calendar.getInstance(utc).apply {
+                clear()
+                set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH))
+            }
+            val to = Calendar.getInstance(utc).apply {
+                clear()
+                set(parts[0], parts[1] - 1, parts[2])
+            }
+            return ((to.timeInMillis - from.timeInMillis) / 86400000L).toInt()
+        }
+
+        private fun countdownSection(context: Context, pal: WidgetTheme.Palette, next: List<Next>, scale: Float, align: Int, en: Boolean): Sec? {
+            if (next.isEmpty()) return null
+            val v = RemoteViews(context.packageName, R.layout.today_sec_events)
+            v.setViewVisibility(R.id.se_empty, View.GONE)
+            alignBox(v, R.id.se_root, align)
+            for (n in next) {
+                val item = RemoteViews(context.packageName, R.layout.today_event_item)
+                val days = daysUntil(n.date)
+                item.setTextViewText(R.id.ei_title, n.title)
+                item.setTextViewText(R.id.ei_time, if (en) "in $days d" else "${WidgetTheme.khmerNum(days)} ថ្ងៃទៀត")
+                item.setTextViewTextSize(R.id.ei_title, TypedValue.COMPLEX_UNIT_SP, 12f * scale)
+                item.setTextViewTextSize(R.id.ei_time, TypedValue.COMPLEX_UNIT_SP, 11f * scale)
+                WidgetTheme.text(context, item, pal, R.id.ei_dot) { if (n.kind == "public") it.publicDay else it.onVariant }
+                WidgetTheme.text(context, item, pal, R.id.ei_title) { it.onSurface }
+                WidgetTheme.text(context, item, pal, R.id.ei_time) { it.onVariant }
+                v.addView(R.id.se_list, item)
+            }
+            return Sec(v, next.size * (18 * scale).toInt() + 8)
+        }
+
         private fun clockSection(context: Context, pal: WidgetTheme.Palette, s: JSONObject, scale: Float, align: Int): Sec {
             val v = RemoteViews(context.packageName, R.layout.today_sec_clock)
-            val h24 = s.optBoolean("h24", false)
-            val secs = if (s.optBoolean("seconds", false)) ":ss" else ""
-            val fmt = if (h24) "HH:mm$secs" else "h:mm$secs" + (if (s.optBoolean("ampm", true)) " a" else "")
+            val secs = if (s.optBoolean("seconds", true)) ":ss" else ""
+            val fmt = when (s.optString("format", "12a")) {
+                "24" -> "HH:mm$secs"
+                "12" -> "h:mm$secs"
+                else -> "h:mm$secs a"
+            }
+            val clockScale = scale * when (s.optInt("size", 1)) {
+                0 -> 0.75f
+                2 -> 1.3f
+                else -> 1f
+            }
             v.setCharSequence(R.id.sc_time, "setFormat12Hour", fmt)
             v.setCharSequence(R.id.sc_time, "setFormat24Hour", fmt)
-            style(v, R.id.sc_time, 34f * scale)
+            style(v, R.id.sc_time, 34f * clockScale)
             alignBox(v, R.id.sc_root, align)
             WidgetTheme.text(context, v, pal, R.id.sc_time) { it.primary }
-            return Sec(v, (46 * scale).toInt())
+            return Sec(v, (46 * clockScale).toInt())
         }
 
         private fun weatherSection(context: Context, pal: WidgetTheme.Palette, s: JSONObject, scale: Float, align: Int, en: Boolean): Sec {
@@ -240,9 +328,11 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 cost += (lineCost * scale).toInt()
             }
 
-            line(R.id.sd_day, if (s.optBoolean("bigDay", true)) cal.get(Calendar.DAY_OF_MONTH).toString() else "", 30f, 40) { it.primary }
+            v.setViewVisibility(R.id.sd_day, View.GONE)
+            v.setViewVisibility(R.id.sd_be, View.GONE)
+            val bigWeekday = s.optBoolean("bigWeekday", true)
             val weekday = f("weekday").ifEmpty { (if (en) WEEKDAYS_EN else WEEKDAYS_KM)[wIndex] }
-            line(R.id.sd_weekday, if (s.optBoolean("weekday", true)) weekday else "", 17f, 24) { it.onSurface }
+            line(R.id.sd_weekday, if (bigWeekday) weekday else "", 24f, 32) { it.primary }
 
             var ce = ""
             if (s.optBoolean("ce", true)) {
@@ -256,24 +346,18 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 }
                 if (!ce.contains(era) && !ce.contains("CE")) ce = "$ce $era"
             }
+            if (bigWeekday) ce = withoutWeekday(ce)
             line(R.id.sd_ce, ce, 12f, 18) { it.onSurface }
 
-            var be = ""
-            if (s.optBoolean("be", false)) {
-                be = f("be")
-                if (be.isEmpty()) {
-                    val y = cal.get(Calendar.YEAR) + 543
-                    be = if (en) "B.E. $y" else "ព.ស. ${WidgetTheme.khmerNum(y)}"
-                }
-            }
-            line(R.id.sd_be, be, 12f, 18) { it.onSurface }
-            line(R.id.sd_lunar, if (s.optBoolean("lunar", true)) f("lunar") else "", 12f, 18) { it.onVariant }
+            var era = if (s.optBoolean("era", true)) f("lunar") else ""
+            if (bigWeekday) era = withoutWeekday(era)
+            line(R.id.sd_lunar, era, 12f, 36) { it.onVariant }
             val publicDay = f("hkind") == "public"
             line(R.id.sd_holiday, if (s.optBoolean("holiday", true)) f("holiday") else "", 12f, 22) { if (publicDay) it.publicDay else it.holiday }
             return Sec(v, cost + 4)
         }
 
-        private fun eventsSection(context: Context, pal: WidgetTheme.Palette, s: JSONObject, scale: Float, align: Int, en: Boolean, room: Int): Sec? {
+        private fun eventsSection(context: Context, pal: WidgetTheme.Palette, s: JSONObject, scale: Float, align: Int, en: Boolean, room: Int, skip: Set<String>): Sec? {
             val v = RemoteViews(context.packageName, R.layout.today_sec_events)
             val allowed = HashSet<String>()
             if (s.optBoolean("holiday", true)) allowed.add("public")
@@ -295,6 +379,8 @@ class TodayWidgetProvider : AppWidgetProvider() {
                     val d = o.optString("d")
                     if (d < today || d > lastIso) continue
                     if (o.optString("k") !in allowed) continue
+                    if (d + "|" + o.optString("t") in skip) continue
+                    if (o.optString("k") == "sil" && "$d|sil" in skip) continue
                     if (!seen.add(d + "|" + o.optString("k") + "|" + o.optString("t"))) continue
                     rows.add(o)
                 }

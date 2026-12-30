@@ -6,10 +6,11 @@ import org.json.JSONObject
 
 object TodayConfig {
     private const val defaultsJson = """{
-      "order":["date","clock","weather","events"],
-      "clock":{"on":false,"h24":false,"seconds":false,"ampm":true},
+      "order":["date","clock","weather","countdown","events"],
+      "clock":{"on":false,"format":"12a","seconds":true,"size":1},
       "weather":{"on":false,"city":"","highLow":true,"label":true},
-      "date":{"on":true,"weekday":true,"lunar":true,"be":false,"ce":true,"holiday":true,"bigDay":true},
+      "date":{"on":true,"bigWeekday":true,"era":true,"ce":true,"holiday":true},
+      "countdown":{"on":false,"holiday":true,"sil":true},
       "events":{"on":false,"holiday":true,"others":true,"sil":true,"task":true,"max":3,"days":7,"time":true,"empty":true},
       "look":{"opacity":100,"size":1,"align":"start","title":true,"tap":"today"}
     }"""
@@ -23,6 +24,7 @@ object TodayConfig {
         val raw = WidgetStore.prefs(context).getString(key(id), null) ?: return base
         return try {
             val saved = JSONObject(raw)
+            upgrade(saved)
             val names = base.keys().asSequence().toList()
             for (k in names) {
                 val sv = saved.opt(k) ?: continue
@@ -38,6 +40,19 @@ object TodayConfig {
             base
         } catch (_: Exception) {
             base
+        }
+    }
+
+    private fun upgrade(saved: JSONObject) {
+        val clock = saved.optJSONObject("clock")
+        if (clock != null && !clock.has("format") && clock.has("h24")) {
+            val format = if (clock.optBoolean("h24")) "24" else if (clock.optBoolean("ampm", true)) "12a" else "12"
+            clock.put("format", format)
+        }
+        val date = saved.optJSONObject("date")
+        if (date != null && !date.has("bigWeekday") && date.has("weekday")) {
+            date.put("bigWeekday", date.optBoolean("weekday", true))
+            date.put("era", date.optBoolean("lunar", true))
         }
     }
 

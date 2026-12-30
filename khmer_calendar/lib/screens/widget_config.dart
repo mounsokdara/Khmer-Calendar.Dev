@@ -4,8 +4,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../calendar/chhankitek.dart';
+import '../dates.dart';
 import '../home_screen.dart';
 import '../i18n.dart';
+import '../notify/kinds.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../weather.dart';
@@ -14,18 +17,11 @@ import '../widgets/skeleton.dart';
 const _channel = MethodChannel('khmer.permissions');
 
 Map<String, dynamic> todayConfigDefaults() => <String, dynamic>{
-      'order': <String>['date', 'clock', 'weather', 'events'],
-      'clock': <String, dynamic>{'on': false, 'h24': false, 'seconds': false, 'ampm': true},
+      'order': <String>['date', 'clock', 'weather', 'countdown', 'events'],
+      'clock': <String, dynamic>{'on': false, 'format': '12a', 'seconds': true, 'size': 1},
       'weather': <String, dynamic>{'on': false, 'city': '', 'highLow': true, 'label': true},
-      'date': <String, dynamic>{
-        'on': true,
-        'weekday': true,
-        'lunar': true,
-        'be': false,
-        'ce': true,
-        'holiday': true,
-        'bigDay': true,
-      },
+      'date': <String, dynamic>{'on': true, 'bigWeekday': true, 'era': true, 'ce': true, 'holiday': true},
+      'countdown': <String, dynamic>{'on': false, 'holiday': true, 'sil': true},
       'events': <String, dynamic>{
         'on': false,
         'holiday': true,
@@ -249,6 +245,8 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
         return Icons.wb_sunny_outlined;
       case 'date':
         return Icons.calendar_today_outlined;
+      case 'countdown':
+        return Icons.hourglass_bottom;
       default:
         return Icons.event_note_outlined;
     }
@@ -262,6 +260,8 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
         return tr('wcWeather');
       case 'date':
         return tr('wcDate');
+      case 'countdown':
+        return tr('wcCountdown');
       default:
         return tr('wcEvents');
     }
@@ -355,10 +355,38 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
   Widget _options(String name, ColorScheme cs) {
     switch (name) {
       case 'clock':
-        return Column(children: [
-          _check('clock', 'h24', 'wcClock24'),
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr('wcFormat')),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: '24', label: Text(tr('wcFmt24'))),
+                ButtonSegment(value: '12', label: Text(tr('wcFmt12'))),
+                ButtonSegment(value: '12a', label: Text(tr('wcFmt12a'))),
+              ],
+              selected: {sec('clock')['format'] as String},
+              onSelectionChanged: (s) => put('clock', 'format', s.first),
+            ),
+          ),
           _check('clock', 'seconds', 'wcSeconds'),
-          if (!flag('clock', 'h24')) _check('clock', 'ampm', 'wcAmPm'),
+          Text(tr('wcClockSize')),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 0, label: Text(tr('wcSmall'))),
+                ButtonSegment(value: 1, label: Text(tr('wcNormal'))),
+                ButtonSegment(value: 2, label: Text(tr('wcLarge'))),
+              ],
+              selected: {num_('clock', 'size')},
+              onSelectionChanged: (s) => put('clock', 'size', s.first),
+            ),
+          ),
         ]);
       case 'weather':
         final cities = widget.store.weatherCities;
@@ -385,12 +413,15 @@ class _WidgetConfigPageState extends State<WidgetConfigPage> {
         ]);
       case 'date':
         return Column(children: [
-          _check('date', 'bigDay', 'wcBigDay'),
-          _check('date', 'weekday', 'wcWeekday'),
+          _check('date', 'bigWeekday', 'wcBigWeekday'),
           _check('date', 'ce', 'wcChristian'),
-          _check('date', 'be', 'wcBuddhist'),
-          _check('date', 'lunar', 'wcLunar'),
+          _check('date', 'era', 'wcEra'),
           _check('date', 'holiday', 'wcHolidayName'),
+        ]);
+      case 'countdown':
+        return Column(children: [
+          _check('countdown', 'holiday', 'wcNextHoliday'),
+          _check('countdown', 'sil', 'wcNextSil'),
         ]);
       default:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -549,10 +580,9 @@ class _Preview extends StatelessWidget {
       switch (name) {
         case 'clock':
           children.add(_PreviewClock(
-            h24: s['h24'] == true,
+            format: s['format'] as String,
             seconds: s['seconds'] == true,
-            ampm: s['ampm'] == true,
-            size: 34 * scale,
+            size: 34 * scale * const [0.75, 1.0, 1.3][(s['size'] as num).toInt().clamp(0, 2)],
             color: cs.primary,
             align: textAlign,
           ));
@@ -600,18 +630,40 @@ class _Preview extends StatelessWidget {
           final era = lang == Lang.en ? 'CE' : 'គ.ស';
           var ce = fields['gregorian'] ?? '';
           if (!ce.contains(era) && !ce.contains('CE')) ce = '$ce $era';
+          final big = s['bigWeekday'] == true;
+          final weekdayStart = RegExp(r'^(ថ្ងៃ(អាទិត្យ|ចន្ទ|អង្គារ|ពុធ|ព្រហស្បតិ៍|សុក្រ|សៅរ៍)|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\s+');
+          String trimmed(String text) => big ? text.replaceFirst(weekdayStart, '') : text;
           children.add(Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Column(
               crossAxisAlignment: align,
               children: [
-                if (s['bigDay'] == true) line('${now.day}', 30, cs.primary, bold: true),
-                if (s['weekday'] == true) line(fields['weekday'] ?? '', 17, cs.onSurface, bold: true),
-                if (s['ce'] == true) line(ce, 12, cs.onSurface),
-                if (s['be'] == true) line(fields['be'] ?? '', 12, cs.onSurface),
-                if (s['lunar'] == true) line(fields['lunar'] ?? '', 12, cs.onSurfaceVariant),
+                if (big) line(fields['weekday'] ?? '', 24, cs.primary, bold: true),
+                if (s['ce'] == true) line(trimmed(ce), 12, cs.onSurface),
+                if (s['era'] == true) line(trimmed(fields['lunar'] ?? ''), 12, cs.onSurfaceVariant),
                 if (s['holiday'] == true && (fields['holiday'] ?? '').isNotEmpty)
                   line(fields['holiday']!, 12, holidayColor, bold: true),
+              ],
+            ),
+          ));
+        case 'countdown':
+          final todayKey = isoOf(DateTime(now.year, now.month, now.day));
+          final holidays = upcomingHolidays(HolidayType.public).where((h) => h['d']!.compareTo(todayKey) > 0);
+          final silDays = upcomingSilDates().where((d) => d.compareTo(todayKey) > 0);
+          String left(String iso) {
+            final d = fromIso(iso);
+            final days = DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+            return lang == Lang.en ? 'in $days d' : '${khmerNum(days)} ថ្ងៃទៀត';
+          }
+          children.add(Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Column(
+              crossAxisAlignment: align,
+              children: [
+                if (s['holiday'] == true && holidays.isNotEmpty)
+                  line('${holidays.first[lang == Lang.en ? 'en' : 'km']} · ${left(holidays.first['d']!)}', 12, cs.onSurface),
+                if (s['sil'] == true && silDays.isNotEmpty)
+                  line('${t(lang, 'wcNextSil')} · ${left(silDays.first)}', 12, cs.onSurface),
               ],
             ),
           ));
@@ -696,17 +748,15 @@ class _Preview extends StatelessWidget {
 
 class _PreviewClock extends StatefulWidget {
   const _PreviewClock({
-    required this.h24,
+    required this.format,
     required this.seconds,
-    required this.ampm,
     required this.size,
     required this.color,
     required this.align,
   });
 
-  final bool h24;
+  final String format;
   final bool seconds;
-  final bool ampm;
   final double size;
   final Color color;
   final TextAlign align;
@@ -736,10 +786,11 @@ class _PreviewClockState extends State<_PreviewClock> {
   Widget build(BuildContext context) {
     final n = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
-    final h = widget.h24 ? n.hour : (n.hour % 12 == 0 ? 12 : n.hour % 12);
-    var text = '${widget.h24 ? two(h) : '$h'}:${two(n.minute)}';
+    final h24 = widget.format == '24';
+    final h = h24 ? n.hour : (n.hour % 12 == 0 ? 12 : n.hour % 12);
+    var text = '${h24 ? two(h) : '$h'}:${two(n.minute)}';
     if (widget.seconds) text += ':${two(n.second)}';
-    if (!widget.h24 && widget.ampm) text += n.hour < 12 ? ' AM' : ' PM';
+    if (widget.format == '12a') text += n.hour < 12 ? ' AM' : ' PM';
     return SizedBox(
       width: double.infinity,
       child: Text(
