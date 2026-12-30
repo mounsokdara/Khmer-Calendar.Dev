@@ -446,7 +446,7 @@ EdgeInsets centeredPagePadding(
 const mediumBreak = 720.0;
 const xlBreak = 1180.0;
 
-const appVersion = '1.0.5.1';
+const appVersion = '1.0.6';
 const appBuildNumber = 7;
 const appBuildType = String.fromEnvironment('BUILD_TYPE');
 const appIsFdroid = bool.fromEnvironment('FDROID');
