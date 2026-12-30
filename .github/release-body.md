@@ -1,12 +1,15 @@
 ## Changes log:
 **Khmer Calendar V1.0.6:**
 ## Added:
-- Today widget: time format toggle (24h, 12h, 12h AM/PM), clock size, big weekday, and a countdown to the next public holiday and Sil day.
-- Today widget: items are no longer shown twice.
+- Today widget: rewritten and fully customizable. Pick, switch on and reorder its parts: date, real-time clock, weather, countdown and events.
+- Today widget clock: time format buttons 24h, 12h and 12h AM/PM. Show seconds is on by default. Clock size small, normal or large.
+- Today widget date: only the big weekday is large now. The lunar date line is renamed Buddhist Era, and the old Buddhist Era item, big day number and extra weekday option are removed.
+- Today widget countdown: days left to the next public holiday and the next Sil day.
+- Today widget look: opacity, text size, alignment, title on or off, and what a tap opens.
+- Today widget: no item is shown twice.
 - Android: the app name on the home screen follows the app language (Khmer Calendar in English).
 - Day view: a new calendar view with an hour timeline and continuous up and down scroll.
 - Ctrl (or Cmd) + mouse wheel changes the calendar view, like a pinch.
-- Today widget: setup screen to pick and reorder its parts, with more options.
 - F-Droid build: no installer permission. Update opens the F-Droid page (not live until F-Droid publishes the app).
 - F-Droid APKs in the release, and extra CPU file names (arm64-v8a, armeabi-v7a, x86_64 are copies of arm64, arm32, x64).
 - Update reminder: a popup and a notification, with a switch in setup and in Notifications.

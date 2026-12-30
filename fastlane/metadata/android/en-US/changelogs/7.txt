@@ -1,5 +1,5 @@
 Khmer Calendar 1.0.6
-- Today widget setup screen
+- Customizable Today widget: clock format, big weekday, countdown
 - Add widgets from More
 - Update reminder (F-Droid build opens the F-Droid page)
 - Weather: full screen city page and city photos
@@ -10,4 +10,3 @@ Khmer Calendar 1.0.6
 - Red field on empty task title
 - Fixes to Khmer New Year and holiday dates
 - App name follows the app language
-- Widget: time format toggle and countdown
