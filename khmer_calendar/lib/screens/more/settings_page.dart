@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../i18n.dart';
+import '../../phone_calendar.dart';
 import '../../store.dart';
 import '../../widgets/overlay_page.dart';
 import '../../widgets/segmented_list.dart';
@@ -58,6 +59,13 @@ class SettingsPage extends StatelessWidget {
                     subtitle: days[store.weekStartsOn],
                     onTap: () => showWeekStartSheet(context, store),
                   ),
+                  if (phoneCalendarSupported)
+                    SegmentedTile(
+                      leading: const Icon(Icons.calendar_month_outlined),
+                      title: t(lang, 'phoneCalTitle'),
+                      subtitle: t(lang, 'phoneCalSub'),
+                      onTap: () => context.push('/settings/phone-calendar'),
+                    ),
                   SegmentedTile(
                     leading: const Icon(Icons.verified_user),
                     title: t(lang, 'privacyTitle'),

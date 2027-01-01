@@ -6,6 +6,7 @@ import '../calendar/observances.dart';
 import '../custom_components/scroll_picker.dart';
 import '../dates.dart';
 import '../i18n.dart';
+import '../phone_calendar.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets/animal.dart';
@@ -162,9 +163,10 @@ class _DayPanel extends StatelessWidget {
     final iso = isoOf(day);
     final lunar = lunarOf(day);
     final pair = animalPair(lunar);
-    final items = observancesOn(iso, store.events);
+    final items = observancesOn(iso, store.shownEvents);
     final hols = items.where((e) => e.kind == Kind.holiday).toList();
-    final tasks = store.events.where((e) => e.date == iso).toList();
+    final tasks = store.events.where((e) => eventOccursOn(e, day)).toList();
+    final phone = store.phoneEvents.where((e) => eventOccursOn(e, day)).toList();
     final wdays = weekdaysFull(lang);
     final cs = Theme.of(context).colorScheme;
     final lunarText = lang == Lang.en ? lunarLabel(iso, lang) : lunar.lunarDateText;
@@ -245,7 +247,7 @@ class _DayPanel extends StatelessWidget {
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
       ),
-      if (tasks.isEmpty)
+      if (tasks.isEmpty && phone.isEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
           child: Text(
@@ -277,6 +279,14 @@ class _DayPanel extends StatelessWidget {
               onTap: () => showTaskSheet(context, store: store, editing: e),
             ),
           ),
+      for (final e in phone)
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+          leading: const SizedBox(width: 48, child: Icon(Icons.smartphone)),
+          title: Text(e.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(e.allDay == true ? t(lang, 'allDay') : formatTime12(e.startTime ?? '')),
+          onTap: () => openPhoneEvent(e.id),
+        ),
     ];
 
     final taskPanel = Card(
@@ -320,7 +330,7 @@ class _DayPanel extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
             ...infoChildren,
-            if (tasks.isNotEmpty) ...[
+            if (tasks.isNotEmpty || phone.isNotEmpty) ...[
               const SizedBox(height: 8),
               ...taskChildren,
             ],

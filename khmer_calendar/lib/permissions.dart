@@ -12,6 +12,7 @@ import 'i18n.dart';
 import 'location.dart';
 import 'notify/kinds.dart';
 import 'notify_stub.dart' if (dart.library.html) 'notify_web.dart' as webnotify;
+import 'phone_calendar.dart';
 import 'reminders.dart';
 import 'store.dart';
 import 'custom_components/slide_snackbar.dart';
@@ -142,6 +143,8 @@ String _kindTitleKey(String kind) {
       return 'setupAllowBackground';
     case 'auto':
       return 'setupAllowAutoLaunch';
+    case 'calendar':
+      return 'setupAllowCalendar';
     default:
       return 'setupAllowGps';
   }
@@ -171,6 +174,7 @@ Future<void> _openSettingsFor(String kind) async {
   if (_android) {
     switch (kind) {
       case 'notify':
+      case 'calendar':
         await _native('openAppSettings');
         return;
       case 'background':
@@ -319,6 +323,7 @@ Future<void> keepOnlyGranted(AppStore store) async {
     store.setAutoLaunchOn(false);
   }
   if (store.locationOn && !os.location) store.setLocationOn(false);
+  if (store.phoneCalOn && !await calendarAllowed()) store.setPhonePrefs(on: false);
   await _syncNativeFlags(store);
   if (!store.notifyOn) await cancelAllReminders();
 }
@@ -547,6 +552,7 @@ Future<void> applyStoredPermissions(AppStore store) async {
   await keepOnlyGranted(store);
   bindReminderSync(store);
   bindHomeWidget(store);
+  bindPhoneCalendar(store);
   warmNotifyLists();
   if (store.notifyOn) {
     await initReminderEngine();

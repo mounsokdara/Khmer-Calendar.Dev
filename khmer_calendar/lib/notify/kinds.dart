@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../calendar/chhankitek.dart';
+import '../calendar/date_limits.dart';
 import '../calendar/observances.dart';
 import '../dates.dart';
 import '../i18n.dart';
@@ -140,13 +141,9 @@ DayDigest? dayDigest(
     }
   }
   if (tasks) {
-    for (final e in store.events) {
-      if (e.done == true || e.date.isEmpty) continue;
-      final start = fromIso(e.date);
-      var end = fromIso(e.endDate ?? e.date);
-      if (end.isBefore(start)) end = start;
-      if (day.isBefore(start) || day.isAfter(end)) continue;
-      names.add('${e.title} (${t(lang, 'task')})');
+    for (final e in store.reminderEvents) {
+      if (e.done == true || !eventOccursOn(e, day)) continue;
+      names.add('${e.title} (${t(lang, isPhoneEventId(e.id) ? 'digestPhone' : 'task')})');
       soleClock = e.allDay == true ? '' : (e.startTime ?? '');
     }
   }
@@ -312,6 +309,10 @@ class TaskReminder extends ReminderKind {
     final out = <ReminderShot>[];
     for (final e in store.events) {
       if (e.done == true) continue;
+      if (e.repeat.isNotEmpty) {
+        out.addAll(_repeatShots(store, lang, e, now));
+        continue;
+      }
       final reminder = (e.reminderDate ?? '').trim();
       if (reminder.isNotEmpty) {
         final shot = _taskShot(store, lang, e, fromIso(reminder), e.reminderTime, now,
@@ -330,6 +331,29 @@ class TaskReminder extends ReminderKind {
     }
     return out;
   }
+}
+
+const _repeatDays = 45;
+const _repeatSearchDays = 800;
+
+List<ReminderShot> _repeatShots(AppStore store, Lang lang, CalendarEvent e, DateTime now) {
+  final first = parseIsoStrict(e.date);
+  if (first == null) return const [];
+  final reminder = parseIsoStrict((e.reminderDate ?? '').trim());
+  final lead = reminder == null ? 0 : dayIndexOf(first) - dayIndexOf(reminder);
+  final clock = reminder != null ? e.reminderTime : (e.allDay == true ? null : e.startTime);
+  final today = DateTime(now.year, now.month, now.day);
+  final out = <ReminderShot>[];
+  for (var i = 0; i <= _repeatSearchDays; i++) {
+    if (i > _repeatDays && out.isNotEmpty) break;
+    final day = addDays(today, i);
+    final target = addDays(day, lead);
+    final hit = reminder == null ? eventOccursOn(e, day) : eventStartsOn(e, target);
+    if (!hit) continue;
+    final shot = _taskShot(store, lang, e, day, clock, now, eventDay: reminder == null ? null : target);
+    if (shot != null) out.add(shot);
+  }
+  return out;
 }
 
 class TomorrowReminder extends ReminderKind {

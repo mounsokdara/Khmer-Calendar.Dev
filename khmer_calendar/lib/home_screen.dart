@@ -29,10 +29,10 @@ bool get canPinHomeWidget {
 }
 
 String _widgetDisplaySig(AppStore store) =>
-    '${store.lang}|${store.weekStartsOn}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.title}').join(',')}|${todayIso()}';
+    '${store.lang}|${store.weekStartsOn}|${store.phoneSignature}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.allDay}:${e.repeat}:${e.title}').join(',')}|${todayIso()}';
 
 String _widgetNotifySig(AppStore store) =>
-    '${store.notifyOn}|${store.notifyDaily}|${store.notifySil}|${store.notifyPublic}|${store.notifyOthers}|${store.notifyTasks}|${store.notifyTomorrow}|${store.tomorrowTasks}|${store.tomorrowHolidays}|${store.tomorrowLunar}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.reminderDate}:${e.reminderTime}:${e.done}:${e.title}').join(',')}';
+    '${store.notifyOn}|${store.notifyDaily}|${store.notifySil}|${store.notifyPublic}|${store.notifyOthers}|${store.notifyTasks}|${store.notifyTomorrow}|${store.tomorrowTasks}|${store.tomorrowHolidays}|${store.tomorrowLunar}|${store.phoneSignature}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.reminderDate}:${e.reminderTime}:${e.done}:${e.repeat}:${e.title}').join(',')}';
 
 void bindHomeWidget(AppStore store) {
   if (_bound) return;
@@ -180,7 +180,7 @@ List<Map<String, String>> widgetTodayItems(AppStore store, {int days = 14}) {
   final out = <Map<String, String>>[];
   for (var i = 0; i < days; i++) {
     final iso = isoOf(DateTime(now.year, now.month, now.day + i));
-    for (final o in observancesOn(iso, store.events)) {
+    for (final o in observancesOn(iso, store.widgetEvents)) {
       final String k;
       if (o.kind == Kind.sil) {
         k = 'sil';
@@ -191,7 +191,7 @@ List<Map<String, String>> widgetTodayItems(AppStore store, {int days = 14}) {
       }
       var tm = '';
       if (k == 'task') {
-        for (final e in store.events) {
+        for (final e in store.widgetEvents) {
           if (e.id == o.eventId && e.allDay != true) tm = e.startTime ?? '';
         }
       }
@@ -352,7 +352,7 @@ Future<Map<String, dynamic>> _buildWidgetDisplay(AppStore store) async {
   final data = await _staticWidgetData(lang, years);
   final now = DateTime.now();
   final iso = todayIso();
-  final events = store.events;
+  final events = store.widgetEvents;
   final lunar = lunarOf(now);
   final lunarText = lang == Lang.en ? lunarLabel(iso, lang) : lunar.lunarDateText;
   final hols = observancesOn(iso, events).where((e) => e.kind == Kind.holiday);
@@ -364,9 +364,18 @@ Future<Map<String, dynamic>> _buildWidgetDisplay(AppStore store) async {
   final names = Map<String, String>.of(data.names);
   for (final e in events) {
     if (e.date.isEmpty) continue;
-    final cur = marks[e.date] ?? '';
-    if (!cur.contains('t')) marks[e.date] = '${cur}t';
-    names.putIfAbsent(e.date, () => e.title);
+    final days = <String>[
+      if (e.repeat.isEmpty)
+        e.date
+      else
+        for (final y in years)
+          for (final d in eventDaysIn(e, DateTime(y, 1, 1), DateTime(y, 12, 31))) isoOf(d),
+    ];
+    for (final day in days) {
+      final cur = marks[day] ?? '';
+      if (!cur.contains('t')) marks[day] = '${cur}t';
+      names.putIfAbsent(day, () => e.title);
+    }
   }
 
   return {

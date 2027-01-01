@@ -24,6 +24,7 @@ class CalendarEvent {
     this.reminderDate,
     this.reminderTime,
     this.done,
+    this.repeat = '',
   });
 
   String id;
@@ -37,6 +38,7 @@ class CalendarEvent {
   String? reminderDate;
   String? reminderTime;
   bool? done;
+  String repeat;
 
   CalendarEvent copy() => CalendarEvent(
         id: id,
@@ -50,6 +52,7 @@ class CalendarEvent {
         reminderDate: reminderDate,
         reminderTime: reminderTime,
         done: done,
+        repeat: repeat,
       );
 
   Map<String, dynamic> toJson() => {
@@ -64,6 +67,7 @@ class CalendarEvent {
         'reminderDate': reminderDate,
         'reminderTime': reminderTime,
         'done': done,
+        if (repeat.isNotEmpty) 'repeat': repeat,
       };
 
   factory CalendarEvent.fromJson(Map<String, dynamic> j) => CalendarEvent(
@@ -78,8 +82,13 @@ class CalendarEvent {
         reminderDate: j['reminderDate'] as String?,
         reminderTime: j['reminderTime'] as String?,
         done: j['done'] as bool?,
+        repeat: j['repeat'] as String? ?? '',
       );
 }
+
+const phoneEventPrefix = 'phone-';
+
+bool isPhoneEventId(String? id) => id != null && id.startsWith(phoneEventPrefix);
 
 enum TabId { today, calendar, events, weather, more }
 
@@ -93,6 +102,12 @@ const _legacyDefaultCities = ['phnom-penh', 'banteay-meanchey', 'kampong-cham', 
 
 class AppStore extends ChangeNotifier {
   List<CalendarEvent> events = [];
+  List<CalendarEvent> phoneEvents = const [];
+  int phoneStamp = 0;
+  bool phoneCalOn = false;
+  List<String> phoneHidden = [];
+  bool phoneInWidget = false;
+  bool phoneInReminder = false;
   String cursor = todayIso();
   String selected = todayIso();
   String theme = 'system';
@@ -134,6 +149,43 @@ class AppStore extends ChangeNotifier {
   String? pendingRoute;
   Timer? _persistDebounce;
   final routerTick = RouterTick();
+
+  List<CalendarEvent>? _shownOwn;
+  List<CalendarEvent>? _shownPhone;
+  List<CalendarEvent> _shown = const [];
+
+  List<CalendarEvent> get shownEvents {
+    if (phoneEvents.isEmpty) return events;
+    if (!identical(events, _shownOwn) || !identical(phoneEvents, _shownPhone)) {
+      _shownOwn = events;
+      _shownPhone = phoneEvents;
+      _shown = List.unmodifiable([...events, ...phoneEvents]);
+    }
+    return _shown;
+  }
+
+  List<CalendarEvent> get widgetEvents => phoneInWidget ? shownEvents : events;
+
+  List<CalendarEvent> get reminderEvents => phoneInReminder ? shownEvents : events;
+
+  String get phoneSignature => '$phoneInWidget:$phoneInReminder:$phoneStamp';
+
+  void setPhoneEvents(List<CalendarEvent> next) {
+    final same = next.length == phoneEvents.length &&
+        List.generate(next.length, (i) => i).every((i) => mapEquals(next[i].toJson(), phoneEvents[i].toJson()));
+    if (same) return;
+    phoneEvents = List.unmodifiable(next);
+    phoneStamp++;
+    _touch(save: false);
+  }
+
+  void setPhonePrefs({bool? on, List<String>? hidden, bool? inWidget, bool? inReminder}) {
+    phoneCalOn = on ?? phoneCalOn;
+    phoneHidden = hidden ?? phoneHidden;
+    phoneInWidget = inWidget ?? phoneInWidget;
+    phoneInReminder = inReminder ?? phoneInReminder;
+    _touch();
+  }
 
   Brightness get brightness {
     if (theme == 'light') return Brightness.light;
@@ -196,6 +248,10 @@ class AppStore extends ChangeNotifier {
         notifyPublic = p['notifyPublic'] as bool? ?? oldHolidays;
         notifyOthers = p['notifyOthers'] as bool? ?? p['notifyReligious'] as bool? ?? oldHolidays;
         weekStartsOn = p['weekStartsOn'] as int? ?? 1;
+        phoneCalOn = p['phoneCalOn'] as bool? ?? false;
+        phoneHidden = ((p['phoneHidden'] as List?) ?? []).whereType<String>().toList();
+        phoneInWidget = p['phoneInWidget'] as bool? ?? false;
+        phoneInReminder = p['phoneInReminder'] as bool? ?? false;
         final ws = p['wheelSound'] as String?;
         if (ws != null) {
           final config = await WheelConfig.load();
@@ -257,6 +313,10 @@ class AppStore extends ChangeNotifier {
         'notifyPublic': notifyPublic,
         'notifyOthers': notifyOthers,
         'weekStartsOn': weekStartsOn,
+        'phoneCalOn': phoneCalOn,
+        'phoneHidden': phoneHidden,
+        'phoneInWidget': phoneInWidget,
+        'phoneInReminder': phoneInReminder,
         'wheelSound': wheelSound,
         'wheelSoundName': wheelSoundName,
       }),
@@ -591,6 +651,12 @@ class AppStore extends ChangeNotifier {
     notifyPublic = true;
     notifyOthers = true;
     weekStartsOn = 1;
+    phoneEvents = const [];
+    phoneStamp++;
+    phoneCalOn = false;
+    phoneHidden = [];
+    phoneInWidget = false;
+    phoneInReminder = false;
     wheelSound = defaultWheelSoundId;
     wheelSoundName = null;
     AppSounds.instance.setWheel(defaultWheelSoundId);

@@ -669,7 +669,7 @@ List<Widget> buildWeekDayRows(AppStore store, DateTime start, ValueChanged<Obser
   final heads = weekdaysStarting(store.lang, store.weekStartsOn);
   var items = <Observance>[];
   try {
-    items = weekObservances(start, store.events);
+    items = weekObservances(start, store.shownEvents);
   } catch (_) {}
   final byDay = <String, List<Observance>>{};
   for (final o in items) {
@@ -704,7 +704,7 @@ class _WeekPage extends StatelessWidget {
     final heads = weekdaysStarting(lang, store.weekStartsOn);
     var items = <Observance>[];
     try {
-      items = weekObservances(start, store.events);
+      items = weekObservances(start, store.shownEvents);
     } catch (_) {}
     final byDay = <String, List<Observance>>{};
     for (final o in items) {
@@ -1060,7 +1060,7 @@ class _DayViewState extends State<DayView> {
     final iso = isoOf(day);
     var items = <Observance>[];
     try {
-      items = monthObservances(DateTime(day.year, day.month, 1), store.events)
+      items = monthObservances(DateTime(day.year, day.month, 1), store.shownEvents)
           .where((o) => o.date == iso && o.kind != Kind.sil)
           .toList();
     } catch (_) {}
@@ -1069,7 +1069,7 @@ class _DayViewState extends State<DayView> {
     for (final o in items) {
       CalendarEvent? ev;
       if (o.kind == Kind.event && o.eventId != null) {
-        for (final e in store.events) {
+        for (final e in store.shownEvents) {
           if (e.id == o.eventId) {
             ev = e;
             break;
@@ -1077,8 +1077,8 @@ class _DayViewState extends State<DayView> {
         }
       }
       final start = _minutesOf(ev?.startTime);
-      if (ev != null && ev.date == iso && ev.allDay != true && start != null) {
-        final endRaw = _minutesOf(ev.endTime);
+      if (ev != null && eventStartsOn(ev, day) && ev.allDay != true && start != null) {
+        final endRaw = ev.endDate != null && ev.endDate != ev.date ? 1440 : _minutesOf(ev.endTime);
         final end = (endRaw != null && endRaw > start ? endRaw : start + 60).clamp(start + 20, 1440).toInt();
         slots.add(_Slot(ev, o, start, end));
       } else {

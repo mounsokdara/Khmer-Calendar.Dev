@@ -43,9 +43,12 @@ const _eventFilters = [
   _EventFilter('sil', 'silDay', null),
 ];
 
+const _phoneFilter = _EventFilter('phone', 'filterPhone', Icons.smartphone);
+
 String _filterOf(String stored) {
   if (stored == 'tasks') return 'task';
   if (stored == 'holidays') return 'all';
+  if (stored == 'phone') return 'phone';
   return _eventFilters.any((f) => f.id == stored) ? stored : 'all';
 }
 
@@ -118,19 +121,20 @@ class _EventsBodyState extends State<_EventsBody> {
   }
 
   Map<String, List<Observance>> _yearGroups(String filter, int year) {
-    if (_cacheFilter != filter || !identical(_cacheEvents, store.events)) {
+    if (_cacheFilter != filter || !identical(_cacheEvents, store.shownEvents)) {
       _cache.clear();
       _cacheFilter = filter;
-      _cacheEvents = store.events;
+      _cacheEvents = store.shownEvents;
     }
     if (_cache.length >= 40 && !_cache.containsKey(year)) _cache.clear();
     return _cache[year] ??= () {
       final groups = <String, List<Observance>>{};
-      for (final o in yearObservances(year, store.events)) {
+      for (final o in yearObservances(year, store.shownEvents)) {
         final keep = switch (filter) {
           'holiday' => o.kind == Kind.holiday && o.holidayType == HolidayType.public,
           'other' => o.kind == Kind.holiday && o.holidayType != HolidayType.public,
           'sil' => o.kind == Kind.sil,
+          'phone' => isPhoneEventId(o.eventId),
           _ => true,
         };
         if (keep) groups.putIfAbsent(o.date.substring(0, 7), () => []).add(o);
@@ -142,8 +146,7 @@ class _EventsBodyState extends State<_EventsBody> {
   void _openObs(BuildContext context, Observance item) {
     store.goToDate(item.date);
     if (item.kind == Kind.event && item.eventId != null) {
-      final ev = store.events.where((e) => e.id == item.eventId).firstOrNull;
-      if (ev != null) showTaskSheet(context, store: store, editing: ev);
+      openEvent(context, store, item.eventId!);
       return;
     }
     showHolidayInfo(context, store, item);
@@ -151,15 +154,16 @@ class _EventsBodyState extends State<_EventsBody> {
 
   Widget _filterBar(BuildContext context, String filter) {
     final lang = store.lang;
+    final filters = [..._eventFilters, if (store.phoneCalOn || filter == 'phone') _phoneFilter];
     return SizedBox(
       height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _eventFilters.length,
+        itemCount: filters.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, i) {
-          final f = _eventFilters[i];
+          final f = filters[i];
           return ChoiceChip(
             showCheckmark: false,
             avatar: f.icon == null ? const SilMark(size: 18) : Icon(f.icon, size: 18),
@@ -186,7 +190,7 @@ class _EventsBodyState extends State<_EventsBody> {
         if (groups.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 16, 8),
-            child: Text(t(lang, 'noItemsYear'), style: TextStyle(color: cs.onSurfaceVariant)),
+            child: Text(t(lang, filter == 'phone' ? 'noPhoneEvents' : 'noItemsYear'), style: TextStyle(color: cs.onSurfaceVariant)),
           )
         else if (xl)
           _holidayGrid(context, groups, 3)
@@ -205,8 +209,9 @@ class _EventsBodyState extends State<_EventsBody> {
     final filter = _filterOf(store.lastEventsPane);
     final isTask = filter == 'task';
     final today = todayIso();
-    final current = store.events.where((e) => e.done != true && (e.date.isEmpty || e.date.compareTo(today) >= 0)).toList();
-    final overdue = store.events.where((e) => e.done != true && e.date.isNotEmpty && e.date.compareTo(today) < 0).toList();
+    final now = fromIso(today);
+    final current = store.events.where((e) => e.done != true && (e.date.isEmpty || eventNextDate(e, now).compareTo(today) >= 0)).toList();
+    final overdue = store.events.where((e) => e.done != true && e.date.isNotEmpty && eventNextDate(e, now).compareTo(today) < 0).toList();
     final done = store.events.where((e) => e.done == true).toList();
     final wide = MediaQuery.sizeOf(context).width >= mediumBreak;
     final xl = MediaQuery.sizeOf(context).width >= xlBreak;
@@ -359,7 +364,10 @@ class _EventsBodyState extends State<_EventsBody> {
             child: ListTile(
               leading: Checkbox(value: e.done ?? false, onChanged: (_) => store.toggleEventDone(e.id)),
               title: Text(e.title, style: TextStyle(decoration: e.done == true ? TextDecoration.lineThrough : null, fontWeight: FontWeight.bold)),
-              subtitle: Text(eventWhenLabel(e.date, e.startTime, e.allDay, lang)),
+              subtitle: Text([
+                eventWhenLabel(e.done == true ? e.date : eventNextDate(e, fromIso(todayIso())), e.startTime, e.allDay, lang),
+                if (e.repeat.isNotEmpty) t(lang, repeatLabelKey(e.repeat)),
+              ].join(' · ')),
               onTap: () => showTaskSheet(context, store: store, editing: e),
             ),
           ),

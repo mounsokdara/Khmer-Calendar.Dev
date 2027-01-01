@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import 'custom_sound.dart';
 import 'haptics.dart';
+import 'web_audio.dart';
 
 const wheelSoundNone = 'none';
 const wheelSoundCustom = 'custom';
@@ -127,6 +128,11 @@ class AppSounds {
     _last = now;
     if (gen != _gen) return;
 
+    if (kIsWeb) {
+      await playWebSound(id == wheelSoundCustom ? '$id#$gen' : id, () => _bytesFor(id, config));
+      return;
+    }
+
     final source = await _sourceFor(id, config);
     if (source == null || gen != _gen) return;
 
@@ -158,8 +164,17 @@ class AppSounds {
     return null;
   }
 
+  Future<Uint8List?> _bytesFor(String id, WheelConfig config) async {
+    final asset = config.soundAsset(id);
+    if (asset != null && asset.isNotEmpty) {
+      final data = await rootBundle.load('assets/$asset');
+      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    }
+    final source = await _sourceFor(id, config);
+    return source is BytesSource ? source.bytes : null;
+  }
+
   AudioContext? _context() {
-    if (kIsWeb) return null;
     final p = defaultTargetPlatform;
     if (p != TargetPlatform.android && p != TargetPlatform.iOS) return null;
     return AudioContextConfig(

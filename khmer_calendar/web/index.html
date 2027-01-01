@@ -85,6 +85,9 @@
   </script>
   <script>
     (function () {
+      window.__khmerCanVibrate = function () {
+        return 'vibrate' in navigator && window.matchMedia('(pointer: coarse)').matches;
+      };
       window.__khmerHapticsTick = function () {
         if (!('vibrate' in navigator)) return false;
         try {

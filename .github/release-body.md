@@ -17,6 +17,16 @@
 - Ctrl (or Cmd) + mouse wheel to change the calendar view (i.e. pinch to change the view).
 - Day wheel with day, month and year.
 
+### Phone calendar (Android)
+- Optional. Shows the events from the calendars on your phone (Google, Samsung and others) in the calendar, Today and Events screens. You can pick which calendars to show.
+- Phone events can also appear in widgets and in the daily reminders. Both are off until you turn them on.
+- Add Khmer holidays and Sil days to your phone calendar (this year and next). They stay on the phone and can be removed.
+- Add a task to your phone calendar from the task sheet.
+
+### Tasks
+- Tasks now have a start date, end date, start time and end time.
+- Repeat daily, weekly, monthly, yearly or by the Khmer lunar date. Reminders follow the repeat.
+
 ### Weather
 - A city now opens up as a full screen page with its photo behind light see-through cards.
 - Add city shows a photo preview for each city.
@@ -45,6 +55,8 @@
 - The web loading screen now looks like the app splash screen (app icon and a moving progress bar).
 - The About and splash screens now display a new version label which includes the CPU type and platform.
 - The "GitHub" button text is only visible in the Android app.
+- "Haptics" is now called "Vibrate" and only shows on devices that can vibrate.
+- Web sound has a new player made for iPhone. The silent switch still mutes it.
 - Delete and Save are side by side on the task sheet.
 - Chinese festivals are held every year and the public holiday status is for that year.
 - The portable Windows version will save your settings, reminders and events in the userdata folder adjacent to the app.

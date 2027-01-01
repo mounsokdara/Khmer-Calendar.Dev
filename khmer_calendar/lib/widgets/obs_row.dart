@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../calendar/observances.dart';
 import '../dates.dart';
 import '../i18n.dart';
+import '../store.dart';
 import '../theme.dart';
 
 
@@ -73,6 +74,10 @@ class ObsRow extends StatelessWidget {
                   style: const TextStyle(fontSize: 16, height: 1.35),
                 ),
               ),
+              if (isPhoneEventId(item.eventId)) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.smartphone, size: 16, color: cs.onSurfaceVariant),
+              ],
             ],
           ),
         ),

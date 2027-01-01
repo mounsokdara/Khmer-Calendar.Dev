@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Khmer Calendar** · Effective 5 October 2026
+**Khmer Calendar** · Effective 1 January 2027
 
 Khmer Calendar is a free, open-source Khmer lunar calendar for Android, Windows, macOS,
 Linux and the web, made by Dara Sok Moun ("I", "me"). This policy explains what the app
@@ -32,12 +32,21 @@ your device and Google account settings, not by this app.
 | Run at start-up | Re-schedules your reminders after the phone restarts. |
 | Exact alarms | Shows reminders at the exact time you set. |
 | Vibrate / keep awake | Vibration with notifications and sound. |
+| Calendar (read and write) | Optional. Only when you turn on "Phone calendar". See below. |
 
 **Location.** Your location is read only after you grant permission and ask for it. It is
 used on your device to pick the closest city from a list built into the app. The app saves
 only that city's name, **not your coordinates**, and your coordinates are **not sent
 anywhere**. The Android app requests approximate (coarse) location only, never precise
 location. You can turn the permission off at any time in your system settings.
+
+**Phone calendar (Android).** If you turn it on, the app reads the events in your phone's
+calendars to show them, and does not send them anywhere. If you also turn them on for widgets
+or reminders, their titles are copied into the widget and notifications on your phone.
+Holidays you add with "Add holidays and sil days" go into a calendar that stays on the phone
+and is not synced; you can remove them in the same screen. "Add to phone calendar" on a task
+opens your calendar app with the task filled in; what you save there may sync to that app's
+account. You can turn the permission off at any time in your system settings.
 
 On Windows, "start with Windows" is off unless you turn it on; when on, the app adds
 itself to your Windows start-up list, which you can remove in Windows Settings.

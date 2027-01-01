@@ -10,6 +10,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'haptics.dart';
+import 'web_audio.dart';
 import 'home_screen.dart';
 import 'i18n.dart';
 import 'net.dart';
@@ -21,6 +22,7 @@ import 'screens/licenses.dart';
 import 'screens/more.dart';
 import 'screens/more/changelog_page.dart';
 import 'screens/more/privacy_policy_page.dart';
+import 'screens/more/phone_calendar_page.dart';
 import 'screens/calendar.dart';
 import 'screens/setup.dart';
 import 'screens/shell.dart';
@@ -52,6 +54,7 @@ Future<void> main(List<String> args) async {
     return;
   }
 
+  primeWebAudio();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   IntlHelper.localeName =
       WidgetsBinding.instance.platformDispatcher.locale.languageCode;
@@ -225,6 +228,9 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
         GoRoute(
             path: '/settings/privacy',
             builder: (_, _) => PrivacyPage(store: widget.store)),
+        GoRoute(
+            path: '/settings/phone-calendar',
+            builder: (_, _) => PhoneCalendarPage(store: widget.store)),
         GoRoute(
             path: '/settings/clear',
             builder: (_, _) => ClearPage(store: widget.store)),

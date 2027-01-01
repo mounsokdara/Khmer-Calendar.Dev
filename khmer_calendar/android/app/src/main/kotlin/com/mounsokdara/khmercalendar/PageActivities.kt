@@ -59,3 +59,7 @@ class ToolsActivity : FlutterPageActivity() {
 class DateCalculatorActivity : FlutterPageActivity() {
     override fun getInitialRoute(): String = "/tools/datecalculator"
 }
+
+class PhoneCalendarActivity : FlutterPageActivity() {
+    override fun getInitialRoute(): String = "/settings/phone-calendar"
+}

@@ -3,6 +3,7 @@ import '../i18n.dart';
 import '../store.dart';
 import 'chhankitek.dart';
 import 'date_limits.dart';
+import 'recurrence.dart';
 
 enum Kind { holiday, sil, event }
 
@@ -110,19 +111,58 @@ String _eventSubtitle(CalendarEvent n, Lang lang) {
   return '${n.startTime}${n.endTime != null ? '-${n.endTime}' : ''}';
 }
 
+({DateTime first, int span})? _spanOf(CalendarEvent e) {
+  final first = parseIsoStrict(e.date);
+  if (first == null) return null;
+  var last = parseIsoStrict(e.endDate ?? e.date) ?? first;
+  if (last.isBefore(first)) last = first;
+  return (first: first, span: dayIndexOf(last) - dayIndexOf(first) + 1);
+}
+
+bool eventOccursOn(CalendarEvent e, DateTime day) {
+  final range = _spanOf(e);
+  return range != null && coversDay(range.first, range.span, e.repeat, day);
+}
+
+bool eventStartsOn(CalendarEvent e, DateTime day) {
+  final range = _spanOf(e);
+  if (range == null) return false;
+  if (e.repeat.isEmpty) return dayIndexOf(day) == dayIndexOf(range.first);
+  return startsOn(range.first, e.repeat, day);
+}
+
+List<DateTime> eventDaysIn(CalendarEvent e, DateTime from, DateTime to) {
+  final range = _spanOf(e);
+  if (range == null) return const [];
+  final start = range.first.isAfter(from) ? range.first : from;
+  var end = to;
+  if (e.repeat.isEmpty) {
+    final last = addDays(range.first, range.span - 1);
+    if (last.isBefore(end)) end = last;
+  }
+  if (end.isBefore(start)) return const [];
+  final days = _eachDay(start, end);
+  if (e.repeat.isEmpty) return days;
+  return days.where((d) => coversDay(range.first, range.span, e.repeat, d)).toList();
+}
+
+String eventNextDate(CalendarEvent e, DateTime from) {
+  final range = _spanOf(e);
+  if (range == null) return e.date;
+  if (e.repeat.isEmpty) return e.date;
+  if (coversDay(range.first, range.span, e.repeat, from)) return isoOf(from);
+  final next = nextStart(range.first, e.repeat, from);
+  return next == null ? e.date : isoOf(next);
+}
+
 List<Observance> _eventObservancesIn(List<CalendarEvent> events, DateTime windowStart, DateTime windowEnd) {
   final out = <Observance>[];
   for (final n in events) {
-    final first = parseIsoStrict(n.date);
-    if (first == null) continue;
-    var last = parseIsoStrict(n.endDate ?? n.date) ?? first;
-    if (last.isBefore(first)) last = first;
-    final from = first.isBefore(windowStart) ? windowStart : first;
-    final to = last.isAfter(windowEnd) ? windowEnd : last;
-    if (to.isBefore(from)) continue;
+    final days = eventDaysIn(n, windowStart, windowEnd);
+    if (days.isEmpty) continue;
     final sub = _eventSubtitle(n, Lang.km);
     final subEn = _eventSubtitle(n, Lang.en);
-    for (final day in _eachDay(from, to)) {
+    for (final day in days) {
       final iso = isoOf(day);
       out.add(Observance(
         id: 'evt-${n.id}-$iso',
@@ -309,11 +349,17 @@ const _markSetLimitDays = 400;
 List<CalendarEvent>? _markSource;
 Set<String> _markDates = const {};
 List<({int first, int last})> _markRanges = const [];
+List<CalendarEvent> _markRepeats = const [];
 
 void _rebuildMarks(List<CalendarEvent> events) {
   final dates = <String>{};
   final ranges = <({int first, int last})>[];
+  final repeats = <CalendarEvent>[];
   for (final e in events) {
+    if (e.repeat.isNotEmpty) {
+      repeats.add(e);
+      continue;
+    }
     final first = parseIsoStrict(e.date);
     if (first == null) continue;
     var last = parseIsoStrict(e.endDate ?? e.date) ?? first;
@@ -329,6 +375,7 @@ void _rebuildMarks(List<CalendarEvent> events) {
   }
   _markDates = dates;
   _markRanges = ranges;
+  _markRepeats = repeats;
 }
 
 bool hasDayMark(String iso, List<CalendarEvent> events) {
@@ -337,9 +384,10 @@ bool hasDayMark(String iso, List<CalendarEvent> events) {
     _rebuildMarks(events);
   }
   if (_markDates.contains(iso)) return true;
-  if (_markRanges.isEmpty) return false;
+  if (_markRanges.isEmpty && _markRepeats.isEmpty) return false;
   final day = parseIsoStrict(iso);
   if (day == null) return false;
   final index = dayIndexOf(day);
-  return _markRanges.any((r) => index >= r.first && index <= r.last);
+  if (_markRanges.any((r) => index >= r.first && index <= r.last)) return true;
+  return _markRepeats.any((e) => eventOccursOn(e, day));
 }

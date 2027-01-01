@@ -1,12 +1,14 @@
 Khmer Calendar 1.0.6
-- Customizable Today widget: clock format, big weekday, countdown
-- Add widgets from More
-- Update reminder (F-Droid build opens the F-Droid page)
-- Weather: full screen city page and city photos
-- New Day view with hour timeline
+- Optional phone calendar: see phone events, add holidays
+- Tasks: end date, time range, repeat (also Khmer lunar)
+- Custom Today widget and add widget
+- Update reminder (F-Droid build opens F-Droid)
+- Full screen city weather with photos
+- New Day view
 - Loading placeholders
 - Max width on wide screens
 - Shorter reminder text
-- Red field on empty task title
-- Fixes to Khmer New Year and holiday dates
-- App name follows the app language
+- Haptics renamed Vibrate, hidden if unsupported
+- Reworked web sound for iPhone
+- Holiday and New Year date fixes
+- App name follows app language

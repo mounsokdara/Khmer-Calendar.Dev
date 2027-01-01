@@ -6,10 +6,9 @@ import 'haptics_platform.dart';
 
 enum HapticsMode { system, on, off }
 
-bool get hapticsSupported =>
-    kIsWeb ||
-    defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.iOS;
+bool _deviceVibrates = false;
+
+bool get hapticsSupported => _deviceVibrates;
 
 class Haptics {
   Haptics._();
@@ -21,7 +20,20 @@ class Haptics {
 
   HapticsMode get mode => _mode;
 
+  Future<bool> _detect() async {
+    if (kIsWeb) return platformCanVibrate();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        return await _channel.invokeMethod<bool>('hasVibrator') ?? true;
+      } catch (_) {
+        return true;
+      }
+    }
+    return defaultTargetPlatform == TargetPlatform.iOS;
+  }
+
   Future<void> init() async {
+    _deviceVibrates = await _detect();
     if (!hapticsSupported) return;
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);

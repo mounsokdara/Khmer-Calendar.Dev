@@ -5,6 +5,8 @@ import '../../home_screen.dart';
 import '../../i18n.dart';
 import '../../location.dart';
 import '../../permissions.dart';
+import '../../phone_calendar.dart';
+import 'phone_calendar_page.dart';
 import '../../reminders.dart';
 import '../../store.dart';
 import '../../theme.dart';
@@ -149,6 +151,14 @@ class _PrivacyPageState extends State<PrivacyPage> {
                       if (context.mounted) showGpsSnack(context, store.lang, store.locationOn ? r : GpsResult.denied);
                     },
                   ),
+                  if (phoneCalendarSupported)
+                    SwitchListTile(
+                      secondary: const Icon(Icons.calendar_month_outlined),
+                      title: Text(t(lang, 'permCalendar')),
+                      subtitle: Text(t(lang, 'permCalendarSub')),
+                      value: store.phoneCalOn,
+                      onChanged: (v) => togglePhoneCalendar(context, store, v),
+                    ),
                   ],
                 ),
               ),

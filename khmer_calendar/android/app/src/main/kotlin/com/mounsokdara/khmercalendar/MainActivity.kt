@@ -46,6 +46,7 @@ open class MainActivity : FlutterActivity() {
                 }
                 "checkStatus" -> result.success(statusMap())
                 "isHapticFeedbackEnabled" -> result.success(isHapticFeedbackEnabled())
+                "hasVibrator" -> result.success(vibratorService()?.hasVibrator() == true)
                 "vibrate" -> {
                     vibrate(call.argument<Int>("duration") ?: 8, call.argument<Int>("amplitude") ?: 40)
                     result.success(true)
@@ -115,12 +116,67 @@ open class MainActivity : FlutterActivity() {
                     val years = ids.map { MonthWidgetProvider.shownOf(this, it).first }.distinct().sorted()
                     result.success(years)
                 }
+                "phoneCalendars" -> phoneWork(result) { PhoneCalendar.calendars(this) }
+                "phoneEvents" -> {
+                    val from = call.argument<Number>("from")?.toLong() ?: 0L
+                    val today = call.argument<Number>("today")?.toLong() ?: 0L
+                    val to = call.argument<Number>("to")?.toLong() ?: 0L
+                    val hidden = call.argument<List<String>>("hidden") ?: emptyList()
+                    phoneWork(result) { PhoneCalendar.events(this, from, today, to, hidden) }
+                }
+                "phoneHolidayCount" -> phoneWork(result) { PhoneCalendar.holidayCount(this) }
+                "phoneAddHolidays" -> {
+                    val name = call.argument<String>("name") ?: "Khmer Calendar"
+                    val items = call.argument<List<Map<*, *>>>("items") ?: emptyList()
+                    phoneWork(result) { PhoneCalendar.addHolidays(this, name, items) }
+                }
+                "phoneRemoveHolidays" -> phoneWork(result) { PhoneCalendar.removeHolidays(this) }
+                "phoneInsert" -> result.success(
+                    openPhone(
+                        PhoneCalendar.insertIntent(
+                            call.argument<String>("title") ?: "",
+                            call.argument<String>("notes") ?: "",
+                            call.argument<Number>("begin")?.toLong() ?: 0L,
+                            call.argument<Number>("end")?.toLong() ?: 0L,
+                            call.argument<Boolean>("allDay") ?: true,
+                            call.argument<String>("rule") ?: "",
+                        ),
+                    ),
+                )
+                "phoneOpen" -> result.success(
+                    openPhone(
+                        PhoneCalendar.openIntent(
+                            call.argument<Number>("id")?.toLong() ?: 0L,
+                            call.argument<Number>("begin")?.toLong() ?: 0L,
+                            call.argument<Number>("end")?.toLong() ?: 0L,
+                        ),
+                    ),
+                )
                 "getLaunch" -> result.success(launchMap(intent))
                 "installInfo" -> result.success(installInfo())
                 "installApk" -> result.success(installApk(call.argument<String>("path")))
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun phoneWork(result: MethodChannel.Result, job: () -> Any?) {
+        worker.execute {
+            val outcome = runCatching { job() }
+            runOnUiThread {
+                try {
+                    outcome.fold({ result.success(it) }, { result.error("phoneCalendar", it.message, null) })
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
+
+    private fun openPhone(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (_: Throwable) {
+        false
     }
 
     @Suppress("DEPRECATION")
@@ -168,14 +224,16 @@ open class MainActivity : FlutterActivity() {
         false
     }
 
+    private fun vibratorService(): Vibrator? = if (Build.VERSION.SDK_INT >= 31) {
+        getSystemService(VibratorManager::class.java)?.defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    }
+
     private fun vibrate(duration: Int, amplitude: Int) {
         try {
-            val v: Vibrator? = if (Build.VERSION.SDK_INT >= 31) {
-                getSystemService(VibratorManager::class.java)?.defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            }
+            val v = vibratorService()
             if (v == null || !v.hasVibrator()) return
             if (Build.VERSION.SDK_INT >= 26) {
                 val amp = if (v.hasAmplitudeControl()) amplitude.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE

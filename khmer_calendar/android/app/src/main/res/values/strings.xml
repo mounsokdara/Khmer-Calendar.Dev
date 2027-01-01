@@ -24,4 +24,5 @@
     <string name="page_licenses">Open source licenses</string>
     <string name="page_tools">Tools</string>
     <string name="page_date_calculator">Date calculator</string>
+    <string name="page_phone_calendar">Phone calendar</string>
 </resources>

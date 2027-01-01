@@ -91,8 +91,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   void _openObs(Observance item) {
     store.goToDate(item.date);
     if (item.kind == Kind.event && item.eventId != null) {
-      final ev = store.events.where((e) => e.id == item.eventId).firstOrNull;
-      if (ev != null) showTaskSheet(context, store: store, editing: ev);
+      openEvent(context, store, item.eventId!);
       return;
     }
     showHolidayInfo(context, store, item);
@@ -172,10 +171,11 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
 
   Widget _sideWidget() {
     final cursor = fromIso(store.cursor);
-    final items = monthObservances(cursor, store.events).where((i) => i.kind != Kind.sil).toList();
+    final items = monthObservances(cursor, store.shownEvents).where((i) => i.kind != Kind.sil).toList();
     final holidays = items.where((i) => i.kind != Kind.event).toList();
-    final tasks = items.where((i) => i.kind == Kind.event).toList();
-    return _sideList(store.lang, holidays, tasks, store.selected);
+    final tasks = items.where((i) => i.kind == Kind.event && !isPhoneEventId(i.eventId)).toList();
+    final phone = items.where((i) => isPhoneEventId(i.eventId)).toList();
+    return _sideList(store.lang, holidays, tasks, phone, store.selected);
   }
 
   bool get _wideScreen => MediaQuery.sizeOf(context).width >= wideBreak;
@@ -318,7 +318,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       final today = todayIso();
       return [
         for (final day in monthGrid(month, ws))
-          _MorphCell.of(context, day, inMonth: sameMonth(day, month), today: today, selected: store.selected, events: store.events),
+          _MorphCell.of(context, day, inMonth: sameMonth(day, month), today: today, selected: store.selected, events: store.shownEvents),
       ];
     });
     final gridRect = Rect.fromCenter(center: c, width: src.width * sx, height: src.height * sy);
@@ -502,7 +502,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       var idx = days.indexWhere((x) => isoOf(x) == store.cursor);
       if (idx < 0) idx = 0;
       final star = idx ~/ 7;
-      final chips = monthObservances(month, store.events).where((i) => i.kind != Kind.sil).toList();
+      final chips = monthObservances(month, store.shownEvents).where((i) => i.kind != Kind.sil).toList();
       final today = todayIso();
       Widget cell(int i) {
         final day = days[i];
@@ -958,7 +958,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     );
   }
 
-  Widget _sideList(Lang lang, List<Observance> holidays, List<Observance> tasks, String selected) {
+  Widget _sideList(Lang lang, List<Observance> holidays, List<Observance> tasks, List<Observance> phone, String selected) {
     final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1022,6 +1022,31 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
               active: item.date == selected,
               onTap: () => _openObs(item),
             ),
+        if (phone.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 12, 4),
+            child: Row(
+              children: [
+                Expanded(child: Text(t(lang, 'phoneCalTitle'), style: Theme.of(context).textTheme.titleMedium)),
+                CountChip(
+                  count: phone.length,
+                  onTap: () {
+                    store.setLastTab(TabId.events);
+                    store.setLastEventsPane('phone');
+                    context.go('/events');
+                  },
+                ),
+              ],
+            ),
+          ),
+          for (final item in phone)
+            ObsRow(
+              item: item,
+              lang: lang,
+              active: item.date == selected,
+              onTap: () => _openObs(item),
+            ),
+        ],
       ],
     );
   }
@@ -1052,7 +1077,7 @@ class _MonthGrid extends StatelessWidget {
     final gridDays = monthGrid(month, store.weekStartsOn);
     final today = todayIso();
     final chips = (interactive && expand >= 0.5)
-        ? monthObservances(month, store.events).where((i) => i.kind != Kind.sil).toList()
+        ? monthObservances(month, store.shownEvents).where((i) => i.kind != Kind.sil).toList()
         : const <Observance>[];
     final selectedIso = store.selected;
 
@@ -1116,7 +1141,7 @@ class _DayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final iso = isoOf(day);
     final tone = dayTone(iso, inMonth);
-    final mark = hasDayMark(iso, store.events);
+    final mark = hasDayMark(iso, store.shownEvents);
     final lunar = lunarOf(day);
     final cs = Theme.of(context).colorScheme;
     final color = dayToneColor(context, tone);

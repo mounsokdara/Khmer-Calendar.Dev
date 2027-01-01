@@ -17,7 +17,12 @@ class PrivacyPolicyPage extends StatelessWidget {
       builder: (context, store) {
         final km = store.lang == Lang.km;
         final cs = Theme.of(context).colorScheme;
-        final sections = km ? _km : _en;
+        final base = km ? _km : _en;
+        final sections = [
+          ...base.take(4),
+          if (isAndroidApp) km ? _kmCalendar : _enCalendar,
+          ...base.skip(4),
+        ];
         return OverlayScaffold(
           title: km ? 'គោលការណ៍ឯកជនភាព' : 'Privacy policy',
           body: ListView(
@@ -45,6 +50,16 @@ String _forPlatform(String text) => isAndroidApp
         .replaceAll(' on GitHub', ' online')
         .replaceAll('នៅលើ GitHub', 'លើអ៊ីនធឺណិត')
         .replaceAll(' (GitHub)', '');
+
+const _enCalendar = (
+  'Phone calendar (optional)',
+  'Calendar access is asked only when you turn on Phone calendar. The app reads the events on your phone to show them and does not send them anywhere. If you turn them on for widgets or reminders, their titles are copied into the widget and notifications on your phone. Holidays you add go into a calendar that stays on this phone, and you can remove them. A task you save in your calendar app may sync to that app\'s account.',
+);
+
+const _kmCalendar = (
+  'ប្រតិទិនទូរស័ព្ទ (ជម្រើស)',
+  'ការអនុញ្ញាតប្រតិទិនត្រូវបានស្នើតែពេលអ្នកបើក «ប្រតិទិនទូរស័ព្ទ» ប៉ុណ្ណោះ។ កម្មវិធីអានព្រឹត្តិការណ៍ក្នុងទូរស័ព្ទដើម្បីបង្ហាញវា ហើយមិនផ្ញើវាទៅណាទេ។ បើអ្នកបើកវាសម្រាប់វីដជែត ឬការរំលឹក ចំណងជើងត្រូវបានចម្លងទៅក្នុងវីដជែត និងការជូនដំណឹងលើទូរស័ព្ទរបស់អ្នក។ ថ្ងៃឈប់សម្រាកដែលអ្នកបន្ថែម ស្ថិតក្នុងប្រតិទិនដែលនៅតែលើទូរស័ព្ទនេះ ហើយអ្នកអាចដកវាចេញបាន។ កិច្ចការដែលអ្នករក្សាទុកក្នុងកម្មវិធីប្រតិទិន អាចធ្វើសមកាលកម្មទៅគណនីរបស់កម្មវិធីនោះ។',
+);
 
 const _en = <(String, String)>[
   ('No account, no analytics', 'Khmer Calendar has no sign-in, no ads and no analytics or crash-reporting service. Nothing about you is collected or sold.'),

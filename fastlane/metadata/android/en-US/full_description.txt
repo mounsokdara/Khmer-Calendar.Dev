@@ -11,4 +11,4 @@ Khmer Calendar is a free, open-source lunar calendar for Cambodia. It shows the 
 • No account, no ads, no analytics, no tracking. Your data stays on your device
 
 <b>Permissions</b>
-Internet (weather and city photos), approximate location only when you tap "use my location", and notifications and alarms for reminders.
+Internet (weather and city photos), approximate location only when you tap "use my location", notifications and alarms for reminders, and calendar access only if you turn on Phone calendar.
