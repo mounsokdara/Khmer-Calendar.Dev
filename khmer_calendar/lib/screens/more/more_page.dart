@@ -63,7 +63,7 @@ class MorePage extends StatelessWidget {
                     title: t(lang, 'homeWidget'),
                     subtitle: t(lang, 'homeWidgetSub'),
                     trailing: const Icon(Icons.add),
-                    onTap: () => _pickWidget(context, store),
+                    onTap: () => pickHomeWidget(context, store),
                   ),
               ],
             ),
@@ -77,7 +77,7 @@ class MorePage extends StatelessWidget {
   }
 }
 
-Future<void> _pickWidget(BuildContext context, AppStore store) async {
+Future<void> pickHomeWidget(BuildContext context, AppStore store) async {
   final lang = store.lang;
   final kind = await showDialog<String>(
     context: context,

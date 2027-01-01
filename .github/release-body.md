@@ -17,6 +17,11 @@
 - Ctrl (or Cmd) + mouse wheel to change the calendar view (i.e. pinch to change the view).
 - Day wheel with day, month and year.
 
+### Setup
+- New step by step setup. Pick the steps you want, read what each one does, then check a summary before you finish.
+- It asks for notifications and reminder types, phone calendar, background running, auto start, weather location, look and week start, sound, update reminder and widgets. Steps your device cannot use are left out.
+- Run it again from Settings.
+
 ### Phone calendar (Android)
 - Optional. Shows the events from the calendars on your phone (Google, Samsung and others) in the calendar, Today and Events screens. You can pick which calendars to show.
 - Phone events can also appear in widgets and in the daily reminders. Both are off until you turn them on.

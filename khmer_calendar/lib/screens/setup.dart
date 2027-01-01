@@ -2,18 +2,50 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../custom_components/slide_snackbar.dart';
+import '../haptics.dart';
 import '../home_screen.dart';
 import '../i18n.dart';
-import '../custom_components/slide_snackbar.dart';
 import '../location.dart';
-import '../reminders.dart';
 import '../net.dart';
 import '../permissions.dart';
+import '../phone_calendar.dart';
+import '../reminders.dart';
 import '../store.dart';
-import '../widgets/segmented_list.dart';
+import '../theme.dart';
+import '../weather.dart';
 import '../widgets/overlay_page.dart';
 import '../widgets/package_downloads.dart';
+import '../widgets/scheme_chips.dart';
+import '../widgets/segmented_list.dart';
+import '../widgets/sheet_kit.dart' show InfoBanner;
 import 'more.dart';
+import 'more/phone_calendar_page.dart';
+import 'weather/add_city_sheet.dart';
+
+class _Step {
+  const _Step(this.id, this.icon, this.name, this.what, {this.ifSkip});
+  final String id;
+  final IconData icon;
+  final String name;
+  final String what;
+  final String? ifSkip;
+}
+
+List<_Step> _stepsFor(Lang lang) => [
+      if (kIsWeb) _Step('install', Icons.install_mobile, t(lang, 'setupInstallTitle'), t(lang, 'nativeAppSub')),
+      _Step('notify', Icons.notifications_outlined, t(lang, 'setupNotifyName'), t(lang, 'setupNotifyWhat'), ifSkip: t(lang, 'setupNotifyIfSkip')),
+      if (phoneCalendarSupported)
+        _Step('calendar', Icons.calendar_month_outlined, t(lang, 'phoneCalTitle'), t(lang, 'setupCalendarWhat'), ifSkip: t(lang, 'setupCalendarIfSkip')),
+      if (!kIsWeb) _Step('background', Icons.sync, t(lang, 'setupBackgroundName'), t(lang, 'setupBackgroundWhat'), ifSkip: t(lang, 'setupBackgroundIfSkip')),
+      if (!kIsWeb && defaultTargetPlatform != TargetPlatform.iOS)
+        _Step('auto', Icons.rocket_launch_outlined, t(lang, 'setupAutoName'), t(lang, isAndroidApp ? 'setupAutoWhat' : 'setupAutoWhatDesktop'), ifSkip: t(lang, 'setupAutoIfSkip')),
+      _Step('location', Icons.location_on_outlined, t(lang, 'setupLocationName'), t(lang, 'setupLocationWhat'), ifSkip: t(lang, 'setupLocationIfSkip')),
+      _Step('look', Icons.palette_outlined, t(lang, 'setupLookName'), t(lang, 'setupLookWhat')),
+      _Step('sound', Icons.volume_up_outlined, soundsAndVibrationTitle(lang), soundsAndVibrationSub(lang)),
+      _Step('updates', Icons.system_update_outlined, t(lang, 'setupUpdatesName'), t(lang, 'setupUpdatesWhat')),
+      if (canPinHomeWidget) _Step('widget', Icons.widgets_outlined, t(lang, 'homeWidget'), t(lang, 'setupWidgetWhat')),
+    ];
 
 class SetupPage extends StatefulWidget {
   const SetupPage({super.key, required this.store});
@@ -24,16 +56,13 @@ class SetupPage extends StatefulWidget {
 }
 
 class _SetupPageState extends State<SetupPage> {
-  static const _maxWidth = 560.0;
-  static const _buttonWidth = 560.0;
-
-  String step = 'language';
-  bool notify = false;
-  bool bg = false;
-  bool auto = false;
-  bool gps = false;
+  String page = 'language';
+  final Set<String> skipped = {};
+  bool fromSummary = false;
   bool busy = false;
-  String asking = '';
+  int holidays = 0;
+
+  AppStore get store => widget.store;
 
   @override
   void initState() {
@@ -51,309 +80,503 @@ class _SetupPageState extends State<SetupPage> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _askNotify(bool v) async {
-    final store = widget.store;
-    if (!v) {
-      setState(() => notify = false);
-      store.setNotifyOn(false);
-      await cancelAllReminders();
-      await syncHomeWidget(store);
-      return;
-    }
-    await requestNotifications(store);
-    if (!mounted) return;
-    if (!store.notifyOn) {
-      if (await promptIfDenied(store, context: context, kind: 'notify', allowed: notificationsAllowed)) {
-        if (!mounted) return;
-        await requestNotifications(store);
-      }
-    }
-    if (!mounted) return;
-    setState(() => notify = store.notifyOn);
-    showPermSnack(context, store.lang, 'notify', store.notifyOn);
-  }
+  List<_Step> get _picked => [for (final s in _stepsFor(store.lang)) if (!skipped.contains(s.id)) s];
 
-  Future<void> _askBg(bool v) async {
-    final store = widget.store;
-    if (!v) {
-      setState(() => bg = false);
-      await stopBackground(store);
-      return;
-    }
-    if (kIsWeb) {
-      setState(() => bg = false);
-      if (mounted) {
-        SlideSnackBar.show(context, message: t(store.lang, 'webBgBlock'), behavior: SnackBarBehavior.floating);
-      }
-      return;
-    }
-    await requestBackground(store, context: context);
-    if (!mounted) return;
-    if (!store.backgroundOn) {
-      if (await promptIfDenied(store, context: context, kind: 'background', allowed: backgroundAllowed)) {
-        if (!mounted) return;
-        await requestBackground(store, context: context);
-      }
-    }
-    if (!mounted) return;
-    setState(() => bg = store.backgroundOn);
-    showPermSnack(context, store.lang, 'background', store.backgroundOn);
-  }
+  List<String> get _path => ['language', 'choose', for (final s in _picked) s.id, 'done'];
 
-  Future<void> _askAuto(bool v) async {
-    final store = widget.store;
-    if (!v) {
-      setState(() => auto = false);
-      await stopAutoLaunch(store);
-      return;
-    }
-    if (kIsWeb) {
-      setState(() => auto = false);
-      if (mounted) {
-        SlideSnackBar.show(context, message: t(store.lang, 'webBgBlock'), behavior: SnackBarBehavior.floating);
-      }
-      return;
-    }
-    await requestAutoLaunch(store, context: context);
-    if (!mounted) return;
-    if (!store.autoLaunchOn && defaultTargetPlatform != TargetPlatform.android) {
-      if (await promptIfDenied(store, context: context, kind: 'auto', allowed: autoLaunchAllowed)) {
-        if (!mounted) return;
-        await requestAutoLaunch(store, context: context);
-      }
-    }
-    if (!mounted) return;
-    setState(() => auto = store.autoLaunchOn);
-    showPermSnack(context, store.lang, 'auto', store.autoLaunchOn);
-  }
-
-  Future<void> _askGps(bool v) async {
-    final store = widget.store;
-    if (!v) {
-      setState(() => gps = false);
-      store.setLocationOn(false);
-      return;
-    }
-    final r = await requestLocationPerm(store);
-    if (!mounted) return;
-    if (!store.locationOn) {
-      await promptIfDenied(store, context: context, kind: 'location', allowed: locationAllowed);
-    }
-    if (!mounted) return;
-    setState(() => gps = store.locationOn);
-    showGpsSnack(context, store.lang, store.locationOn ? r : GpsResult.denied);
-  }
-
-  Future<void> _continue() async {
-    if (busy) return;
-    final store = widget.store;
+  void _move(int by) {
     setState(() {
-      busy = true;
-      asking = 'askingNotify';
+      if (fromSummary) {
+        fromSummary = false;
+        page = 'done';
+        return;
+      }
+      final path = _path;
+      final next = path.indexOf(page) + by;
+      if (next >= 0 && next < path.length) page = path[next];
     });
-    final allOk = await requestAllPermissions(
-      store,
-      context: context,
-      onStep: (key) {
-        if (!mounted) return;
-        setState(() {
-          asking = key;
-          notify = store.notifyOn;
-          bg = store.backgroundOn;
-          auto = store.autoLaunchOn;
-          gps = store.locationOn;
-        });
-      },
-    );
-    if (!mounted) return;
-    setState(() {
-      notify = store.notifyOn;
-      bg = store.backgroundOn;
-      auto = store.autoLaunchOn;
-      gps = store.locationOn;
-      busy = false;
-      asking = '';
-    });
-    if (!allOk) return;
-    store.setSetupDone(true);
-    if (!mounted) return;
-    context.go('/calendar');
   }
 
-  Future<void> _skip() async {
+  void _open(String id) {
+    setState(() {
+      fromSummary = true;
+      page = id;
+    });
+  }
+
+  Future<void> _run(Future<void> Function() job) async {
     if (busy) return;
-    final store = widget.store;
     setState(() => busy = true);
-    await keepOnlyGranted(store);
-    if (!mounted) return;
-    store.setSetupDone(true);
-    context.go('/calendar');
+    try {
+      await job();
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
-  Widget _actionButton({required Widget child, required VoidCallback? onPressed, bool outlined = false}) {
-    final button = outlined
-        ? OutlinedButton(onPressed: onPressed, child: child)
-        : FilledButton(onPressed: onPressed, child: child);
-    return Align(
-      alignment: Alignment.center,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _buttonWidth),
-        child: SizedBox(width: double.infinity, child: button),
-      ),
-    );
+  Future<void> _setNotify(bool v) => _run(() async {
+        if (!v) {
+          store.setNotifyOn(false);
+          await cancelAllReminders();
+          await syncHomeWidget(store);
+          return;
+        }
+        await requestNotifications(store);
+        if (!mounted) return;
+        if (!store.notifyOn && await promptIfDenied(store, context: context, kind: 'notify', allowed: notificationsAllowed)) {
+          await requestNotifications(store);
+        }
+        if (mounted) showPermSnack(context, store.lang, 'notify', store.notifyOn);
+      });
+
+  Future<void> _setBackground(bool v) => _run(() async {
+        if (!v) {
+          await stopBackground(store);
+          return;
+        }
+        await requestBackground(store, context: context);
+        if (!mounted) return;
+        if (!store.backgroundOn && await promptIfDenied(store, context: context, kind: 'background', allowed: backgroundAllowed)) {
+          if (!mounted) return;
+          await requestBackground(store, context: context);
+        }
+        if (mounted) showPermSnack(context, store.lang, 'background', store.backgroundOn);
+      });
+
+  Future<void> _setAuto(bool v) => _run(() async {
+        if (!v) {
+          await stopAutoLaunch(store);
+          return;
+        }
+        await requestAutoLaunch(store, context: context);
+        if (!mounted) return;
+        if (!store.autoLaunchOn && !isAndroidApp && await promptIfDenied(store, context: context, kind: 'auto', allowed: autoLaunchAllowed)) {
+          if (!mounted) return;
+          await requestAutoLaunch(store, context: context);
+        }
+        if (mounted) showPermSnack(context, store.lang, 'auto', store.autoLaunchOn);
+      });
+
+  Future<void> _setLocation(bool v) => _run(() async {
+        if (!v) {
+          store.setLocationOn(false);
+          return;
+        }
+        var result = await requestLocationPerm(store);
+        if (!mounted) return;
+        if (!store.locationOn && await promptIfDenied(store, context: context, kind: 'location', allowed: locationAllowed)) {
+          result = await requestLocationPerm(store);
+        }
+        if (mounted) showGpsSnack(context, store.lang, store.locationOn ? result : GpsResult.denied);
+      });
+
+  Future<void> _setCalendar(bool v) => _run(() => togglePhoneCalendar(context, store, v));
+
+  Future<void> _addHolidays() => _run(() async {
+        if (!await ensureCalendar(context, store) || !mounted) return;
+        final added = await addHolidaysToPhone(store.lang);
+        if (!mounted) return;
+        setState(() => holidays = added);
+        SlideSnackBar.show(
+          context,
+          message: added > 0 ? '${t(store.lang, 'phoneHolidayCount')} $added' : t(store.lang, 'phoneFailed'),
+          behavior: SnackBarBehavior.floating,
+        );
+      });
+
+  Future<void> _finish() => _run(() async {
+        await keepOnlyGranted(store);
+        if (!mounted) return;
+        store.setSetupDone(true);
+        context.go('/calendar');
+      });
+
+  bool? _enabled(String id) => switch (id) {
+        'notify' => store.notifyOn,
+        'calendar' => store.phoneCalOn,
+        'background' => store.backgroundOn,
+        'auto' => store.autoLaunchOn,
+        'location' => store.locationOn || store.weatherCities.isNotEmpty,
+        'updates' => store.remindUpdates,
+        _ => null,
+      };
+
+  String _cityNames(Lang lang) => [
+        for (final id in store.weatherCities)
+          if (cityById(id) case final city?) lang == Lang.km ? city.name : city.nameEn,
+      ].join(', ');
+
+  String _themeName(Lang lang) => t(lang, store.theme == 'light' ? 'modeLight' : store.theme == 'dark' ? 'modeDark' : 'modeSystem');
+
+  String _status(_Step step, Lang lang) {
+    final on = _enabled(step.id);
+    if (on != true && skipped.contains(step.id)) return t(lang, 'setupSkipped');
+    switch (step.id) {
+      case 'location':
+        final names = _cityNames(lang);
+        if (names.isNotEmpty) return names;
+      case 'look':
+        return '${_themeName(lang)} · ${weekdaysFull(lang)[store.weekStartsOn]}';
+      case 'sound':
+        return hapticsSupported ? '${hapticsTitle(lang)}: ${hapticsModeLabel(lang, Haptics.instance.mode)}' : t(lang, 'wheelPickerSound');
+      case 'widget':
+        return t(lang, 'setupOptional');
+    }
+    return t(lang, on == true ? 'setupOn' : 'setupOff');
   }
 
-  Widget _content(BuildContext context, Lang ui) {
-    final store = widget.store;
+  Widget _switch(IconData icon, String title, bool value, ValueChanged<bool> onChanged, {String? subtitle}) => SwitchListTile(
+        secondary: Icon(icon),
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle),
+        value: value,
+        onChanged: busy ? null : onChanged,
+      );
+
+  Widget _group(List<Widget> children) => SegmentedGroup(children: children);
+
+  Widget _inset(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
+
+  Widget _heading(BuildContext context, IconData icon, String title, String? sub) {
     final theme = Theme.of(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: _maxWidth),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(t(ui, 'appName'), style: TextStyle(color: theme.colorScheme.primary, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 10),
-          if (step == 'language') ...[
-            Text(t(ui, 'languageTitle'), style: theme.textTheme.headlineSmall),
-            Text(t(ui, 'welcome')),
-            const SizedBox(height: 8),
-            LangRadios(store: store, uiLang: ui),
-            const Spacer(),
-            _actionButton(
-              onPressed: () => setState(() => step = kIsWeb ? 'install' : 'permissions'),
-              child: Text(t(ui, 'setupNext')),
+    final cs = theme.colorScheme;
+    return _inset(Column(
+      children: [
+        const SizedBox(height: 8),
+        CircleAvatar(radius: 34, backgroundColor: cs.primaryContainer, child: Icon(icon, size: 34, color: cs.onPrimaryContainer)),
+        const SizedBox(height: 14),
+        Text(title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+        if (sub != null) ...[
+          const SizedBox(height: 8),
+          Text(sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5)),
+        ],
+        const SizedBox(height: 18),
+      ],
+    ));
+  }
+
+  List<Widget> _choose(BuildContext context, Lang ui) => [
+        _heading(context, Icons.checklist, t(ui, 'setupChooseTitle'), t(ui, 'setupChooseSub')),
+        _group([
+          for (final s in _stepsFor(ui))
+            CheckboxListTile(
+              secondary: Icon(s.icon),
+              title: Text(s.name),
+              subtitle: Text(s.what),
+              value: !skipped.contains(s.id),
+              onChanged: (v) => setState(() => v == true ? skipped.remove(s.id) : skipped.add(s.id)),
             ),
-          ] else if (step == 'install') ...[
-            Text(t(ui, 'setupInstallTitle'), style: theme.textTheme.headlineSmall),
-            Text(t(ui, 'nativeAppSub')),
-            const SizedBox(height: 12),
-            Expanded(
-              child: ValueListenableBuilder<bool>(
-                valueListenable: NetStatus.online,
-                builder: (context, online, _) {
-                  return ListView(
-                    padding: EdgeInsets.zero,
-                    children: [
-                      if (kIsWeb)
-                        SegmentedGroup(
-                          padding: EdgeInsets.zero,
-                          children: [
-                            SegmentedTile(
-                              leading: const Icon(Icons.install_mobile),
-                              title: t(ui, 'exportBrowser'),
-                              subtitle: t(ui, 'exportBrowserSub'),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => openBrowserInstall(context, store: store, lang: ui),
-                            ),
-                          ],
-                        ),
-                      if (kIsWeb) const SizedBox(height: 10),
-                      PackageDownloads(lang: ui, online: online, compact: true),
-                    ],
-                  );
+        ]),
+      ];
+
+  List<Widget> _stepBody(BuildContext context, _Step step, Lang ui) => [
+        _heading(context, step.icon, step.name, step.what),
+        if (step.ifSkip != null && _enabled(step.id) != true) InfoBanner(text: '${t(ui, 'setupIfSkip')} ${step.ifSkip}'),
+        ..._controls(context, step.id, ui),
+      ];
+
+  List<Widget> _controls(BuildContext context, String id, Lang ui) {
+    switch (id) {
+      case 'install':
+        return [
+          ValueListenableBuilder<bool>(
+            valueListenable: NetStatus.online,
+            builder: (context, online, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _group([
+                  SegmentedTile(
+                    leading: const Icon(Icons.install_mobile),
+                    title: t(ui, 'exportBrowser'),
+                    subtitle: t(ui, 'exportBrowserSub'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => openBrowserInstall(context, store: store, lang: ui),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                _inset(PackageDownloads(lang: ui, online: online, compact: true)),
+              ],
+            ),
+          ),
+        ];
+      case 'notify':
+        return [
+          _group([_switch(Icons.notifications_active_outlined, t(ui, 'setupAllowNotify'), store.notifyOn, _setNotify, subtitle: t(ui, 'permNotifySub'))]),
+          const SizedBox(height: 12),
+          if (!store.notifyOn)
+            _inset(Text(t(ui, 'setupNotifyPick'), textAlign: TextAlign.center))
+          else
+            _group([
+              _switch(Icons.wb_sunny_outlined, t(ui, 'remindDaily'), store.notifyDaily, store.setNotifyDaily, subtitle: t(ui, 'remindDailySub')),
+              _switch(Icons.flag_outlined, t(ui, 'remindPublic'), store.notifyPublic, store.setNotifyPublic, subtitle: t(ui, 'remindPublicSub')),
+              _switch(Icons.event_outlined, t(ui, 'remindOthers'), store.notifyOthers, store.setNotifyOthers, subtitle: t(ui, 'remindOthersSub')),
+              _switch(Icons.brightness_2_outlined, t(ui, 'remindSil'), store.notifySil, store.setNotifySil, subtitle: t(ui, 'remindSilSub')),
+              _switch(Icons.task_alt, t(ui, 'remindTasks'), store.notifyTasks, store.setNotifyTasks, subtitle: t(ui, 'remindTasksSub')),
+              _switch(Icons.event_available_outlined, t(ui, 'remindTomorrow'), store.notifyTomorrow, store.setNotifyTomorrow, subtitle: t(ui, 'remindTomorrowSub')),
+            ]),
+        ];
+      case 'calendar':
+        return [
+          _group([
+            _switch(Icons.visibility_outlined, t(ui, 'phoneShow'), store.phoneCalOn, _setCalendar, subtitle: t(ui, 'phoneShowSub')),
+            if (store.phoneCalOn) _switch(Icons.widgets_outlined, t(ui, 'phoneInWidget'), store.phoneInWidget, (v) => store.setPhonePrefs(inWidget: v)),
+            if (store.phoneCalOn)
+              _switch(Icons.wb_sunny_outlined, t(ui, 'phoneInReminder'), store.phoneInReminder, (v) => store.setPhonePrefs(inReminder: v), subtitle: t(ui, 'phoneInReminderSub')),
+          ]),
+          const SizedBox(height: 12),
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : _addHolidays,
+              icon: Icon(holidays > 0 ? Icons.check : Icons.event_available_outlined),
+              label: Text(t(ui, 'phoneHolidayAdd')),
+            ),
+          ),
+          const SizedBox(height: 6),
+          _inset(Text(t(ui, 'phoneHolidayAddSub'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall)),
+        ];
+      case 'background':
+        return [
+          _group([_switch(Icons.sync, t(ui, 'setupAllowBackground'), store.backgroundOn, _setBackground, subtitle: t(ui, 'permBackgroundSub'))]),
+        ];
+      case 'auto':
+        return [
+          _group([_switch(Icons.rocket_launch_outlined, t(ui, 'setupAllowAutoLaunch'), store.autoLaunchOn, _setAuto, subtitle: t(ui, 'autoLaunchSub'))]),
+        ];
+      case 'location':
+        final names = _cityNames(ui);
+        return [
+          _group([_switch(Icons.my_location, t(ui, 'setupAllowGps'), store.locationOn, _setLocation, subtitle: t(ui, 'permLocationSub'))]),
+          const SizedBox(height: 12),
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : () => showAddCitySheet(context, store: store, onAdded: () {}),
+              icon: const Icon(Icons.location_city),
+              label: Text(t(ui, 'setupPickCity')),
+            ),
+          ),
+          if (names.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _inset(Text('${t(ui, 'setupCities')} $names', textAlign: TextAlign.center)),
+          ],
+        ];
+      case 'look':
+        final days = weekdaysFull(ui);
+        return [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 'light', label: Text(t(ui, 'modeLight'))),
+                ButtonSegment(value: 'dark', label: Text(t(ui, 'modeDark'))),
+                ButtonSegment(value: 'system', label: Text(t(ui, 'modeSystem'))),
+              ],
+              selected: {store.theme},
+              onSelectionChanged: (s) => store.setTheme(s.first),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _group([_switch(Icons.wallpaper, t(ui, 'dynamicColor'), store.dynamicColor, store.setDynamicColor, subtitle: t(ui, 'dynamicColorSub'))]),
+          const SizedBox(height: 12),
+          IgnorePointer(
+            ignoring: store.dynamicColor,
+            child: Opacity(opacity: store.dynamicColor ? 0.38 : 1, child: SchemeChipScroller(store: store)),
+          ),
+          const SizedBox(height: 18),
+          Text(t(ui, 'weekStartsOn'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: [for (final d in const [6, 0, 1]) ButtonSegment(value: d, label: Text(days[d]))],
+              selected: {store.weekStartsOn},
+              onSelectionChanged: (s) => store.setWeekStartsOn(s.first),
+            ),
+          ),
+        ];
+      case 'sound':
+        return [
+          _group([
+            FutureBuilder<String>(
+              future: wheelSoundLabel(store),
+              builder: (context, snapshot) => SegmentedTile(
+                leading: const Icon(Icons.music_note_outlined),
+                title: t(ui, 'wheelPickerSound'),
+                subtitle: snapshot.data ?? '',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showWheelSoundDialog(context, store),
+              ),
+            ),
+            if (hapticsSupported)
+              SegmentedTile(
+                leading: const Icon(Icons.vibration),
+                title: hapticsTitle(ui),
+                subtitle: hapticsModeLabel(ui, Haptics.instance.mode),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await showHapticsDialog(context, store);
+                  if (mounted) setState(() {});
                 },
               ),
+          ]),
+        ];
+      case 'updates':
+        return [
+          _group([_switch(Icons.system_update_outlined, t(ui, 'remindUpdates'), store.remindUpdates, store.setRemindUpdates, subtitle: t(ui, 'remindUpdatesSub'))]),
+        ];
+      case 'widget':
+        return [
+          Center(
+            child: FilledButton.tonalIcon(
+              onPressed: busy ? null : () => pickHomeWidget(context, store),
+              icon: const Icon(Icons.add_to_home_screen),
+              label: Text(t(ui, 'setupWidgetAdd')),
             ),
-            const SizedBox(height: 10),
-            _actionButton(
-              onPressed: () => setState(() => step = 'permissions'),
-              child: Text(t(ui, 'setupNext')),
+          ),
+        ];
+    }
+    return const [];
+  }
+
+  List<Widget> _done(BuildContext context, Lang ui) {
+    final cs = Theme.of(context).colorScheme;
+    return [
+      _heading(context, Icons.check, t(ui, 'setupDoneTitle'), t(ui, 'setupDoneSub')),
+      _group([
+        SegmentedTile(
+          leading: const Icon(Icons.translate),
+          title: t(ui, 'language'),
+          subtitle: store.langPref == 'auto' ? t(ui, 'langAuto') : (store.langPref == 'km' ? 'ខ្មែរ' : 'English'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _open('language'),
+        ),
+        for (final s in _stepsFor(ui))
+          if (s.id != 'install')
+            SegmentedTile(
+              leading: Icon(s.icon),
+              title: s.name,
+              subtitle: _status(s, ui),
+              trailing: switch (_enabled(s.id)) {
+                true => Icon(Icons.check_circle, color: cs.primary),
+                false => Icon(Icons.remove_circle_outline, color: cs.outline),
+                null => const Icon(Icons.chevron_right),
+              },
+              onTap: () => _open(s.id),
             ),
-            const SizedBox(height: 6),
-            _actionButton(
-              onPressed: () => setState(() => step = 'permissions'),
-              outlined: true,
-              child: Text(t(ui, 'setupSkip')),
-            ),
-          ] else ...[
-            Text(t(ui, 'setupPermTitle'), style: theme.textTheme.headlineSmall),
-            Text(t(ui, 'setupPermSub')),
-            const SizedBox(height: 4),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    secondary: const Icon(Icons.notifications_outlined),
-                    title: Text(t(ui, 'setupAllowNotify')),
-                    subtitle: Text(t(ui, 'permNotifySub')),
-                    value: notify,
-                    onChanged: busy ? null : _askNotify,
-                  ),
-                  SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    secondary: const Icon(Icons.sync),
-                    title: Text(t(ui, 'setupAllowBackground')),
-                    subtitle: Text(t(ui, 'permBackgroundSub')),
-                    value: bg,
-                    onChanged: busy ? null : _askBg,
-                  ),
-                  SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    secondary: const Icon(Icons.rocket_launch_outlined),
-                    title: Text(t(ui, 'setupAllowAutoLaunch')),
-                    subtitle: Text(t(ui, 'autoLaunchSub')),
-                    value: auto,
-                    onChanged: busy ? null : _askAuto,
-                  ),
-                  SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    secondary: const Icon(Icons.location_on_outlined),
-                    title: Text(t(ui, 'setupAllowGps')),
-                    subtitle: Text(t(ui, 'permLocationSub')),
-                    value: gps,
-                    onChanged: busy ? null : _askGps,
-                  ),
-                  CheckboxListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    controlAffinity: ListTileControlAffinity.trailing,
-                    secondary: const Icon(Icons.system_update_outlined),
-                    title: Text(t(ui, 'remindUpdates')),
-                    subtitle: Text(t(ui, 'remindUpdatesSub')),
-                    value: store.remindUpdates,
-                    onChanged: busy ? null : (v) => store.setRemindUpdates(v ?? true),
-                  ),
-                ],
-              ),
-            ),
-            if (busy) ...[
-              const LinearProgressIndicator(minHeight: 3),
-              const SizedBox(height: 8),
-              Text(t(ui, asking.isEmpty ? 'loading' : asking), textAlign: TextAlign.center),
-              const SizedBox(height: 8),
-            ],
-            _actionButton(
-              onPressed: busy ? null : _continue,
-              child: Text(t(ui, 'setupContinue')),
-            ),
-            const SizedBox(height: 6),
-            _actionButton(
-              onPressed: busy ? null : _skip,
-              outlined: true,
-              child: Text(t(ui, 'setupSkip')),
-            ),
+      ]),
+    ];
+  }
+
+  Widget _progress(BuildContext context, Lang ui) {
+    final cs = Theme.of(context).colorScheme;
+    final picked = _picked;
+    final at = picked.indexWhere((s) => s.id == page);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(t(ui, 'appName'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700))),
+            if (at >= 0 && !fromSummary) Text('${t(ui, 'setupStep')} ${at + 1} / ${picked.length}', style: TextStyle(color: cs.onSurfaceVariant)),
           ],
-        ],
-      ),
+        ),
+        const SizedBox(height: 10),
+        if (at >= 0 && !fromSummary)
+          Row(
+            children: [
+              for (var i = 0; i < picked.length; i++)
+                Expanded(
+                  child: Container(
+                    height: 4,
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    decoration: BoxDecoration(color: i <= at ? cs.primary : cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _footer(Lang ui) {
+    if (page == 'language' || fromSummary) {
+      return FilledButton(onPressed: busy ? null : () => _move(1), child: Text(t(ui, fromSummary ? 'ok' : 'setupNext')));
+    }
+    final String label;
+    if (page == 'choose') {
+      label = t(ui, 'setupStart');
+    } else if (page == 'done') {
+      label = t(ui, 'setupFinish');
+    } else {
+      label = t(ui, page != 'updates' && _enabled(page) == false ? 'setupSkipStep' : 'setupNext');
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (page == 'choose') TextButton(onPressed: busy ? null : _finish, child: Text(t(ui, 'setupSkipAll'))),
+        Row(
+          children: [
+            Expanded(child: OutlinedButton(onPressed: busy ? null : () => _move(-1), child: Text(t(ui, 'setupBack')))),
+            const SizedBox(width: 10),
+            Expanded(child: FilledButton(onPressed: busy ? null : () => page == 'done' ? _finish() : _move(1), child: Text(label))),
+          ],
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final ui = widget.store.lang;
-    return Scaffold(
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
+    final ui = store.lang;
+    final List<Widget> body;
+    if (page == 'language') {
+      body = [
+        _heading(context, Icons.translate, t(ui, 'languageTitle'), t(ui, 'welcome')),
+        LangRadios(store: store, uiLang: ui),
+      ];
+    } else if (page == 'choose') {
+      body = _choose(context, ui);
+    } else if (page == 'done') {
+      body = _done(context, ui);
+    } else {
+      final step = _stepsFor(ui).where((s) => s.id == page).firstOrNull;
+      body = step == null ? const [] : _stepBody(context, step, ui);
+    }
+    return PopScope(
+      canPop: page == 'language' && !fromSummary,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !busy) _move(-1);
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: listMaxWidth + 48),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-                child: Center(child: _content(context, ui)),
+                padding: const EdgeInsets.fromLTRB(8, 16, 8, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _inset(_progress(context, ui)),
+                    Expanded(
+                      child: ListView(
+                        key: ValueKey(page),
+                        padding: const EdgeInsets.only(top: 8, bottom: 16),
+                        children: body,
+                      ),
+                    ),
+                    if (busy)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 10),
+                        child: Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))),
+                      ),
+                    _inset(_footer(ui)),
+                  ],
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
