@@ -46,17 +46,33 @@ List<_Step> _stepsFor(Lang lang) => [
     ];
 
 class SetupPage extends StatefulWidget {
-  const SetupPage({super.key, required this.store});
+  const SetupPage({super.key, required this.store, this.stage = 0});
   final AppStore store;
+  final int stage;
 
   @override
   State<SetupPage> createState() => _SetupPageState();
 }
 
 class _SetupPageState extends State<SetupPage> {
-  String page = 'language';
   int direction = 1;
-  bool fromSummary = false;
+  int? _openedStage;
+
+  int get stage => widget.stage;
+
+  String get page {
+    final path = _path;
+    final i = stage < 0 ? 0 : (stage > path.length - 1 ? path.length - 1 : stage);
+    return path[i];
+  }
+
+  bool get fromSummary => _openedStage != null && stage == _openedStage;
+
+  @override
+  void didUpdateWidget(covariant SetupPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.stage != oldWidget.stage) direction = widget.stage >= oldWidget.stage ? 1 : -1;
+  }
   bool busy = false;
   bool finished = false;
   int holidays = 0;
@@ -81,29 +97,26 @@ class _SetupPageState extends State<SetupPage> {
 
   List<String> get _path => ['language', for (final s in _stepsFor(store.lang)) s.id, 'done'];
 
+  void _go(int to) {
+    final last = _path.length - 1;
+    final target = to < 0 ? 0 : (to > last ? last : to);
+    if (target == stage) return;
+    context.go('/get-started?stage=$target');
+  }
+
   void _move(int by) {
-    setState(() {
-      if (fromSummary) {
-        fromSummary = false;
-        direction = 1;
-        page = 'done';
-        return;
-      }
-      final path = _path;
-      final next = path.indexOf(page) + by;
-      if (next >= 0 && next < path.length) {
-        direction = by;
-        page = path[next];
-      }
-    });
+    if (fromSummary) {
+      _go(_path.length - 1);
+      return;
+    }
+    _go(stage + by);
   }
 
   void _open(String id) {
-    setState(() {
-      fromSummary = true;
-      direction = -1;
-      page = id;
-    });
+    final index = _path.indexOf(id);
+    if (index < 0) return;
+    _openedStage = index;
+    _go(index);
   }
 
   Future<void> _run(Future<void> Function() job) async {

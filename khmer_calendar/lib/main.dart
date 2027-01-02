@@ -171,7 +171,13 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
             builder: (_, _) => SplashPage(store: widget.store)),
         GoRoute(
             path: '/get-started',
-            builder: (_, _) => SetupPage(store: widget.store)),
+            pageBuilder: (_, state) => MaterialPage(
+                  key: const ValueKey('get-started'),
+                  child: SetupPage(
+                    store: widget.store,
+                    stage: int.tryParse(state.uri.queryParameters['stage'] ?? '') ?? 0,
+                  ),
+                )),
         ShellRoute(
           builder: (ctx, state, child) =>
               AppShell(store: widget.store, child: child),

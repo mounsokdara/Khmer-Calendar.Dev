@@ -184,16 +184,19 @@ class _ClearPageState extends State<ClearPage> {
   Future<void> _clearAll(Lang lang) async {
     if (!await _ask(lang, 'confirmClearAll') || !mounted) return;
     setState(() => _busy = true);
+    // Clean up while the progress dialog is open, and close it before the store
+    // reset. The reset redirects to setup, and a route change under an open
+    // dialog removed the wrong route, which left a blank screen.
     await _withProgress(lang, 'clearing', () async {
       await cancelAllReminders();
       await _wipeNativeData();
       await autostart.disableDesktopAutostart();
-      _store.resetAppData();
       await clearAppCache();
       await clearAllStoredPrefs();
-      await _store.persist();
-      await Haptics.instance.init();
     });
+    _store.resetAppData();
+    await _store.persist();
+    await Haptics.instance.init();
     await _finish(lang);
   }
 
