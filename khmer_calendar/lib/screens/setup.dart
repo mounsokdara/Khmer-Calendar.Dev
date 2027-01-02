@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show BoxHeightStyle;
 
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
@@ -796,7 +797,6 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
   static const double _openAt = 0.46;
   static const int _totalMs = _moveMs + _holdMs + _openMs;
   static const int _holdMs = 2700;
-  static const int _flipMs = 500;
   static const int _moveMs = 552;
   static const int _openMs = 900;
   /// The calendar is built while nothing moves, so its first frame cannot stutter the animation.
@@ -819,19 +819,6 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
     if (ms < _moveMs) return _openAt * ms / _moveMs;
     if (ms < _moveMs + _holdMs) return _openAt;
     return _openAt + (1 - _openAt) * (ms - _moveMs - _holdMs) / _openMs;
-  }
-
-  /// Turns [from] away around its horizontal axis and turns [to] in.
-  Widget _flip(int startMs, Widget from, Widget to) {
-    final p = Curves.easeInOutCubic.transform(Interval(startMs / _totalMs, (startMs + _flipMs) / _totalMs).transform(_controller.value));
-    final second = p >= 0.5;
-    return Transform(
-      alignment: Alignment.center,
-      transform: Matrix4.identity()
-        ..setEntry(3, 2, 0.002)
-        ..rotateX((second ? p - 1 : p) * math.pi),
-      child: Center(heightFactor: 1, child: second ? to : from),
-    );
   }
 
   Rect _iconRect(Size size) {
@@ -889,6 +876,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
               final center = Offset.lerp(from.center, to, fly)! + Offset(0, 120 * open);
               final width = math.max(from.width + 2, math.min(size.width - 32, 420.0));
               return Positioned(
+                key: ValueKey(below),
                 left: center.dx - width / 2,
                 top: center.dy - from.height / 2,
                 width: width,
@@ -911,19 +899,25 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
                 flying(
                   widget.titleFrom,
                   56,
-                  _flip(
-                    200,
-                    SizedBox(width: widget.titleFrom.width + 2, child: Text(widget.oldTitle, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center)),
-                    Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+                  _FlipLetters(
+                    animation: _controller,
+                    totalMs: _totalMs,
+                    from: widget.oldTitle,
+                    to: widget.title,
+                    fromWidth: widget.titleFrom.width + 2,
+                    style: DefaultTextStyle.of(context).style.merge(theme.textTheme.headlineSmall),
                   ),
                 ),
                 flying(
                   widget.subFrom,
                   100,
-                  _flip(
-                    900,
-                    SizedBox(width: widget.subFrom.width + 2, child: Text(widget.oldSub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5))),
-                    Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5)),
+                  _FlipLetters(
+                    animation: _controller,
+                    totalMs: _totalMs,
+                    from: widget.oldSub,
+                    to: widget.sub,
+                    fromWidth: widget.subFrom.width + 2,
+                    style: DefaultTextStyle.of(context).style.merge(TextStyle(color: cs.onSurfaceVariant, height: 1.5)),
                   ),
                 ),
                 if (iconShown > 0)
@@ -965,4 +959,117 @@ class _CoverPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CoverPainter old) => old.window != window || old.radius != radius || old.color != color || old.hole != hole;
+}
+
+/// Flips [from] into [to] one letter after another.
+class _FlipLetters extends StatefulWidget {
+  const _FlipLetters({required this.animation, required this.totalMs, required this.from, required this.to, required this.fromWidth, required this.style});
+  final Animation<double> animation;
+  final int totalMs;
+  final String from;
+  final String to;
+  final double fromWidth;
+  final TextStyle style;
+
+  @override
+  State<_FlipLetters> createState() => _FlipLettersState();
+}
+
+class _FlipLettersState extends State<_FlipLetters> {
+  // A Khmer letter keeps its subscripts and vowels, so it still shapes correctly.
+  static final _letter = RegExp(r'[\u1780-\u17B3](?:\u17D2[\u1780-\u17B3]|[\u17B4-\u17D1\u17D3\u17DD])*|.', unicode: true, dotAll: true);
+  List<(TextPainter, Offset)>? _from;
+  List<(TextPainter, Offset)>? _to;
+  double _width = 0;
+  double _height = 0;
+
+  /// Lays each letter out once, at its place in the whole paragraph.
+  List<(TextPainter, Offset)> _layout(String text, double wrap, TextScaler scaler) {
+    final whole = TextPainter(text: TextSpan(text: text, style: widget.style), textAlign: TextAlign.center, textDirection: TextDirection.ltr, textScaler: scaler)
+      ..layout(minWidth: wrap, maxWidth: wrap);
+    final letters = <(TextPainter, Offset)>[];
+    for (final match in _letter.allMatches(text)) {
+      final boxes = whole.getBoxesForSelection(TextSelection(baseOffset: match.start, extentOffset: match.end), boxHeightStyle: BoxHeightStyle.max);
+      if (boxes.isEmpty || match[0]!.trim().isEmpty) continue;
+      final painter = TextPainter(text: TextSpan(text: match[0], style: widget.style), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
+      letters.add((painter, Offset((_width - wrap) / 2 + boxes.first.left, boxes.first.top)));
+    }
+    _height = math.max(_height, whole.height);
+    whole.dispose();
+    return letters;
+  }
+
+  void _clear() {
+    for (final (painter, _) in [...?_from, ...?_to]) {
+      painter.dispose();
+    }
+    _from = null;
+    _to = null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _clear();
+  }
+
+  @override
+  void dispose() {
+    _clear();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (_from == null || _width != box.maxWidth) {
+          _clear();
+          _width = box.maxWidth;
+          _height = 0;
+          final scaler = MediaQuery.textScalerOf(context);
+          _from = _layout(widget.from, math.min(widget.fromWidth, _width), scaler);
+          _to = _layout(widget.to, _width, scaler);
+        }
+        return RepaintBoundary(
+          child: CustomPaint(size: Size(_width, _height), painter: _FlipPainter(widget.animation, widget.totalMs, _from!, _to!)),
+        );
+      });
+}
+
+class _FlipPainter extends CustomPainter {
+  _FlipPainter(this.animation, this.totalMs, this.from, this.to) : super(repaint: animation);
+  final Animation<double> animation;
+  final int totalMs;
+  final List<(TextPainter, Offset)> from;
+  final List<(TextPainter, Offset)> to;
+
+  static const _startMs = 200;
+  static const _spanMs = 1100;
+  static const _letterMs = 360;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ms = animation.value * totalMs;
+    final count = math.max(from.length, to.length);
+    final step = count > 1 ? (_spanMs - _letterMs) / (count - 1) : 0.0;
+    void letters(List<(TextPainter, Offset)> list, bool entering) {
+      for (var i = 0; i < list.length; i++) {
+        final p = Curves.easeInOut.transform(((ms - _startMs - i * step) / _letterMs).clamp(0.0, 1.0));
+        if ((p >= 0.5) != entering) continue;
+        final (painter, at) = list[i];
+        final middle = at.dy + painter.height / 2;
+        canvas.save();
+        canvas.translate(0, middle);
+        canvas.scale(1, math.cos(p * math.pi).abs());
+        canvas.translate(0, -middle);
+        painter.paint(canvas, at);
+        canvas.restore();
+      }
+    }
+
+    letters(from, false);
+    letters(to, true);
+  }
+
+  @override
+  bool shouldRepaint(_FlipPainter old) => old.from != from || old.to != to;
 }
