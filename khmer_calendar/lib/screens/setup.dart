@@ -18,29 +18,27 @@ import '../widgets/overlay_page.dart';
 import '../widgets/package_downloads.dart';
 import '../widgets/scheme_chips.dart';
 import '../widgets/segmented_list.dart';
-import '../widgets/sheet_kit.dart' show InfoBanner;
 import 'more.dart';
 import 'more/phone_calendar_page.dart';
 import 'weather/add_city_sheet.dart';
 
 class _Step {
-  const _Step(this.id, this.icon, this.name, this.what, {this.ifSkip});
+  const _Step(this.id, this.icon, this.name, this.what);
   final String id;
   final IconData icon;
   final String name;
   final String what;
-  final String? ifSkip;
 }
 
 List<_Step> _stepsFor(Lang lang) => [
       if (kIsWeb) _Step('install', Icons.install_mobile, t(lang, 'setupInstallTitle'), t(lang, 'nativeAppSub')),
-      _Step('notify', Icons.notifications_outlined, t(lang, 'setupNotifyName'), t(lang, 'setupNotifyWhat'), ifSkip: t(lang, 'setupNotifyIfSkip')),
+      _Step('notify', Icons.notifications_outlined, t(lang, 'setupNotifyName'), t(lang, 'setupNotifyWhat')),
       if (phoneCalendarSupported)
-        _Step('calendar', Icons.calendar_month_outlined, t(lang, 'phoneCalTitle'), t(lang, 'setupCalendarWhat'), ifSkip: t(lang, 'setupCalendarIfSkip')),
-      if (!kIsWeb) _Step('background', Icons.sync, t(lang, 'setupBackgroundName'), t(lang, 'setupBackgroundWhat'), ifSkip: t(lang, 'setupBackgroundIfSkip')),
+        _Step('calendar', Icons.calendar_month_outlined, t(lang, 'phoneCalTitle'), t(lang, 'setupCalendarWhat')),
+      if (!kIsWeb) _Step('background', Icons.sync, t(lang, 'setupBackgroundName'), t(lang, 'setupBackgroundWhat')),
       if (!kIsWeb && defaultTargetPlatform != TargetPlatform.iOS)
-        _Step('auto', Icons.rocket_launch_outlined, t(lang, 'setupAutoName'), t(lang, isAndroidApp ? 'setupAutoWhat' : 'setupAutoWhatDesktop'), ifSkip: t(lang, 'setupAutoIfSkip')),
-      _Step('location', Icons.location_on_outlined, t(lang, 'setupLocationName'), t(lang, 'setupLocationWhat'), ifSkip: t(lang, 'setupLocationIfSkip')),
+        _Step('auto', Icons.rocket_launch_outlined, t(lang, 'setupAutoName'), t(lang, isAndroidApp ? 'setupAutoWhat' : 'setupAutoWhatDesktop')),
+      _Step('location', Icons.location_on_outlined, t(lang, 'setupLocationName'), t(lang, 'setupLocationWhat')),
       _Step('look', Icons.palette_outlined, t(lang, 'setupLookName'), t(lang, 'setupLookWhat')),
       _Step('sound', Icons.volume_up_outlined, soundsAndVibrationTitle(lang), soundsAndVibrationSub(lang)),
       _Step('updates', Icons.system_update_outlined, t(lang, 'setupUpdatesName'), t(lang, 'setupUpdatesWhat')),
@@ -60,6 +58,7 @@ class _SetupPageState extends State<SetupPage> {
   int direction = 1;
   bool fromSummary = false;
   bool busy = false;
+  bool finished = false;
   int holidays = 0;
 
   AppStore get store => widget.store;
@@ -190,6 +189,11 @@ class _SetupPageState extends State<SetupPage> {
   Future<void> _finish() => _run(() async {
         await keepOnlyGranted(store);
         if (!mounted) return;
+        if (!MediaQuery.disableAnimationsOf(context)) {
+          setState(() => finished = true);
+          await Future<void>.delayed(const Duration(milliseconds: 1500));
+          if (!mounted) return;
+        }
         store.setSetupDone(true);
         context.go('/calendar');
       });
@@ -265,7 +269,6 @@ class _SetupPageState extends State<SetupPage> {
 
   List<Widget> _stepBody(BuildContext context, _Step step, Lang ui) => [
         _heading(context, step.icon, step.name, step.what),
-        if (step.ifSkip != null && _enabled(step.id) != true) InfoBanner(text: '${t(ui, 'setupIfSkip')} ${step.ifSkip}'),
         ..._controls(context, step.id, ui),
       ];
 
@@ -297,17 +300,20 @@ class _SetupPageState extends State<SetupPage> {
         return [
           _group([_switch(Icons.notifications_active_outlined, t(ui, 'setupAllowNotify'), store.notifyOn, _setNotify, subtitle: t(ui, 'permNotifySub'))]),
           const SizedBox(height: 12),
-          if (!store.notifyOn)
-            _inset(Text(t(ui, 'setupNotifyPick'), textAlign: TextAlign.center))
-          else
-            _group([
-              _switch(Icons.wb_sunny_outlined, t(ui, 'remindDaily'), store.notifyDaily, store.setNotifyDaily, subtitle: t(ui, 'remindDailySub')),
-              _switch(Icons.flag_outlined, t(ui, 'remindPublic'), store.notifyPublic, store.setNotifyPublic, subtitle: t(ui, 'remindPublicSub')),
-              _switch(Icons.event_outlined, t(ui, 'remindOthers'), store.notifyOthers, store.setNotifyOthers, subtitle: t(ui, 'remindOthersSub')),
-              _switch(Icons.brightness_2_outlined, t(ui, 'remindSil'), store.notifySil, store.setNotifySil, subtitle: t(ui, 'remindSilSub')),
-              _switch(Icons.task_alt, t(ui, 'remindTasks'), store.notifyTasks, store.setNotifyTasks, subtitle: t(ui, 'remindTasksSub')),
-              _switch(Icons.event_available_outlined, t(ui, 'remindTomorrow'), store.notifyTomorrow, store.setNotifyTomorrow, subtitle: t(ui, 'remindTomorrowSub')),
-            ]),
+          Opacity(
+            opacity: store.notifyOn ? 1 : 0.38,
+            child: IgnorePointer(
+              ignoring: !store.notifyOn,
+              child: _group([
+                _switch(Icons.wb_sunny_outlined, t(ui, 'remindDaily'), store.notifyDaily, store.setNotifyDaily, subtitle: t(ui, 'remindDailySub')),
+                _switch(Icons.flag_outlined, t(ui, 'remindPublic'), store.notifyPublic, store.setNotifyPublic, subtitle: t(ui, 'remindPublicSub')),
+                _switch(Icons.event_outlined, t(ui, 'remindOthers'), store.notifyOthers, store.setNotifyOthers, subtitle: t(ui, 'remindOthersSub')),
+                _switch(Icons.brightness_2_outlined, t(ui, 'remindSil'), store.notifySil, store.setNotifySil, subtitle: t(ui, 'remindSilSub')),
+                _switch(Icons.task_alt, t(ui, 'remindTasks'), store.notifyTasks, store.setNotifyTasks, subtitle: t(ui, 'remindTasksSub')),
+                _switch(Icons.event_available_outlined, t(ui, 'remindTomorrow'), store.notifyTomorrow, store.setNotifyTomorrow, subtitle: t(ui, 'remindTomorrowSub')),
+              ]),
+            ),
+          ),
         ];
       case 'calendar':
         return [
@@ -340,20 +346,16 @@ class _SetupPageState extends State<SetupPage> {
       case 'location':
         final names = _cityNames(ui);
         return [
-          _group([_switch(Icons.my_location, t(ui, 'setupAllowGps'), store.locationOn, _setLocation, subtitle: t(ui, 'permLocationSub'))]),
-          const SizedBox(height: 12),
-          Center(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(shape: const RoundedRectangleBorder()),
-              onPressed: busy ? null : () => showAddCitySheet(context, store: store, onAdded: () {}),
-              icon: const Icon(Icons.location_city),
-              label: Text(t(ui, 'setupPickCity')),
+          _group([
+            _switch(Icons.my_location, t(ui, 'setupAllowGps'), store.locationOn, _setLocation, subtitle: t(ui, 'permLocationSub')),
+            SegmentedTile(
+              leading: const Icon(Icons.location_city),
+              title: t(ui, 'setupPickCity'),
+              subtitle: names.isEmpty ? null : names,
+              trailing: const Icon(Icons.add_circle_outline),
+              onTap: busy ? null : () => showAddCitySheet(context, store: store, onAdded: () {}),
             ),
-          ),
-          if (names.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            _inset(Text('${t(ui, 'setupCities')} $names', textAlign: TextAlign.center)),
-          ],
+          ]),
         ];
       case 'look':
         final days = weekdaysFull(ui);
@@ -538,6 +540,7 @@ class _SetupPageState extends State<SetupPage> {
   @override
   Widget build(BuildContext context) {
     final ui = store.lang;
+    if (finished) return _FinishBurst(title: t(ui, 'setupDoneTitle'), sub: t(ui, 'setupDoneSub'));
     final List<Widget> body;
     if (page == 'language') {
       body = [
@@ -628,6 +631,57 @@ class _Rise extends StatelessWidget {
       builder: (context, shown, child) => Opacity(
         opacity: shown,
         child: Transform.translate(offset: Offset(0, 20 * (1 - shown)), child: child),
+      ),
+    );
+  }
+}
+
+class _FinishBurst extends StatelessWidget {
+  const _FinishBurst({required this.title, required this.sub});
+  final String title;
+  final String sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Scaffold(
+      body: Center(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 1000),
+          curve: Curves.easeOut,
+          builder: (context, v, _) {
+            final text = Curves.easeOutCubic.transform(((v - 0.45) / 0.55).clamp(0.0, 1.0));
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Transform.scale(
+                  scale: Curves.elasticOut.transform(v),
+                  child: CircleAvatar(
+                    radius: 44,
+                    backgroundColor: cs.primary,
+                    child: Icon(Icons.check, size: 48, color: cs.onPrimary),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Opacity(
+                  opacity: text,
+                  child: Transform.translate(
+                    offset: Offset(0, 12 * (1 - text)),
+                    child: Column(
+                      children: [
+                        Text(title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+                        const SizedBox(height: 8),
+                        Text(sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
