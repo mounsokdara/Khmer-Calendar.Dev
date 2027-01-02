@@ -355,7 +355,17 @@ class _SetupPageState extends State<SetupPage> {
                   trailing: IconButton(
                     tooltip: t(ui, 'delete'),
                     icon: const Icon(Icons.close),
-                    onPressed: busy ? null : () => store.removeWeatherCity(id),
+                    onPressed: busy
+                        ? null
+                        : () {
+                            final name = ui == Lang.km ? city.name : city.nameEn;
+                            store.removeWeatherCity(id);
+                            SlideSnackBar.show(
+                              context,
+                              message: t(ui, 'cityRemoved').replaceAll('{name}', name),
+                              behavior: SnackBarBehavior.fixed,
+                            );
+                          },
                   ),
                 ),
             SegmentedTile(
