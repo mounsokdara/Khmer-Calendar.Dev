@@ -436,27 +436,31 @@ class _SetupPageState extends State<SetupPage> {
             store.phoneCalOn,
             Padding(
               padding: const EdgeInsets.only(top: 7),
-              child: _group([
-                _switch(Icons.widgets_outlined, t(ui, 'phoneInWidget'), store.phoneInWidget, (v) => store.setPhonePrefs(inWidget: v)),
-                _switch(Icons.wb_sunny_outlined, t(ui, 'phoneInReminder'), store.phoneInReminder, (v) => store.setPhonePrefs(inReminder: v), subtitle: t(ui, 'phoneInReminderSub')),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _inset(
-            FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              onPressed: busy ? null : _addHolidays,
-              icon: AnimatedSwitcher(
-                duration: _turn(context),
-                transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
-                child: Icon(holidays > 0 ? Icons.check : Icons.event_available_outlined, key: ValueKey(holidays > 0)),
+              child: Column(
+                children: [
+                  _group([
+                    _switch(Icons.widgets_outlined, t(ui, 'phoneInWidget'), store.phoneInWidget, (v) => store.setPhonePrefs(inWidget: v)),
+                    _switch(Icons.wb_sunny_outlined, t(ui, 'phoneInReminder'), store.phoneInReminder, (v) => store.setPhonePrefs(inReminder: v), subtitle: t(ui, 'phoneInReminderSub')),
+                  ]),
+                  const SizedBox(height: 12),
+                  _inset(
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                      onPressed: busy ? null : _addHolidays,
+                      icon: AnimatedSwitcher(
+                        duration: _turn(context),
+                        transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                        child: Icon(holidays > 0 ? Icons.check : Icons.event_available_outlined, key: ValueKey(holidays > 0)),
+                      ),
+                      label: Text(t(ui, 'phoneHolidayAdd')),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  _inset(Text(t(ui, 'phoneHolidayAddSub'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall)),
+                ],
               ),
-              label: Text(t(ui, 'phoneHolidayAdd')),
             ),
           ),
-          const SizedBox(height: 6),
-          _inset(Text(t(ui, 'phoneHolidayAddSub'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall)),
         ];
       case 'background':
         return [
