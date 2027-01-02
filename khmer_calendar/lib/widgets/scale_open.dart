@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -389,6 +390,19 @@ class _ScaleOpenRoute extends PageRouteBuilder<void> {
   Widget buildModalBarrier() => const SizedBox.shrink();
 }
 
+/// Lets flows like Setup finish hand straight off to the shared [ScaleOpenBoot]
+/// parallel open animation instead of hard-coding a separate splash transition.
+class ScaleOpenBootScope extends InheritedWidget {
+  const ScaleOpenBootScope({super.key, required this.play, required super.child});
+  final void Function({Duration fadeIn, Duration hold}) play;
+
+  static ScaleOpenBootScope? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ScaleOpenBootScope>();
+
+  @override
+  bool updateShouldNotify(ScaleOpenBootScope old) => play != old.play;
+}
+
 /// Keeps [cover] up until [ready], then grows [icon] from the spot [cover] marks
 /// with the key into [child]. The cover hides its own icon while [away].
 class ScaleOpenBoot extends StatefulWidget {
@@ -402,12 +416,17 @@ class ScaleOpenBoot extends StatefulWidget {
   State<ScaleOpenBoot> createState() => _ScaleOpenBootState();
 }
 
-class _ScaleOpenBootState extends State<ScaleOpenBoot> with SingleTickerProviderStateMixin {
+class _ScaleOpenBootState extends State<ScaleOpenBoot> with TickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+  late final AnimationController _fadeInController = AnimationController(vsync: this, duration: const Duration(milliseconds: 320));
+  late final CurvedAnimation _fadeInAnim = CurvedAnimation(parent: _fadeInController, curve: Curves.easeOutCubic);
   final _icon = GlobalKey();
+  Timer? _holdTimer;
   Rect? _from;
   bool _started = false;
   bool _done = false;
+  bool _fadingIn = false;
+  int _playGen = 0;
 
   bool get isOpening => _controller.status == AnimationStatus.forward || _controller.status == AnimationStatus.completed;
   bool get isClosing => _controller.status == AnimationStatus.reverse;
@@ -427,9 +446,57 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with SingleTickerProvider
   void _start() {
     if (_started || !widget.ready) return;
     _started = true;
+    _beginOpen(_playGen);
+  }
+
+  /// Cross-fades [cover] in over [fadeIn], holds for [hold], then runs the
+  /// shared parallel icon-to-app [_Morph] animation.
+  void _play({Duration fadeIn = Duration.zero, Duration hold = Duration.zero}) {
+    if (!mounted) return;
+    final gen = ++_playGen;
+    _holdTimer?.cancel();
+    _controller.stop();
+    _controller.value = 0;
+    _fadeInController.stop();
+    _fadeInController.value = 0;
+    if (fadeIn > Duration.zero && !MediaQuery.disableAnimationsOf(context)) {
+      _fadeInController.duration = fadeIn;
+      setState(() {
+        _started = true;
+        _done = false;
+        _fadingIn = true;
+        _from = null;
+      });
+      _fadeInController.forward().whenComplete(() {
+        if (!mounted || gen != _playGen) return;
+        setState(() => _fadingIn = false);
+        _scheduleOpen(gen, hold);
+      });
+    } else {
+      setState(() {
+        _started = true;
+        _done = false;
+        _fadingIn = false;
+        _from = null;
+      });
+      _scheduleOpen(gen, hold);
+    }
+  }
+
+  void _scheduleOpen(int gen, Duration hold) {
+    if (hold > Duration.zero) {
+      _holdTimer = Timer(hold, () {
+        if (mounted && gen == _playGen) _beginOpen(gen);
+      });
+    } else {
+      _beginOpen(gen);
+    }
+  }
+
+  void _beginOpen(int gen) {
     // One frame later the cover is laid out, so the icon has a place.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || gen != _playGen) return;
       final box = _icon.currentContext?.findRenderObject() as RenderBox?;
       if (box == null || MediaQuery.disableAnimationsOf(context)) {
         setState(() => _done = true);
@@ -437,13 +504,16 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with SingleTickerProvider
       }
       setState(() => _from = box.localToGlobal(Offset.zero, ancestor: context.findRenderObject()) & box.size);
       _controller.forward().whenComplete(() {
-        if (mounted) setState(() => _done = true);
+        if (mounted && gen == _playGen) setState(() => _done = true);
       });
     });
   }
 
   @override
   void dispose() {
+    _holdTimer?.cancel();
+    _fadeInAnim.dispose();
+    _fadeInController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -451,25 +521,35 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final covering = _started && !_done;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        covering ? widget.cover(_icon, _from != null) : const SizedBox.shrink(),
-        AnimatedBuilder(
-          animation: _controller,
-          child: RepaintBoundary(child: widget.child),
-          builder: (context, child) => _Morph(
-            // Empty until the icon has a place, so nothing flashes over the cover.
-            from: covering ? _from ?? Rect.zero : Offset.zero & MediaQuery.sizeOf(context),
-            open: covering ? scaleOpenCurve.transform(_controller.value) : 1,
-            radius: 32,
-            closed: widget.icon,
-            isOpening: covering ? isOpening : true,
-            isClosing: covering ? isClosing : false,
-            child: child!,
+    final cover = covering ? widget.cover(_icon, _from != null) : const SizedBox.shrink();
+    return ScaleOpenBootScope(
+      play: _play,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (!_fadingIn) cover,
+          AnimatedBuilder(
+            animation: _controller,
+            child: RepaintBoundary(child: widget.child),
+            builder: (context, child) => _Morph(
+              // Empty until the icon has a place, so nothing flashes over the cover.
+              // Keep unclipped while the cover is still fading in on top.
+              from: covering && !_fadingIn ? _from ?? Rect.zero : Offset.zero & MediaQuery.sizeOf(context),
+              open: covering && !_fadingIn ? scaleOpenCurve.transform(_controller.value) : 1,
+              radius: 32,
+              closed: widget.icon,
+              isOpening: covering ? isOpening : true,
+              isClosing: covering ? isClosing : false,
+              child: child!,
+            ),
           ),
-        ),
-      ],
+          if (_fadingIn)
+            FadeTransition(
+              opacity: _fadeInAnim,
+              child: cover,
+            ),
+        ],
+      ),
     );
   }
 }
