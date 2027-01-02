@@ -70,10 +70,11 @@ Pack? recommendedPack() {
 }
 
 class PackageDownloads extends StatefulWidget {
-  const PackageDownloads({super.key, required this.lang, this.online = true, this.compact = false});
+  const PackageDownloads({super.key, required this.lang, this.online = true, this.compact = false, this.filled = true});
   final Lang lang;
   final bool online;
   final bool compact;
+  final bool filled;
 
   @override
   State<PackageDownloads> createState() => _PackageDownloadsState();
@@ -183,6 +184,7 @@ class _PackageDownloadsState extends State<PackageDownloads> {
               ),
             ),
             SegmentedGroup(
+              filled: widget.filled,
               padding: EdgeInsets.zero,
               children: [
                 for (final p in packs.where((p) => p.os == os))

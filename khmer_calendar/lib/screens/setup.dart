@@ -235,7 +235,7 @@ class _SetupPageState extends State<SetupPage> {
         onChanged: busy ? null : onChanged,
       );
 
-  Widget _group(List<Widget> children) => SegmentedGroup(children: [for (var i = 0; i < children.length; i++) _Rise(index: i, child: children[i])]);
+  Widget _group(List<Widget> children) => SegmentedGroup(filled: false, children: [for (var i = 0; i < children.length; i++) _Rise(index: i, child: children[i])]);
 
   Widget _inset(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
 
@@ -288,7 +288,7 @@ class _SetupPageState extends State<SetupPage> {
                   ),
                 ]),
                 const SizedBox(height: 10),
-                _inset(PackageDownloads(lang: ui, online: online, compact: true)),
+                _inset(PackageDownloads(lang: ui, online: online, compact: true, filled: false)),
               ],
             ),
           ),

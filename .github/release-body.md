@@ -19,7 +19,7 @@
 
 ### Setup
 - New step by step setup with animations. Each step says what it does and can be skipped, and a summary comes before you finish.
-- Lists are flat now, with no colored cards behind the rows.
+- The lists on the setup screen are flat, with no colored cards behind the rows.
 - It asks for notifications and reminder types, phone calendar, background running, auto start, weather location, look and week start, sound, update reminder and widgets. Steps your device cannot use are left out.
 - Run it again from Settings.
 
