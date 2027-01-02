@@ -5,8 +5,6 @@ final calendarLastDay = DateTime(calendarEndYear, 12, 31);
 
 bool isSupportedYear(int year) => year >= calendarStartYear && year <= calendarEndYear;
 
-bool isSupportedDay(DateTime day) => isSupportedYear(day.year);
-
 final _isoShape = RegExp(r'^(\d{1,4})-(\d{1,2})-(\d{1,2})$');
 
 DateTime? parseIsoStrict(String? iso) {

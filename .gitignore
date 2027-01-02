@@ -21,3 +21,4 @@ tools/icons/*.png
 tools/icons/*.ico
 tools/icons/*.icns
 tools/uninstaller/trash.g.dart
+__pycache__/

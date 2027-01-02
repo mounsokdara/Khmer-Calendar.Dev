@@ -105,10 +105,6 @@ _BhadrapadaYear _bhadrapadaOfYear(int year) {
   return _bhadrapadaCache[year] = (kanBen: kanBen, senKantong: senKantong);
 }
 
-List<Observance> kanBenOf(int year) => _bhadrapadaOfYear(year).kanBen;
-
-List<Observance> senKantongOf(int year) => _bhadrapadaOfYear(year).senKantong;
-
 String _eventSubtitle(CalendarEvent n, Lang lang) {
   if (n.allDay == true) return t(lang, 'allDay');
   if (n.startTime == null) return '';

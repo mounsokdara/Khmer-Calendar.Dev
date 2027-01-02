@@ -48,13 +48,6 @@ String silPhaseLabel(LunarDay info, Lang lang) {
   return '${info.moonDayKhmer}${info.moonStatus}';
 }
 
-String calendarDetail(DateTime day, Lang lang) {
-  final info = lunarOf(day);
-  final lunar = lang == Lang.en ? lunarLabel(isoOf(day), lang) : info.lunarDateText;
-  final greg = lang == Lang.en ? gregorianLabel(day, lang) : info.gregorianDateText;
-  return '$lunar\n$greg';
-}
-
 class DayDigest {
   const DayDigest(this.title, this.body);
   final String title;

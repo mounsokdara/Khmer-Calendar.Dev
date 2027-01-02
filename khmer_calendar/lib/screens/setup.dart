@@ -284,7 +284,7 @@ class _SetupPageState extends State<SetupPage> {
         onChanged: busy ? null : onChanged,
       );
 
-  Widget _group(List<Widget> children) => SegmentedGroup(filled: false, children: [for (var i = 0; i < children.length; i++) _Rise(index: i, child: children[i])]);
+  Widget _group(List<Widget> children) => SegmentedGroup(filled: false, children: [for (var i = 0; i < children.length; i++) _Rise(index: i, direction: direction, child: children[i])]);
 
   Widget _inset(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
 
@@ -612,7 +612,7 @@ class _SetupPageState extends State<SetupPage> {
     if (page == 'language') {
       body = [
         _heading(context, Icons.translate, t(ui, 'languageTitle'), t(ui, 'welcome')),
-        _Rise(index: 1, child: LangRadios(store: store, uiLang: ui)),
+        _Rise(index: 1, direction: direction, child: LangRadios(store: store, uiLang: ui)),
       ];
     } else if (page == 'done') {
       body = _done(context, ui);
@@ -640,18 +640,15 @@ class _SetupPageState extends State<SetupPage> {
                       child: ClipRect(
                         child: AnimatedSwitcher(
                           duration: _turn(context),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
+                          switchInCurve: Curves.easeInOutCubicEmphasized,
+                          switchOutCurve: Curves.easeInOutCubicEmphasized.flipped,
                           layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
                           transitionBuilder: (child, animation) {
                             final entering = child.key == ValueKey(page);
-                            final from = Offset((entering ? 0.3 : -0.3) * direction, 0);
+                            final from = Offset((entering ? 1.0 : -1.0) * direction, 0);
                             return IgnorePointer(
                               ignoring: !entering,
-                              child: FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(position: Tween<Offset>(begin: from, end: Offset.zero).animate(animation), child: child),
-                              ),
+                              child: SlideTransition(position: Tween<Offset>(begin: from, end: Offset.zero).animate(animation), child: child),
                             );
                           },
                           child: ListView(
@@ -681,8 +678,9 @@ class _SetupPageState extends State<SetupPage> {
 }
 
 class _Rise extends StatelessWidget {
-  const _Rise({required this.index, required this.child});
+  const _Rise({required this.index, required this.direction, required this.child});
   final int index;
+  final int direction;
   final Widget child;
 
   @override
@@ -697,7 +695,7 @@ class _Rise extends StatelessWidget {
       child: child,
       builder: (context, shown, child) => Opacity(
         opacity: shown,
-        child: Transform.translate(offset: Offset(0, 20 * (1 - shown)), child: child),
+        child: Transform.translate(offset: Offset(36.0 * direction * (1 - shown), 12 * (1 - shown)), child: child),
       ),
     );
   }
@@ -753,58 +751,50 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
           animation: _controller,
           builder: (context, _) {
             final v = _controller.value;
-            final cover = Curves.easeInOut.transform(const Interval(0, 0.24).transform(v));
+            final cover = Curves.easeInOutCubic.transform(const Interval(0, 0.28).transform(v));
             final uncover = Curves.easeInOutCubic.transform(const Interval(0.76, 1).transform(v));
             final pop = Curves.easeOutBack.transform(const Interval(0.10, 0.40).transform(v));
-            final popShown = const Interval(0.10, 0.25).transform(v);
-            final text = Curves.easeOutCubic.transform(const Interval(0.28, 0.55).transform(v));
-            final leave = Curves.easeIn.transform(const Interval(0.72, 0.92).transform(v));
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(color: tint.withValues(alpha: cover * (1 - uncover))),
-                Opacity(
-                  opacity: 1 - leave,
-                  child: Transform.scale(
-                    scale: 1 - 0.06 * leave,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Opacity(
-                            opacity: popShown,
-                            child: Transform.scale(
-                              scale: 0.4 + 0.6 * pop,
-                              child: CircleAvatar(
-                                radius: 44,
-                                backgroundColor: cs.primary,
-                                child: Icon(Icons.check, size: 48, color: cs.onPrimary),
-                              ),
+            final text = Curves.easeOutCubic.transform(const Interval(0.14, 0.48).transform(v));
+            return FractionalTranslation(
+              translation: Offset(0, 1 - cover - uncover),
+              child: ColoredBox(
+                color: tint,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Transform.translate(
+                        offset: Offset(0, 90 * (1 - pop) - 60 * uncover),
+                        child: Transform.rotate(
+                          angle: -0.8 * (1 - pop),
+                          child: Transform.scale(
+                            scale: pop,
+                            child: CircleAvatar(
+                              radius: 44,
+                              backgroundColor: cs.primary,
+                              child: Icon(Icons.check, size: 48, color: cs.onPrimary),
                             ),
                           ),
-                          const SizedBox(height: 20),
-                          Opacity(
-                            opacity: text,
-                            child: Transform.translate(
-                              offset: Offset(0, 14 * (1 - text)),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 32),
-                                child: Column(
-                                  children: [
-                                    Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
-                                    const SizedBox(height: 8),
-                                    Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 20),
+                      Transform.translate(
+                        offset: Offset(0, 160 * (1 - text) - 30 * uncover),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Column(
+                            children: [
+                              Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+                              const SizedBox(height: 8),
+                              Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             );
           },
         ),

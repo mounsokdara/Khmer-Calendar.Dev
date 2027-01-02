@@ -428,9 +428,6 @@ const wideBreak = 840.0;
 const contentMaxWidth = 960.0;
 const listMaxWidth = 560.0;
 
-BoxConstraints contentBoxConstraints({double? maxWidth}) =>
-    BoxConstraints(maxWidth: maxWidth ?? contentMaxWidth);
-
 BoxConstraints listBoxConstraints({double? maxWidth}) =>
     BoxConstraints(maxWidth: maxWidth ?? listMaxWidth);
 
