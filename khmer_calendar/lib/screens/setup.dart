@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -245,6 +247,8 @@ class _SetupPageState extends State<SetupPage> {
       builder: (_) => Theme(
         data: theme,
         child: _FinishOverlay(
+          oldTitle: t(ui, 'setupReadyTitle'),
+          oldSub: t(ui, 'setupReadySub'),
           title: t(ui, 'setupDoneTitle'),
           sub: t(ui, 'setupDoneSub'),
           iconFrom: icon,
@@ -548,7 +552,7 @@ class _SetupPageState extends State<SetupPage> {
   List<Widget> _done(BuildContext context, Lang ui) {
     final cs = Theme.of(context).colorScheme;
     return [
-      _heading(context, Icons.check, t(ui, 'setupDoneTitle'), t(ui, 'setupDoneSub')),
+      _heading(context, Icons.check, t(ui, 'setupReadyTitle'), t(ui, 'setupReadySub')),
       _away(3, _group([
         SegmentedTile(
           leading: const Icon(Icons.translate),
@@ -743,6 +747,8 @@ class _Rise extends StatelessWidget {
 
 class _FinishOverlay extends StatefulWidget {
   const _FinishOverlay({
+    required this.oldTitle,
+    required this.oldSub,
     required this.title,
     required this.sub,
     required this.iconFrom,
@@ -751,6 +757,8 @@ class _FinishOverlay extends StatefulWidget {
     required this.onEnter,
     required this.onDone,
   });
+  final String oldTitle;
+  final String oldSub;
   final String title;
   final String sub;
   final Rect iconFrom;
@@ -766,7 +774,9 @@ class _FinishOverlay extends StatefulWidget {
 class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProviderStateMixin {
   static const double _enterAt = 0.34;
   static const double _openAt = 0.46;
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+  static const int _totalMs = 2200;
+  static const int _holdMs = 1000;
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: _totalMs));
   bool _entered = false;
 
   @override
@@ -778,23 +788,45 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
     });
   }
 
+  /// Timeline of the fly and open motion, paused at [_openAt] so the new text can be read.
+  double get _v {
+    final ms = _controller.value * _totalMs;
+    const pauseAt = _openAt * (_totalMs - _holdMs);
+    if (ms < pauseAt) return ms / (_totalMs - _holdMs);
+    if (ms < pauseAt + _holdMs) return _openAt;
+    return (ms - _holdMs) / (_totalMs - _holdMs);
+  }
+
+  /// Turns [from] away around its horizontal axis and turns [to] in.
+  Widget _flip(int startMs, Widget from, Widget to) {
+    final p = Curves.easeInOutCubic.transform(Interval(startMs / _totalMs, (startMs + 420) / _totalMs).transform(_controller.value));
+    final second = p >= 0.5;
+    return Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.identity()
+        ..setEntry(3, 2, 0.002)
+        ..rotateX((second ? p - 1 : p) * math.pi),
+      child: Center(heightFactor: 1, child: second ? to : from),
+    );
+  }
+
   Rect _iconRect(Size size) {
-    final v = _controller.value;
+    final v = _v;
     final fly = Curves.easeInOutCubic.transform(const Interval(0, 0.38).transform(v));
     final grow = Curves.easeOutBack.transform(const Interval(0.28, 0.50).transform(v));
     final center = Offset.lerp(widget.iconFrom.center, Offset(size.width / 2, size.height / 2 - 60), fly)!;
     return Rect.fromCircle(center: center, radius: widget.iconFrom.width / 2 * (1 + 0.6 * grow));
   }
 
-  double get _open => Curves.easeInOutCubicEmphasized.transform(const Interval(_openAt, 1).transform(_controller.value));
+  double get _open => Curves.easeInOutCubicEmphasized.transform(const Interval(_openAt, 1).transform(_v));
 
   Rect _window(Size size) => Rect.lerp(_iconRect(size), Offset.zero & size, _open)!;
 
   void _tick() {
-    if (_controller.value >= _enterAt) {
+    if (_v >= _enterAt) {
       openWindow.value = _controller.isCompleted ? null : _window(MediaQuery.sizeOf(context));
     }
-    if (_entered || _controller.value < _enterAt) return;
+    if (_entered || _v < _enterAt) return;
     _entered = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => widget.onEnter());
   }
@@ -819,7 +851,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {
-            final v = _controller.value;
+            final v = _v;
             final open = _open;
             final icon = _iconRect(size);
             final window = _window(size);
@@ -831,10 +863,11 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
             Widget flying(Rect from, double below, Widget child) {
               final to = Offset(size.width / 2, middle.dy + below + from.height / 2);
               final center = Offset.lerp(from.center, to, fly)! + Offset(0, 120 * open);
+              final width = math.max(from.width + 2, math.min(size.width - 32, 420.0));
               return Positioned(
-                left: center.dx - from.width / 2 - 1,
+                left: center.dx - width / 2,
                 top: center.dy - from.height / 2,
-                width: from.width + 2,
+                width: width,
                 child: Transform.scale(scale: textLeft, child: child),
               );
             }
@@ -851,8 +884,24 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
                       hole: v >= _openAt,
                     ),
                   ),
-                flying(widget.titleFrom, 56, Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center)),
-                flying(widget.subFrom, 100, Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5))),
+                flying(
+                  widget.titleFrom,
+                  56,
+                  _flip(
+                    120,
+                    SizedBox(width: widget.titleFrom.width + 2, child: Text(widget.oldTitle, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center)),
+                    Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+                  ),
+                ),
+                flying(
+                  widget.subFrom,
+                  100,
+                  _flip(
+                    240,
+                    SizedBox(width: widget.subFrom.width + 2, child: Text(widget.oldSub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5))),
+                    Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5)),
+                  ),
+                ),
                 if (iconShown > 0)
                   Positioned.fromRect(
                     rect: open > 0 ? window : icon,
