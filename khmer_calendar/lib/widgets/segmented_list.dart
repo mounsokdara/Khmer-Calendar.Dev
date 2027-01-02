@@ -54,8 +54,8 @@ class SegmentedGroup extends StatelessWidget {
                 if (i > 0) const SizedBox(height: _gap),
                 Material(
                   color: filled ? cs.surfaceContainerHigh : Colors.transparent,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(borderRadius: radiusFor(i, children.length)),
+                  clipBehavior: filled ? Clip.antiAlias : Clip.none,
+                  shape: filled ? RoundedRectangleBorder(borderRadius: radiusFor(i, children.length)) : const RoundedRectangleBorder(),
                   child: children[i],
                 ),
               ],
