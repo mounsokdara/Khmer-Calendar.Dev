@@ -303,18 +303,22 @@ class _SetupPageState extends State<SetupPage> {
         return [
           _group([_switch(Icons.notifications_active_outlined, t(ui, 'setupAllowNotify'), store.notifyOn, _setNotify, subtitle: t(ui, 'permNotifySub'))]),
           const SizedBox(height: 12),
-          Opacity(
-            opacity: store.notifyOn ? 1 : 0.38,
-            child: IgnorePointer(
-              ignoring: !store.notifyOn,
-              child: _group([
-                _switch(Icons.wb_sunny_outlined, t(ui, 'remindDaily'), store.notifyDaily, store.setNotifyDaily, subtitle: t(ui, 'remindDailySub')),
-                _switch(Icons.flag_outlined, t(ui, 'remindPublic'), store.notifyPublic, store.setNotifyPublic, subtitle: t(ui, 'remindPublicSub')),
-                _switch(Icons.event_outlined, t(ui, 'remindOthers'), store.notifyOthers, store.setNotifyOthers, subtitle: t(ui, 'remindOthersSub')),
-                _switch(Icons.brightness_2_outlined, t(ui, 'remindSil'), store.notifySil, store.setNotifySil, subtitle: t(ui, 'remindSilSub')),
-                _switch(Icons.task_alt, t(ui, 'remindTasks'), store.notifyTasks, store.setNotifyTasks, subtitle: t(ui, 'remindTasksSub')),
-                _switch(Icons.event_available_outlined, t(ui, 'remindTomorrow'), store.notifyTomorrow, store.setNotifyTomorrow, subtitle: t(ui, 'remindTomorrowSub')),
-              ]),
+          AnimatedSize(
+            duration: _turn(context),
+            curve: Curves.easeInOutCubic,
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: double.infinity,
+              child: store.notifyOn
+                  ? _group([
+                      _switch(Icons.wb_sunny_outlined, t(ui, 'remindDaily'), store.notifyDaily, store.setNotifyDaily, subtitle: t(ui, 'remindDailySub')),
+                      _switch(Icons.flag_outlined, t(ui, 'remindPublic'), store.notifyPublic, store.setNotifyPublic, subtitle: t(ui, 'remindPublicSub')),
+                      _switch(Icons.event_outlined, t(ui, 'remindOthers'), store.notifyOthers, store.setNotifyOthers, subtitle: t(ui, 'remindOthersSub')),
+                      _switch(Icons.brightness_2_outlined, t(ui, 'remindSil'), store.notifySil, store.setNotifySil, subtitle: t(ui, 'remindSilSub')),
+                      _switch(Icons.task_alt, t(ui, 'remindTasks'), store.notifyTasks, store.setNotifyTasks, subtitle: t(ui, 'remindTasksSub')),
+                      _switch(Icons.event_available_outlined, t(ui, 'remindTomorrow'), store.notifyTomorrow, store.setNotifyTomorrow, subtitle: t(ui, 'remindTomorrowSub')),
+                    ])
+                  : null,
             ),
           ),
         ];
@@ -671,7 +675,7 @@ class _FinishBurst extends StatefulWidget {
 }
 
 class _FinishBurstState extends State<_FinishBurst> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
 
   @override
   void initState() {
@@ -697,37 +701,43 @@ class _FinishBurstState extends State<_FinishBurst> with SingleTickerProviderSta
           animation: _controller,
           builder: (context, _) {
             final v = _controller.value;
-            final pop = Curves.elasticOut.transform(const Interval(0, 0.6).transform(v));
-            final text = Curves.easeOutCubic.transform(const Interval(0.45, 0.8).transform(v));
-            final out = 1 - Curves.easeIn.transform(const Interval(0.85, 1).transform(v));
-            return Opacity(
-              opacity: out,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Transform.scale(
-                    scale: pop,
-                    child: CircleAvatar(
-                      radius: 44,
-                      backgroundColor: cs.primary,
-                      child: Icon(Icons.check, size: 48, color: cs.onPrimary),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Opacity(
-                    opacity: text,
-                    child: Transform.translate(
-                      offset: Offset(0, 12 * (1 - text)),
-                      child: Column(
-                        children: [
-                          Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
-                          const SizedBox(height: 8),
-                          Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
-                        ],
+            final pop = Curves.elasticOut.transform(const Interval(0, 0.5).transform(v));
+            final text = Curves.easeOutCubic.transform(const Interval(0.35, 0.7).transform(v));
+            final exit = Curves.easeInCubic.transform(const Interval(0.72, 1).transform(v));
+            return Transform.translate(
+              offset: Offset(0, -40 * exit),
+              child: Transform.scale(
+                scale: 1 - 0.25 * exit,
+                child: Opacity(
+                  opacity: 1 - exit,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Transform.scale(
+                        scale: pop,
+                        child: CircleAvatar(
+                          radius: 44,
+                          backgroundColor: cs.primary,
+                          child: Icon(Icons.check, size: 48, color: cs.onPrimary),
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 20),
+                      Opacity(
+                        opacity: text,
+                        child: Transform.translate(
+                          offset: Offset(0, 12 * (1 - text)),
+                          child: Column(
+                            children: [
+                              Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+                              const SizedBox(height: 8),
+                              Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             );
           },
