@@ -310,6 +310,22 @@ class _SetupPageState extends State<SetupPage> {
 
   Widget _group(List<Widget> children) => SegmentedGroup(filled: false, children: [for (var i = 0; i < children.length; i++) _Rise(index: i, direction: direction, child: children[i])]);
 
+  /// Grows and fades [child] in when [open], and shrinks it away when closed.
+  Widget _expand(bool open, Widget child) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: open ? 1 : 0),
+        duration: _turn(context),
+        curve: Curves.easeInOutCubic,
+        child: child,
+        builder: (context, shown, child) => !open && shown == 0
+            ? const SizedBox(width: double.infinity)
+            : IgnorePointer(
+                ignoring: !open,
+                child: ClipRect(
+                  child: Align(alignment: Alignment.topCenter, heightFactor: shown, child: Opacity(opacity: shown, child: child)),
+                ),
+              ),
+      );
+
   Widget _away(double y, Widget child) => AnimatedSlide(
         offset: Offset(0, finished ? y : 0),
         duration: const Duration(milliseconds: 300),
@@ -389,39 +405,43 @@ class _SetupPageState extends State<SetupPage> {
         return [
           _group([_switch(Icons.notifications_active_outlined, t(ui, 'setupAllowNotify'), store.notifyOn, _setNotify, subtitle: t(ui, 'permNotifySub'))]),
           const SizedBox(height: 12),
-          AnimatedSize(
-            duration: _turn(context),
-            curve: Curves.easeInOutCubic,
-            alignment: Alignment.topCenter,
-            child: SizedBox(
-              width: double.infinity,
-              child: store.notifyOn
-                  ? _group([
-                      _switch(Icons.wb_sunny_outlined, t(ui, 'remindDaily'), store.notifyDaily, store.setNotifyDaily, subtitle: t(ui, 'remindDailySub')),
-                      _switch(Icons.flag_outlined, t(ui, 'remindPublic'), store.notifyPublic, store.setNotifyPublic, subtitle: t(ui, 'remindPublicSub')),
-                      _switch(Icons.event_outlined, t(ui, 'remindOthers'), store.notifyOthers, store.setNotifyOthers, subtitle: t(ui, 'remindOthersSub')),
-                      _switch(Icons.brightness_2_outlined, t(ui, 'remindSil'), store.notifySil, store.setNotifySil, subtitle: t(ui, 'remindSilSub')),
-                      _switch(Icons.task_alt, t(ui, 'remindTasks'), store.notifyTasks, store.setNotifyTasks, subtitle: t(ui, 'remindTasksSub')),
-                      _switch(Icons.event_available_outlined, t(ui, 'remindTomorrow'), store.notifyTomorrow, store.setNotifyTomorrow, subtitle: t(ui, 'remindTomorrowSub')),
-                    ])
-                  : null,
-            ),
+          _expand(
+            store.notifyOn,
+            _group([
+              _switch(Icons.wb_sunny_outlined, t(ui, 'remindDaily'), store.notifyDaily, store.setNotifyDaily, subtitle: t(ui, 'remindDailySub')),
+              _switch(Icons.flag_outlined, t(ui, 'remindPublic'), store.notifyPublic, store.setNotifyPublic, subtitle: t(ui, 'remindPublicSub')),
+              _switch(Icons.event_outlined, t(ui, 'remindOthers'), store.notifyOthers, store.setNotifyOthers, subtitle: t(ui, 'remindOthersSub')),
+              _switch(Icons.brightness_2_outlined, t(ui, 'remindSil'), store.notifySil, store.setNotifySil, subtitle: t(ui, 'remindSilSub')),
+              _switch(Icons.task_alt, t(ui, 'remindTasks'), store.notifyTasks, store.setNotifyTasks, subtitle: t(ui, 'remindTasksSub')),
+              _switch(Icons.event_available_outlined, t(ui, 'remindTomorrow'), store.notifyTomorrow, store.setNotifyTomorrow, subtitle: t(ui, 'remindTomorrowSub')),
+            ]),
           ),
         ];
       case 'calendar':
         return [
           _group([
             _switch(Icons.visibility_outlined, t(ui, 'phoneShow'), store.phoneCalOn, _setCalendar, subtitle: t(ui, 'phoneShowSub')),
-            if (store.phoneCalOn) _switch(Icons.widgets_outlined, t(ui, 'phoneInWidget'), store.phoneInWidget, (v) => store.setPhonePrefs(inWidget: v)),
-            if (store.phoneCalOn)
-              _switch(Icons.wb_sunny_outlined, t(ui, 'phoneInReminder'), store.phoneInReminder, (v) => store.setPhonePrefs(inReminder: v), subtitle: t(ui, 'phoneInReminderSub')),
           ]),
+          _expand(
+            store.phoneCalOn,
+            Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: _group([
+                _switch(Icons.widgets_outlined, t(ui, 'phoneInWidget'), store.phoneInWidget, (v) => store.setPhonePrefs(inWidget: v)),
+                _switch(Icons.wb_sunny_outlined, t(ui, 'phoneInReminder'), store.phoneInReminder, (v) => store.setPhonePrefs(inReminder: v), subtitle: t(ui, 'phoneInReminderSub')),
+              ]),
+            ),
+          ),
           const SizedBox(height: 12),
-          Center(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(shape: const RoundedRectangleBorder()),
+          _inset(
+            FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
               onPressed: busy ? null : _addHolidays,
-              icon: Icon(holidays > 0 ? Icons.check : Icons.event_available_outlined),
+              icon: AnimatedSwitcher(
+                duration: _turn(context),
+                transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                child: Icon(holidays > 0 ? Icons.check : Icons.event_available_outlined, key: ValueKey(holidays > 0)),
+              ),
               label: Text(t(ui, 'phoneHolidayAdd')),
             ),
           ),
@@ -774,8 +794,8 @@ class _FinishOverlay extends StatefulWidget {
 class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProviderStateMixin {
   static const double _enterAt = 0.34;
   static const double _openAt = 0.46;
-  static const int _totalMs = 2200;
-  static const int _holdMs = 1000;
+  static const int _totalMs = 3000;
+  static const int _holdMs = 1800;
   late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: _totalMs));
   bool _entered = false;
 
