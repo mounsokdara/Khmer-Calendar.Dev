@@ -17,9 +17,9 @@
   <meta name="twitter:description" content="Khmer lunar calendar, holy days, holidays, weather, and reminders.">
   <meta name="twitter:image" content="https://khmercalendar.pages.dev/og.jpg">
   <!-- Light mode -->
-  <meta name="theme-color" content="#f8edeb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#9a3b38" media="(prefers-color-scheme: light)">
   <!-- Dark mode -->
-  <meta name="theme-color" content="#2a1c1b" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#9a3b38" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -72,18 +72,24 @@
       document.getElementById('boot').style.setProperty('--boot-angle', angle + 'deg');
       // Same language rule as resolveLang in lib/i18n.dart.
       var pref = 'auto';
-      var themePref = 'system';
       try {
         var saved = JSON.parse(JSON.parse(localStorage.getItem('flutter.khmer-calendar-v4')));
         if (saved && saved.langPref) pref = saved.langPref;
-        if (saved && saved.theme) themePref = saved.theme;
       } catch (_) {}
-      // Keep meta theme-color in sync before Flutter mounts.
-      function syncBootThemeMeta() {
-        var darkMq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-        var isDark = themePref === 'dark' || (themePref !== 'light' && darkMq && darkMq.matches);
-        var lightColor = themePref === 'dark' ? '#2a1c1b' : '#f8edeb';
-        var darkColor = themePref === 'light' ? '#f8edeb' : '#2a1c1b';
+      // Dynamic meta theme-color manager (defaults to brand red #9a3b38).
+      var defaultThemeColor = '#9a3b38';
+      var themeState = null;
+      var darkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+      function setMetaTag(name, content) {
+        var el = document.querySelector('meta[name="' + name + '"]');
+        if (!el) {
+          el = document.createElement('meta');
+          el.setAttribute('name', name);
+          document.head.appendChild(el);
+        }
+        el.setAttribute('content', content);
+      }
+      function replaceThemeMetas(lightColor, darkColor) {
         var olds = document.querySelectorAll('meta[name="theme-color"]');
         for (var i = olds.length - 1; i >= 0; i--) olds[i].remove();
         var lm = document.createElement('meta');
@@ -96,16 +102,43 @@
         dm.setAttribute('content', darkColor);
         dm.setAttribute('media', '(prefers-color-scheme: dark)');
         document.head.appendChild(dm);
-        var csMeta = document.querySelector('meta[name="color-scheme"]');
-        if (csMeta) csMeta.setAttribute('content', isDark ? 'dark' : 'light');
       }
-      syncBootThemeMeta();
-      if (window.matchMedia) {
-        var bootMq = window.matchMedia('(prefers-color-scheme: dark)');
-        var onBootThemeChange = function () {
-          if (themePref === 'system' && document.getElementById('boot')) syncBootThemeMeta();
-        };
-        if (bootMq.addEventListener) bootMq.addEventListener('change', onBootThemeChange);
+      function applyThemeState() {
+        if (!themeState) {
+          replaceThemeMetas(defaultThemeColor, defaultThemeColor);
+          return;
+        }
+        var osDark = !!(darkMq && darkMq.matches);
+        var mode = themeState.mode || 'system';
+        var activeDark = mode === 'dark' || (mode !== 'light' && osDark);
+        var metaLight = mode === 'dark' ? themeState.darkColor : themeState.lightColor;
+        var metaDark = mode === 'light' ? themeState.lightColor : themeState.darkColor;
+        var bg = activeDark ? themeState.darkBg : themeState.lightBg;
+        var schemeMode = activeDark ? 'dark' : 'light';
+        replaceThemeMetas(metaLight || defaultThemeColor, metaDark || defaultThemeColor);
+        setMetaTag('color-scheme', schemeMode);
+        setMetaTag('apple-mobile-web-app-status-bar-style', activeDark ? 'black-translucent' : 'default');
+        document.documentElement.style.colorScheme = schemeMode;
+        document.documentElement.style.background = bg;
+        if (document.body) document.body.style.background = bg;
+      }
+      window.__khmerThemeColor = {
+        defaultColor: defaultThemeColor,
+        sync: function (lightColor, darkColor, lightBg, darkBg, mode) {
+          themeState = {
+            lightColor: lightColor || defaultThemeColor,
+            darkColor: darkColor || defaultThemeColor,
+            lightBg: lightBg || defaultThemeColor,
+            darkBg: darkBg || defaultThemeColor,
+            mode: mode || 'system'
+          };
+          applyThemeState();
+        }
+      };
+      if (darkMq && darkMq.addEventListener) {
+        darkMq.addEventListener('change', function () {
+          if (themeState && themeState.mode === 'system') applyThemeState();
+        });
       }
       if (pref === 'en' || (pref === 'auto' && !/^km/i.test(navigator.language || ''))) {
         document.getElementById('boot-name').textContent = 'Khmer Calendar';
