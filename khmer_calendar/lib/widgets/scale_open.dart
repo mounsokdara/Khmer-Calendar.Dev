@@ -93,22 +93,76 @@ class ScaleOpenCard extends StatefulWidget {
 
 class _ScaleOpenCardState extends State<ScaleOpenCard> {
   bool _away = false;
+  _ScaleOpenRoute? _route;
+  VoidCallback? _animListener;
+  AnimationStatusListener? _statusListener;
+
+  void _detachRoute() {
+    final anim = _route?.animation;
+    if (anim != null) {
+      if (_animListener != null) anim.removeListener(_animListener!);
+      if (_statusListener != null) anim.removeStatusListener(_statusListener!);
+    }
+    _animListener = null;
+    _statusListener = null;
+    _route = null;
+  }
+
+  void _showCard(_ScaleOpenRoute route) {
+    if (_route == route) _detachRoute();
+    if (mounted && _away) setState(() => _away = false);
+  }
 
   void _open() {
+    final active = _route;
+    if (active != null && active.isCurrent) return;
     final navigator = Navigator.of(context, rootNavigator: true);
-    final box = context.findRenderObject()! as RenderBox;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
     final from = box.localToGlobal(Offset.zero, ancestor: navigator.context.findRenderObject()) & box.size;
     final previous = _openPages[widget.group];
     if (previous != null && previous.isCurrent) navigator.pop();
+    _detachRoute();
     final route = _ScaleOpenRoute(page: widget.page, card: widget.closed(() {}), from: from);
     final group = widget.group;
     _openPages[group] = route;
-    setState(() => _away = true);
+    _route = route;
+    navigator.push<void>(route);
+
+    // Keep the list card visible until the pushed route has painted at least one frame
+    // and begun moving away from its slot, so it never blinks out on tap.
+    final anim = route.animation;
+    if (anim != null) {
+      var painted = false;
+      void syncVisibility() {
+        if (!mounted || _route != route) return;
+        if (!painted) return;
+        final shouldHide = route.isActive && (anim.value > 0 || anim.isCompleted);
+        if (shouldHide && !_away) setState(() => _away = true);
+      }
+
+      _animListener = syncVisibility;
+      _statusListener = (status) {
+        if (status == AnimationStatus.dismissed) _showCard(route);
+      };
+      anim.addListener(_animListener!);
+      anim.addStatusListener(_statusListener!);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        painted = true;
+        syncVisibility();
+      });
+    }
+
     route.completed.whenComplete(() {
       if (_openPages[group] == route) _openPages.remove(group);
-      if (mounted) setState(() => _away = false);
+      _showCard(route);
     });
-    navigator.push<void>(route);
+  }
+
+  @override
+  void dispose() {
+    _detachRoute();
+    super.dispose();
   }
 
   @override
@@ -125,6 +179,7 @@ class _ScaleOpenRoute extends PageRouteBuilder<void> {
   _ScaleOpenRoute({required Widget page, required Widget card, required this.from})
       : _card = RepaintBoundary(child: card),
         super(
+          opaque: false,
           transitionDuration: const Duration(milliseconds: 450),
           reverseTransitionDuration: const Duration(milliseconds: 380),
           pageBuilder: (_, _, _) => page,
