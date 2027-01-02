@@ -36,6 +36,44 @@ class OpenWindow extends StatelessWidget {
 /// The newest page opened for each group.
 final _openPages = <Object, Route<void>>{};
 
+/// The [closed] item stretching from [from] to fill the screen, then giving way
+/// to [child].
+class _Morph extends StatelessWidget {
+  const _Morph({required this.from, required this.open, required this.radius, required this.closed, required this.child});
+  final Rect from;
+  final double open;
+  final double radius;
+  final Widget closed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final closedShown = 1 - const Interval(0.1, 0.6).transform(open);
+    return Stack(
+      children: [
+        Positioned.fromRect(
+          rect: Rect.lerp(from, Offset.zero & size, open)!,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius * (1 - open)),
+            clipBehavior: open < 1 ? Clip.antiAlias : Clip.none,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Opacity(
+                  opacity: 1 - closedShown,
+                  child: FittedBox(fit: BoxFit.cover, alignment: Alignment.topCenter, child: SizedBox.fromSize(size: size, child: child)),
+                ),
+                if (closedShown > 0) IgnorePointer(child: Opacity(opacity: closedShown, child: closed)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// A list item that grows into a full size [page] and shrinks back into its
 /// place. Its spot in the list stays empty while the page is up. Every page runs
 /// its own animation, and a new one in the same [group] closes the one before.
@@ -90,32 +128,7 @@ class _ScaleOpenRoute extends PageRouteBuilder<void> {
             return AnimatedBuilder(
               animation: animation,
               child: RepaintBoundary(child: child),
-              builder: (context, child) {
-                final size = MediaQuery.sizeOf(context);
-                final open = scaleOpenCurve.transform(animation.value);
-                // The card stretches with the window, then gives way to the page.
-                final cardShown = 1 - const Interval(0.1, 0.6).transform(open);
-                return Stack(
-                  children: [
-                    Positioned.fromRect(
-                      rect: Rect.lerp(from, Offset.zero & size, open)!,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12 * (1 - open)),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Opacity(
-                              opacity: 1 - cardShown,
-                              child: FittedBox(fit: BoxFit.cover, alignment: Alignment.topCenter, child: SizedBox.fromSize(size: size, child: child)),
-                            ),
-                            if (cardShown > 0) IgnorePointer(child: Opacity(opacity: cardShown, child: card)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
+              builder: (context, child) => _Morph(from: from, open: scaleOpenCurve.transform(animation.value), radius: 12, closed: card, child: child!),
             );
           },
         );
@@ -125,12 +138,13 @@ class _ScaleOpenRoute extends PageRouteBuilder<void> {
   Widget buildModalBarrier() => const SizedBox.shrink();
 }
 
-/// Keeps [cover] up until [ready], then opens [child] out of the widget that
-/// [cover] marks with the key it is given.
+/// Keeps [cover] up until [ready], then grows [icon] from the spot [cover] marks
+/// with the key into [child]. The cover hides its own icon while [away].
 class ScaleOpenBoot extends StatefulWidget {
-  const ScaleOpenBoot({super.key, required this.ready, required this.cover, required this.child});
+  const ScaleOpenBoot({super.key, required this.ready, required this.cover, required this.icon, required this.child});
   final bool ready;
-  final Widget Function(Key iconKey) cover;
+  final Widget Function(Key iconKey, bool away) cover;
+  final Widget icon;
   final Widget child;
 
   @override
@@ -167,7 +181,7 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with SingleTickerProvider
         setState(() => _done = true);
         return;
       }
-      _from = box.localToGlobal(Offset.zero, ancestor: context.findRenderObject()) & box.size;
+      setState(() => _from = box.localToGlobal(Offset.zero, ancestor: context.findRenderObject()) & box.size);
       _controller.forward().whenComplete(() {
         if (mounted) setState(() => _done = true);
       });
@@ -186,38 +200,20 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with SingleTickerProvider
     return Stack(
       fit: StackFit.expand,
       children: [
-        covering ? widget.cover(_icon) : const SizedBox.shrink(),
+        covering ? widget.cover(_icon, _from != null) : const SizedBox.shrink(),
         AnimatedBuilder(
           animation: _controller,
           child: widget.child,
-          builder: (context, child) {
-            final size = MediaQuery.sizeOf(context);
-            final open = covering ? scaleOpenCurve.transform(_controller.value) : 1.0;
-            final full = Offset.zero & size;
-            final window = Rect.lerp(_from ?? full, full, open)!;
-            return ClipRRect(
-              clipper: _WindowClip(window, 32 * (1 - open)),
-              clipBehavior: covering ? Clip.antiAlias : Clip.none,
-              child: Opacity(
-                opacity: covering ? (_controller.value * 4).clamp(0.0, 1.0) : 1,
-                child: Transform(transform: windowMatrix(window, size), child: child),
-              ),
-            );
-          },
+          builder: (context, child) => _Morph(
+            // Empty until the icon has a place, so nothing flashes over the cover.
+            from: covering ? _from ?? Rect.zero : Offset.zero & MediaQuery.sizeOf(context),
+            open: covering ? scaleOpenCurve.transform(_controller.value) : 1,
+            radius: 32,
+            closed: widget.icon,
+            child: child!,
+          ),
         ),
       ],
     );
   }
-}
-
-class _WindowClip extends CustomClipper<RRect> {
-  const _WindowClip(this.window, this.radius);
-  final Rect window;
-  final double radius;
-
-  @override
-  RRect getClip(Size size) => RRect.fromRectAndRadius(window, Radius.circular(radius));
-
-  @override
-  bool shouldReclip(_WindowClip old) => old.window != window || old.radius != radius;
 }

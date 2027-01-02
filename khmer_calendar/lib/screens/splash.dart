@@ -5,11 +5,14 @@ import '../store.dart';
 import '../theme.dart';
 
 class SplashPage extends StatefulWidget {
-  const SplashPage({super.key, required this.store, this.iconKey});
+  const SplashPage({super.key, required this.store, this.iconKey, this.hideIcon = false});
   final AppStore store;
 
   /// Marks the icon, so the app can open out of it.
   final Key? iconKey;
+
+  /// True while the icon is away, growing into the app.
+  final bool hideIcon;
 
   @override
   State<SplashPage> createState() => _SplashPageState();
@@ -134,31 +137,13 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
                       child: AnimatedBuilder(
                         animation: _drift,
                         builder: (context, child) => Transform.translate(offset: Offset(0, _iconFloat.evaluate(_drift)), child: child),
-                        child: Container(
+                        child: Visibility(
                           key: widget.iconKey,
-                          width: 128,
-                          height: 128,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(32),
-                            boxShadow: const [
-                              BoxShadow(color: Color(0x47000000), blurRadius: 40, offset: Offset(0, 18)),
-                              BoxShadow(color: Color(0x1FFFFFFF), spreadRadius: 10),
-                            ],
-                          ),
-                          alignment: Alignment.center,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(22),
-                            child: Image.asset(
-                              'assets/icons/icon-512.png',
-                              width: 96,
-                              height: 96,
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stack) {
-                                return const Icon(Icons.calendar_month, size: 64, color: Color(0xFF9A3B38));
-                              },
-                            ),
-                          ),
+                          visible: !widget.hideIcon,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: const SplashIcon(),
                         ),
                       ),
                     ),
@@ -194,4 +179,33 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
       ),
     );
   }
+}
+
+class SplashIcon extends StatelessWidget {
+  const SplashIcon({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 128,
+        height: 128,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: const [
+            BoxShadow(color: Color(0x47000000), blurRadius: 40, offset: Offset(0, 18)),
+            BoxShadow(color: Color(0x1FFFFFFF), spreadRadius: 10),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: Image.asset(
+            'assets/icons/icon-512.png',
+            width: 96,
+            height: 96,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stack) => const Icon(Icons.calendar_month, size: 64, color: Color(0xFF9A3B38)),
+          ),
+        ),
+      );
 }

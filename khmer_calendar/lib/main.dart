@@ -369,7 +369,8 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
                   Theme.of(context), Theme.of(context).colorScheme.surface),
               child: ScaleOpenBoot(
                 ready: !_floatingPick && s.hydrated,
-                cover: (iconKey) => SplashPage(store: s, iconKey: iconKey),
+                cover: (iconKey, away) => SplashPage(store: s, iconKey: iconKey, hideIcon: away),
+                icon: const ColoredBox(color: Colors.white, child: FittedBox(child: SplashIcon())),
                 child: child ?? const SizedBox.shrink(),
               ),
             );
