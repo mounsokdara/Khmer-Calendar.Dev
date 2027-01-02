@@ -27,6 +27,8 @@
 - Better layout on wide screens
 - License changed from MIT to AGPL-3.0
 - Step-by-step setup with a summary at the end
+- Notification options collapse and expand when notifications are turned on or off
+- Setup finish screen says "You're all set" and closes with an animation
 - Bottom sheets stay above the navigation bar
 - Pinch zoom keeps the growing month or day on screen
 - Loading placeholders for weather photos and licenses
