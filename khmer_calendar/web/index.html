@@ -16,7 +16,10 @@
   <meta name="twitter:title" content="ប្រតិទិនខ្មែរ">
   <meta name="twitter:description" content="Khmer lunar calendar, holy days, holidays, weather, and reminders.">
   <meta name="twitter:image" content="https://khmercalendar.pages.dev/og.jpg">
-  <meta name="theme-color" content="#D9786C">
+  <!-- Light mode -->
+  <meta name="theme-color" content="#f8edeb" media="(prefers-color-scheme: light)">
+  <!-- Dark mode -->
+  <meta name="theme-color" content="#2a1c1b" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -79,13 +82,20 @@
       function syncBootThemeMeta() {
         var darkMq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
         var isDark = themePref === 'dark' || (themePref !== 'light' && darkMq && darkMq.matches);
-        var color = isDark ? '#121212' : '#ffffff';
-        var oldMeta = document.querySelector('meta[name="theme-color"]');
-        if (oldMeta) oldMeta.remove();
-        var nextMeta = document.createElement('meta');
-        nextMeta.setAttribute('name', 'theme-color');
-        nextMeta.setAttribute('content', color);
-        document.head.appendChild(nextMeta);
+        var lightColor = themePref === 'dark' ? '#2a1c1b' : '#f8edeb';
+        var darkColor = themePref === 'light' ? '#f8edeb' : '#2a1c1b';
+        var olds = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = olds.length - 1; i >= 0; i--) olds[i].remove();
+        var lm = document.createElement('meta');
+        lm.setAttribute('name', 'theme-color');
+        lm.setAttribute('content', lightColor);
+        lm.setAttribute('media', '(prefers-color-scheme: light)');
+        document.head.appendChild(lm);
+        var dm = document.createElement('meta');
+        dm.setAttribute('name', 'theme-color');
+        dm.setAttribute('content', darkColor);
+        dm.setAttribute('media', '(prefers-color-scheme: dark)');
+        document.head.appendChild(dm);
         var csMeta = document.querySelector('meta[name="color-scheme"]');
         if (csMeta) csMeta.setAttribute('content', isDark ? 'dark' : 'light');
       }
