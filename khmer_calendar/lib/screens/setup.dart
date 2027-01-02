@@ -794,9 +794,13 @@ class _FinishOverlay extends StatefulWidget {
 class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProviderStateMixin {
   static const double _enterAt = 0.34;
   static const double _openAt = 0.46;
-  static const int _totalMs = 3900;
+  static const int _totalMs = _moveMs + _holdMs + _openMs;
   static const int _holdMs = 2700;
   static const int _flipMs = 500;
+  static const int _moveMs = 552;
+  static const int _openMs = 900;
+  /// The calendar is built while nothing moves, so its first frame cannot stutter the animation.
+  static const int _enterMs = 1600;
   late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: _totalMs));
   bool _entered = false;
 
@@ -812,10 +816,9 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
   /// Timeline of the fly and open motion, paused at [_openAt] so the new text can be read.
   double get _v {
     final ms = _controller.value * _totalMs;
-    const pauseAt = _openAt * (_totalMs - _holdMs);
-    if (ms < pauseAt) return ms / (_totalMs - _holdMs);
-    if (ms < pauseAt + _holdMs) return _openAt;
-    return (ms - _holdMs) / (_totalMs - _holdMs);
+    if (ms < _moveMs) return _openAt * ms / _moveMs;
+    if (ms < _moveMs + _holdMs) return _openAt;
+    return _openAt + (1 - _openAt) * (ms - _moveMs - _holdMs) / _openMs;
   }
 
   /// Turns [from] away around its horizontal axis and turns [to] in.
@@ -834,12 +837,12 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
   Rect _iconRect(Size size) {
     final v = _v;
     final fly = Curves.easeInOutCubic.transform(const Interval(0, 0.38).transform(v));
-    final grow = Curves.easeOutBack.transform(const Interval(0.28, 0.50).transform(v));
+    final grow = Curves.easeOutBack.transform(const Interval(0.22, _openAt).transform(v));
     final center = Offset.lerp(widget.iconFrom.center, Offset(size.width / 2, size.height / 2 - 60), fly)!;
     return Rect.fromCircle(center: center, radius: widget.iconFrom.width / 2 * (1 + 0.6 * grow));
   }
 
-  double get _open => Curves.easeInOutCubicEmphasized.transform(const Interval(_openAt, 1).transform(_v));
+  double get _open => const Cubic(0.4, 0, 0.2, 1).transform(const Interval(_openAt, 1).transform(_v));
 
   Rect _window(Size size) => Rect.lerp(_iconRect(size), Offset.zero & size, _open)!;
 
@@ -847,7 +850,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
     if (_v >= _enterAt) {
       openWindow.value = _controller.isCompleted ? null : _window(MediaQuery.sizeOf(context));
     }
-    if (_entered || _v < _enterAt) return;
+    if (_entered || _controller.value * _totalMs < _enterMs) return;
     _entered = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => widget.onEnter());
   }
@@ -926,15 +929,12 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
                 if (iconShown > 0)
                   Positioned.fromRect(
                     rect: open > 0 ? window : icon,
-                    child: Opacity(
-                      opacity: iconShown,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Color.lerp(cs.primaryContainer, cs.primary, fly),
-                          borderRadius: BorderRadius.circular(open > 0 ? radius : icon.width / 2),
-                        ),
-                        child: Icon(Icons.check, size: icon.width / 2, color: Color.lerp(cs.onPrimaryContainer, cs.onPrimary, fly)),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Color.lerp(cs.primaryContainer, cs.primary, fly)!.withValues(alpha: iconShown),
+                        borderRadius: BorderRadius.circular(open > 0 ? radius : icon.width / 2),
                       ),
+                      child: Icon(Icons.check, size: icon.width / 2, color: Color.lerp(cs.onPrimaryContainer, cs.onPrimary, fly)!.withValues(alpha: iconShown)),
                     ),
                   ),
               ],
@@ -961,16 +961,6 @@ class _CoverPainter extends CustomPainter {
       ..addRect(Offset.zero & size);
     if (hole) path.addRRect(frame);
     canvas.drawPath(path, Paint()..color = color);
-    if (!hole) return;
-    canvas.save();
-    canvas.clipPath(path);
-    canvas.drawRRect(
-      frame.shift(const Offset(0, 6)),
-      Paint()
-        ..color = const Color(0x40000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
-    );
-    canvas.restore();
   }
 
   @override

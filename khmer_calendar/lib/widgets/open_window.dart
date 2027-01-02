@@ -11,7 +11,8 @@ class OpenWindow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<Rect?>(
         valueListenable: openWindow,
-        child: child,
+        // Keeps the app as its own layer, so scaling it does not repaint it every frame.
+        child: RepaintBoundary(child: child),
         builder: (context, window, child) {
           final size = MediaQuery.sizeOf(context);
           var matrix = Matrix4.identity();
