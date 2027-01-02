@@ -13,6 +13,7 @@ import '../location.dart';
 import '../net.dart';
 import '../permissions.dart';
 import '../phone_calendar.dart';
+import '../preload.dart';
 import '../reminders.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -851,14 +852,27 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
   static const int _enterMs = 1600;
   late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: _totalMs));
   bool _entered = false;
+  bool _loaded = false;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_tick);
-    _controller.forward().whenComplete(() {
-      if (mounted) widget.onDone();
-    });
+    _play();
+    _load();
+  }
+
+  void _play() => _controller.forward().whenComplete(() {
+        if (mounted) widget.onDone();
+      });
+
+  /// Assets load behind the check. The app opens only once they are in, and a
+  /// slow connection never holds it for more than 20 seconds.
+  Future<void> _load() async {
+    await preloadAssets(context).timeout(const Duration(seconds: 20), onTimeout: () {});
+    if (!mounted) return;
+    _loaded = true;
+    if (!_controller.isAnimating && !_controller.isCompleted) _play();
   }
 
   /// Timeline of the fly and open motion, paused at [_openAt] so the new text can be read.
@@ -882,6 +896,8 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
   Rect _window(Size size) => Rect.lerp(_iconRect(size), Offset.zero & size, _open)!;
 
   void _tick() {
+    // Wait at the end of the pause, where nothing is moving.
+    if (!_loaded && _controller.value * _totalMs >= _moveMs + _holdMs) _controller.stop();
     if (_v >= _enterAt) {
       openWindow.value = _controller.isCompleted ? null : _window(MediaQuery.sizeOf(context));
     }

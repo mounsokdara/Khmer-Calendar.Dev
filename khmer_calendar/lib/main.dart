@@ -116,6 +116,10 @@ class KhmerCalendarApp extends StatefulWidget {
 class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
   late final GoRouter router;
   bool _floatingPick = false;
+
+  /// Set once at launch. A first launch goes straight to setup, which loads the
+  /// assets itself when it finishes.
+  bool? _returning;
   String _visualSig = '';
 
   @override
@@ -368,7 +372,7 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
               value: systemBarStyle(
                   Theme.of(context), Theme.of(context).colorScheme.surface),
               child: ScaleOpenBoot(
-                ready: !_floatingPick && s.hydrated,
+                ready: !_floatingPick && s.hydrated && (_returning ??= s.setupDone),
                 cover: (iconKey, away) => SplashPage(store: s, iconKey: iconKey, hideIcon: away),
                 icon: const ColoredBox(color: Colors.white, child: FittedBox(child: SplashIcon())),
                 child: child ?? const SizedBox.shrink(),
