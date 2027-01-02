@@ -142,8 +142,8 @@ DayDigest? dayDigest(
   }
   if (tasks) {
     for (final e in store.reminderEvents) {
-      if (e.done == true || !eventOccursOn(e, day)) continue;
-      names.add('${e.title} (${t(lang, isPhoneEventId(e.id) ? 'digestPhone' : 'task')})');
+      if (e.done == true || e.isCancelled || !eventOccursOn(e, day)) continue;
+      names.add('${e.title} (${t(lang, isPhoneEventId(e.id) ? 'digestPhone' : e.isEvent ? 'eventKind' : 'task')})');
       soleClock = e.allDay == true ? '' : (e.startTime ?? '');
     }
   }
@@ -309,6 +309,10 @@ class TaskReminder extends ReminderKind {
     final out = <ReminderShot>[];
     for (final e in store.events) {
       if (e.done == true) continue;
+      if (e.isEvent) {
+        out.addAll(_eventShots(lang, e, now));
+        continue;
+      }
       if (e.repeat.isNotEmpty) {
         out.addAll(_repeatShots(store, lang, e, now));
         continue;
@@ -352,6 +356,63 @@ List<ReminderShot> _repeatShots(AppStore store, Lang lang, CalendarEvent e, Date
     if (!hit) continue;
     final shot = _taskShot(store, lang, e, day, clock, now, eventDay: reminder == null ? null : target);
     if (shot != null) out.add(shot);
+  }
+  return out;
+}
+
+List<ReminderShot> _eventShots(Lang lang, CalendarEvent e, DateTime now) {
+  final first = parseIsoStrict(e.date);
+  if (first == null || e.isCancelled || e.reminders.isEmpty) return const [];
+  if (e.repeat.isEmpty) return _eventShotsOn(lang, e, first, now);
+  final today = DateTime(now.year, now.month, now.day);
+  final lead = e.reminders.fold(0, (a, b) => b > a ? b : a) ~/ (24 * 60) + 1;
+  final out = <ReminderShot>[];
+  for (var i = 0; i <= _repeatSearchDays; i++) {
+    if (i > _repeatDays + lead && out.isNotEmpty) break;
+    final day = addDays(today, i);
+    if (eventStartsOn(e, day)) out.addAll(_eventShotsOn(lang, e, day, now));
+  }
+  return out;
+}
+
+List<ReminderShot> _eventShotsOn(Lang lang, CalendarEvent e, DateTime day, DateTime now) {
+  final clock = e.allDay == true ? '' : (e.startTime ?? '');
+  var hour = 8;
+  var minute = 0;
+  if (clock.contains(':')) {
+    final p = clock.split(':');
+    hour = int.tryParse(p[0]) ?? 8;
+    minute = int.tryParse(p[1]) ?? 0;
+  }
+  final extra = [e.location.trim(), (e.notes ?? '').trim()].where((s) => s.isNotEmpty).join('\n');
+  final out = <ReminderShot>[];
+  for (final before in e.reminders) {
+    final when = DateTime(day.year, day.month, day.day, hour, minute - before);
+    if (!when.isAfter(now)) {
+      if (!_desktopCatchUp || now.difference(when) > const Duration(hours: 2)) continue;
+    }
+    final notifyDay = DateTime(when.year, when.month, when.day);
+    final gap = dayIndexOf(day) - dayIndexOf(notifyDay);
+    final name = '${e.title} (${t(lang, 'eventKind')})';
+    DayDigest digest() {
+      if (gap > 1) {
+        final at = clock.isEmpty ? '' : ' ${t(lang, 'digestAt')} ${_digestTime(clock, lang)}';
+        final info = _digestOf(lang, day, tomorrow: false, extra: extra);
+        return DayDigest('${t(lang, 'digestSoon')}$name$at', [info.title, if (info.body.isNotEmpty) info.body].join('\n'));
+      }
+      return _digestOf(lang, day, tomorrow: gap == 1, names: [name], clock: clock, extra: extra);
+    }
+
+    out.add(
+      ReminderShot(
+        'event-${e.id}-${isoOf(day)}-$before',
+        digest().title,
+        '',
+        when,
+        channel: 'tasks',
+        bodyOf: () => digest().body,
+      ),
+    );
   }
   return out;
 }

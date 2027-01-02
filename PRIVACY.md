@@ -46,7 +46,9 @@ or reminders, their titles are copied into the widget and notifications on your 
 Holidays you add with "Add holidays and sil days" go into a calendar that stays on the phone
 and is not synced; you can remove them in the same screen. "Add to phone calendar" on a task
 opens your calendar app with the task filled in; what you save there may sync to that app's
-account. You can turn the permission off at any time in your system settings.
+account. A new event is kept in this app only, unless you choose one of your phone calendars
+for it: then it is written to that calendar and may sync to that calendar's account. You can
+turn the permission off at any time in your system settings.
 
 On Windows, "start with Windows" is off unless you turn it on; when on, the app adds
 itself to your Windows start-up list, which you can remove in Windows Settings.

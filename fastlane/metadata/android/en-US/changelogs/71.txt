@@ -1,13 +1,15 @@
 Khmer Calendar 1.0.6
-- New setup with explained, skippable steps
-- Optional phone calendar: see phone events, add holidays
+- New setup with skippable steps
+- Phone calendar: see events, add holidays
 - Tasks: end date, time range, repeat (also Khmer lunar)
+- New events: location, reminders, repeat, color
 - Custom Today widget and add widget
-- Update reminder (F-Droid build opens F-Droid)
-- Full screen city weather with photos
+- Update reminder
+- Full screen city weather
 - New Day view
 - Shorter reminder text
-- Haptics renamed Vibrate, hidden if unsupported
+- Haptics is now Vibrate
 - Reworked web sound for iPhone
 - Holiday and New Year date fixes
+- Buttons stay above the navigation bar
 - App name follows app language

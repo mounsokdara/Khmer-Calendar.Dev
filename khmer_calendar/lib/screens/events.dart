@@ -14,6 +14,7 @@ import '../widgets/sil_mark.dart';
 import '../widgets/swipe_delete.dart';
 import '../widgets/task_sheet.dart';
 import '../widgets/wheel_picker.dart';
+import '../widgets/create_button.dart';
 
 class EventsPage extends StatelessWidget {
   const EventsPage({super.key, required this.store});
@@ -210,9 +211,10 @@ class _EventsBodyState extends State<_EventsBody> {
     final isTask = filter == 'task';
     final today = todayIso();
     final now = fromIso(today);
-    final current = store.events.where((e) => e.done != true && (e.date.isEmpty || eventNextDate(e, now).compareTo(today) >= 0)).toList();
-    final overdue = store.events.where((e) => e.done != true && e.date.isNotEmpty && eventNextDate(e, now).compareTo(today) < 0).toList();
-    final done = store.events.where((e) => e.done == true).toList();
+    final tasks = store.events.where((e) => !e.isEvent).toList();
+    final current = tasks.where((e) => e.done != true && (e.date.isEmpty || eventNextDate(e, now).compareTo(today) >= 0)).toList();
+    final overdue = tasks.where((e) => e.done != true && e.date.isNotEmpty && eventNextDate(e, now).compareTo(today) < 0).toList();
+    final done = tasks.where((e) => e.done == true).toList();
     final wide = MediaQuery.sizeOf(context).width >= mediumBreak;
     final xl = MediaQuery.sizeOf(context).width >= xlBreak;
     _viewKeyNow = '$filter-$_anchor';
@@ -245,11 +247,7 @@ class _EventsBodyState extends State<_EventsBody> {
                   },
                 ),
               if (isTask || filter == 'all')
-                IconButton(
-                  tooltip: t(lang, 'addTask'),
-                  onPressed: () => showTaskSheet(context, store: store),
-                  icon: const Icon(Icons.add),
-                ),
+                CreateButton(store: store),
             ],
           ),
         ),
@@ -284,7 +282,7 @@ class _EventsBodyState extends State<_EventsBody> {
                     _taskGroup(context, t(lang, 'overdue'), overdue, true),
                     _taskGroup(context, t(lang, 'currentTasks'), current, false),
                     _taskGroup(context, t(lang, 'completed'), done, false),
-                    if (store.events.isEmpty)
+                    if (tasks.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(t(lang, 'noTasks')),

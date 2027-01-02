@@ -7,6 +7,8 @@ import '../store.dart';
 import '../theme.dart';
 
 
+Color obsColor(BuildContext context, Observance item) => item.color != 0 ? Color(item.color) : dayToneColor(context, colorKind(item));
+
 class ObsRow extends StatelessWidget {
   const ObsRow({
     super.key,
@@ -66,12 +68,16 @@ class ObsRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
               ],
+              if (item.color != 0) ...[
+                Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(item.color), shape: BoxShape.circle)),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Text(
                   obsTitle(item, lang),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, height: 1.35),
+                  style: TextStyle(fontSize: 16, height: 1.35, decoration: item.cancelled ? TextDecoration.lineThrough : null),
                 ),
               ),
               if (isPhoneEventId(item.eventId)) ...[

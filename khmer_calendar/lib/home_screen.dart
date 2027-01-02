@@ -29,10 +29,10 @@ bool get canPinHomeWidget {
 }
 
 String _widgetDisplaySig(AppStore store) =>
-    '${store.lang}|${store.weekStartsOn}|${store.phoneSignature}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.allDay}:${e.repeat}:${e.title}').join(',')}|${todayIso()}';
+    '${store.lang}|${store.weekStartsOn}|${store.phoneSignature}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.allDay}:${e.repeat}:${e.title}:${e.kind}:${e.status}').join(',')}|${todayIso()}';
 
 String _widgetNotifySig(AppStore store) =>
-    '${store.notifyOn}|${store.notifyDaily}|${store.notifySil}|${store.notifyPublic}|${store.notifyOthers}|${store.notifyTasks}|${store.notifyTomorrow}|${store.tomorrowTasks}|${store.tomorrowHolidays}|${store.tomorrowLunar}|${store.phoneSignature}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.reminderDate}:${e.reminderTime}:${e.done}:${e.repeat}:${e.title}').join(',')}';
+    '${store.notifyOn}|${store.notifyDaily}|${store.notifySil}|${store.notifyPublic}|${store.notifyOthers}|${store.notifyTasks}|${store.notifyTomorrow}|${store.tomorrowTasks}|${store.tomorrowHolidays}|${store.tomorrowLunar}|${store.phoneSignature}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.reminderDate}:${e.reminderTime}:${e.done}:${e.repeat}:${e.title}:${e.kind}:${e.status}:${e.reminders.join('/')}').join(',')}';
 
 void bindHomeWidget(AppStore store) {
   if (_bound) return;
@@ -181,6 +181,7 @@ List<Map<String, String>> widgetTodayItems(AppStore store, {int days = 14}) {
   for (var i = 0; i < days; i++) {
     final iso = isoOf(DateTime(now.year, now.month, now.day + i));
     for (final o in observancesOn(iso, store.widgetEvents)) {
+      if (o.cancelled) continue;
       final String k;
       if (o.kind == Kind.sil) {
         k = 'sil';
@@ -363,7 +364,7 @@ Future<Map<String, dynamic>> _buildWidgetDisplay(AppStore store) async {
   final marks = Map<String, String>.of(data.marks);
   final names = Map<String, String>.of(data.names);
   for (final e in events) {
-    if (e.date.isEmpty) continue;
+    if (e.date.isEmpty || e.isCancelled) continue;
     final days = <String>[
       if (e.repeat.isEmpty)
         e.date
