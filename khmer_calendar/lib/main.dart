@@ -367,10 +367,17 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
                   : ThemeMode.system,
           routerConfig: router,
           builder: (context, child) {
-            syncWebThemeColor(Theme.of(context).colorScheme);
+            final platformDark =
+                MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+            final targetTheme = s.theme == 'light'
+                ? lightTheme
+                : s.theme == 'dark'
+                    ? darkTheme
+                    : (platformDark ? darkTheme : lightTheme);
+            syncWebThemeColor(targetTheme.colorScheme);
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: systemBarStyle(
-                  Theme.of(context), Theme.of(context).colorScheme.surface),
+                  targetTheme, targetTheme.colorScheme.surface),
               child: ScaleOpenBoot(
                 ready: !_floatingPick && s.hydrated && (_returning ??= s.setupDone),
                 cover: (iconKey, away) => SplashPage(store: s, iconKey: iconKey, hideIcon: away),

@@ -17,6 +17,7 @@
   <meta name="twitter:description" content="Khmer lunar calendar, holy days, holidays, weather, and reminders.">
   <meta name="twitter:image" content="https://khmercalendar.pages.dev/og.jpg">
   <meta name="theme-color" content="#D9786C">
+  <meta name="color-scheme" content="light dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -68,10 +69,34 @@
       document.getElementById('boot').style.setProperty('--boot-angle', angle + 'deg');
       // Same language rule as resolveLang in lib/i18n.dart.
       var pref = 'auto';
+      var themePref = 'system';
       try {
         var saved = JSON.parse(JSON.parse(localStorage.getItem('flutter.khmer-calendar-v4')));
         if (saved && saved.langPref) pref = saved.langPref;
+        if (saved && saved.theme) themePref = saved.theme;
       } catch (_) {}
+      // Keep meta theme-color in sync before Flutter mounts.
+      function syncBootThemeMeta() {
+        var darkMq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+        var isDark = themePref === 'dark' || (themePref !== 'light' && darkMq && darkMq.matches);
+        var color = isDark ? '#121212' : '#ffffff';
+        var oldMeta = document.querySelector('meta[name="theme-color"]');
+        if (oldMeta) oldMeta.remove();
+        var nextMeta = document.createElement('meta');
+        nextMeta.setAttribute('name', 'theme-color');
+        nextMeta.setAttribute('content', color);
+        document.head.appendChild(nextMeta);
+        var csMeta = document.querySelector('meta[name="color-scheme"]');
+        if (csMeta) csMeta.setAttribute('content', isDark ? 'dark' : 'light');
+      }
+      syncBootThemeMeta();
+      if (window.matchMedia) {
+        var bootMq = window.matchMedia('(prefers-color-scheme: dark)');
+        var onBootThemeChange = function () {
+          if (themePref === 'system' && document.getElementById('boot')) syncBootThemeMeta();
+        };
+        if (bootMq.addEventListener) bootMq.addEventListener('change', onBootThemeChange);
+      }
       if (pref === 'en' || (pref === 'auto' && !/^km/i.test(navigator.language || ''))) {
         document.getElementById('boot-name').textContent = 'Khmer Calendar';
         document.getElementById('boot-tag').textContent = 'Khmer lunar calendar';
