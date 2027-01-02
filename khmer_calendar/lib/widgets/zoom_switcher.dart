@@ -8,6 +8,31 @@ typedef ZoomPeek = String? Function(int steps);
 
 typedef MorphBuilder = Widget Function(BuildContext context, Size size, int lower, double t);
 
+/// Exposes the current parallel animation state (`isOpening` / `isClosing`)
+/// for widgets inside a [ZoomSwitcher] transition.
+class ZoomScope extends InheritedWidget {
+  const ZoomScope({
+    super.key,
+    required this.isOpening,
+    required this.isClosing,
+    required this.isPinching,
+    this.onReopen,
+    required super.child,
+  });
+
+  final bool isOpening;
+  final bool isClosing;
+  final bool isPinching;
+  final VoidCallback? onReopen;
+
+  static ZoomScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ZoomScope>();
+
+  @override
+  bool updateShouldNotify(ZoomScope old) =>
+      isOpening != old.isOpening || isClosing != old.isClosing || isPinching != old.isPinching;
+}
+
 class ZoomController {
   _ZoomSwitcherState? _s;
 
@@ -254,7 +279,31 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     });
   }
 
-  Widget _frame(BuildContext context, Size size, double pos) {
+  void _reopenFromClosing() {
+    final from = _from;
+    if (from == null || widget.index >= from) return;
+    final backKey = widget.peek?.call(from - widget.index);
+    if (backKey == null) return;
+    final gen = ++_gen;
+    _suppress = true;
+    _c.reverse().whenComplete(() {
+      if (!mounted || gen != _gen) return;
+      widget.onCommit?.call(backKey);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && gen == _gen) setState(_resetLive);
+      });
+    });
+  }
+
+  Widget _frame(
+    BuildContext context,
+    Size size,
+    double pos, {
+    required bool isOpening,
+    required bool isClosing,
+    required bool isPinching,
+    VoidCallback? onReopen,
+  }) {
     final lo = (widget.index - widget.levelsOut).toDouble();
     final hi = (widget.index + widget.levelsIn).toDouble();
     if (hi <= lo) return widget.child;
@@ -264,7 +313,13 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
     var t = p - lower;
     if (t < _snapEps) t = 0;
     if (t > 1 - _snapEps) t = 1;
-    return widget.morph(context, size, lower, t);
+    return ZoomScope(
+      isOpening: isOpening,
+      isClosing: isClosing,
+      isPinching: isPinching,
+      onReopen: onReopen,
+      child: widget.morph(context, size, lower, t),
+    );
   }
 
   @override
@@ -279,13 +334,32 @@ class _ZoomSwitcherState extends State<ZoomSwitcher> with TickerProviderStateMix
               if (_live) {
                 final z = _z.value;
                 final over = z > _hi ? z - _hi : (z < _lo ? _lo - z : 0.0);
-                final f = _frame(context, size, widget.index + z.clamp(_lo, _hi).toDouble());
+                final isOpening = z >= 0;
+                final isClosing = z < 0;
+                final f = _frame(
+                  context,
+                  size,
+                  widget.index + z.clamp(_lo, _hi).toDouble(),
+                  isOpening: isOpening,
+                  isClosing: isClosing,
+                  isPinching: !_settling,
+                );
                 return over > 0 ? Transform.scale(scale: 1 + over * 0.25, child: f) : f;
               }
               final from = _from;
               if (from != null && _c.value < 1) {
                 final e = Curves.easeInOutCubic.transform(_c.value);
-                return _frame(context, size, from + (widget.index - from) * e);
+                final isOpening = widget.index >= from;
+                final isClosing = widget.index < from;
+                return _frame(
+                  context,
+                  size,
+                  from + (widget.index - from) * e,
+                  isOpening: isOpening,
+                  isClosing: isClosing,
+                  isPinching: false,
+                  onReopen: isClosing ? _reopenFromClosing : null,
+                );
               }
               return widget.child;
             },

@@ -277,7 +277,23 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       'week>day' => _weekDayMorph(context, s, t),
       _ => _bodyFor(calViewIds[lower + 1], 1),
     };
-    return IgnorePointer(child: frame);
+    return Builder(
+      builder: (scopeContext) {
+        final scope = ZoomScope.maybeOf(scopeContext);
+        if (scope != null && !scope.isPinching) {
+          if (scope.isClosing && scope.onReopen != null) {
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: scope.onReopen,
+              child: IgnorePointer(child: frame),
+            );
+          }
+          // When opening, keep inner UI interactive like normal UI.
+          if (scope.isOpening) return frame;
+        }
+        return IgnorePointer(child: frame);
+      },
+    );
   }
 
   ({Rect grid, double sideW, bool wide}) _monthLayout(Size s) {
@@ -527,23 +543,26 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         );
       }
 
+      Widget monthRow(int r) => RepaintBoundary(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(children: [for (var c = 0; c < 7; c++) cell(r * 7 + c)]),
+            ),
+          );
+
       final weekStart = days[star * 7];
       return _WeekMorphData(
         weekStart: weekStart,
         star: star,
-        starCells: [for (var c = 0; c < 7; c++) cell(star * 7 + c)],
+        starDayIndex: idx % 7,
+        starRow: monthRow(star),
         otherRows: [
-          for (var r = 0; r < 6; r++)
-            r == star
-                ? const SizedBox.shrink()
-                : RepaintBoundary(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(children: [for (var c = 0; c < 7; c++) cell(r * 7 + c)]),
-                    ),
-                  ),
+          for (var r = 0; r < 6; r++) r == star ? const SizedBox.shrink() : monthRow(r),
         ],
-        dayRows: buildWeekDayRows(store, weekStart, _openObs, _openDay),
+        dayRows: [
+          for (final row in buildWeekDayRows(store, weekStart, _openObs, _openDay))
+            RepaintBoundary(child: row),
+        ],
         head: RepaintBoundary(
           child: ColoredBox(
             color: bg,
@@ -551,62 +570,138 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
           ),
         ),
         weekdays: RepaintBoundary(child: _weekdays(lang)),
+        lunar: RepaintBoundary(
+          child: ColoredBox(color: bg, child: _lunarLine(cursor, lang)),
+        ),
       );
     });
-    final shrink = 1 - _smooth(t * 2);
-    final grow = _smooth(t * 2 - 1);
 
+    // True parallel expansion: the selected week band opens smoothly to fill the
+    // screen while surrounding month rows ride its top/bottom edges out of view.
+    // The real Week day cards glide in simultaneously — no shrink-to-zero gap,
+    // no diagonal flying numbers, and no aspect-ratio distortion.
+    final e = _smooth(t);
+    final bandTop = gy + d.star * ch;
+    final bandBottom = bandTop + ch;
+    final clipTop = bandTop * (1 - e);
+    final clipBottom = bandBottom + (s.height - bandBottom) * e;
     final shift = _weekShift * _nearStart(1 - t);
 
-    final tiles = <Widget>[];
-    for (var r = 0; r < 6; r++) {
-      if (r == d.star) {
-        for (var c = 0; c < 7; c++) {
-          final cell = Rect.fromLTWH(8 + c * cw, gy + r * ch, cw, ch);
-          final row = Rect.fromLTWH(weekX, weekHeadH + c * weekDayH - shift, rowW, weekDayH);
-          tiles.add(
-            Positioned.fromRect(
-              rect: Rect.lerp(cell, row, t)!,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (shrink > 0.001)
-                    Transform.scale(scale: shrink, child: FittedBox(fit: BoxFit.fill, child: d.starCells[c])),
-                  if (grow > 0.001)
-                    Transform.scale(
-                      scale: grow,
-                      child: FittedBox(
-                        fit: BoxFit.fill,
-                        child: SizedBox(width: rowW, height: weekDayH, child: d.dayRows[c]),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          );
-        }
-      } else {
-        final top = gy + r * ch;
-        final dy = r < d.star ? -t * (top + ch) : t * (s.height - top);
-        tiles.add(
-          Positioned(
-            left: 0,
-            top: top,
-            width: s.width,
-            height: ch,
-            child: Transform.translate(offset: Offset(0, dy), child: d.otherRows[r]),
-          ),
-        );
-      }
-    }
+    final weekAlpha = _smooth((t - 0.04) / 0.54);
+    final monthRowAlpha = (1 - _smooth(t / 0.48)).clamp(0.0, 1.0);
+    final otherAlpha = (1 - _smooth((t - 0.12) / 0.72) * 0.85).clamp(0.0, 1.0);
+    final monthHeadAlpha = (1 - _smooth(t / 0.42)).clamp(0.0, 1.0);
+    final topShift = clipTop - bandTop;
+    final bottomShift = clipBottom - bandBottom;
+    final weekScale = 0.94 + 0.06 * e;
+    final starRowScale = 1.0 + 0.08 * e;
+    final starCenterY = bandTop + ch / 2;
+    final weekHeadTop = clipTop + (0.0 - clipTop) * e - shift;
+
     return Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.hardEdge,
       children: [
-        ...tiles,
-        Positioned(left: 0, right: 0, top: -t * gy, height: _lunarH, child: ColoredBox(color: bg, child: _lunarLine(fromIso(store.cursor), lang))),
-        Positioned(left: 0, right: 0, top: _lunarH - t * gy, height: _wdH, child: d.weekdays),
-        Positioned(left: weekX, right: weekX, top: -(1 - t) * weekHeadH - shift, height: weekHeadH, child: d.head),
+        // 1. Opening Week view clipped precisely to the parting week band.
+        Positioned(
+          left: 0,
+          right: 0,
+          top: clipTop,
+          height: math.max(0.0, clipBottom - clipTop),
+          child: ClipRect(
+            child: ColoredBox(
+              color: bg,
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                minWidth: s.width,
+                maxWidth: s.width,
+                minHeight: s.height,
+                maxHeight: s.height,
+                child: Transform.translate(
+                  offset: Offset(0, -clipTop),
+                  child: Opacity(
+                    opacity: weekAlpha,
+                    child: Transform.scale(
+                      scale: weekScale,
+                      alignment: Alignment(0, s.height > 0 ? (starCenterY / s.height) * 2 - 1 : 0.0),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          for (var c = 0; c < 7; c++)
+                            Positioned(
+                              left: weekX,
+                              width: rowW,
+                              top: weekHeadH + c * weekDayH - shift + (c - d.starDayIndex) * 18.0 * (1 - e),
+                              height: weekDayH,
+                              child: d.dayRows[c],
+                            ),
+                          Positioned(
+                            left: weekX,
+                            right: weekX,
+                            top: weekHeadTop,
+                            height: weekHeadH,
+                            child: d.head,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        // 2. Outgoing selected month row cross-fades cleanly in place without shrinking.
+        if (monthRowAlpha > 0.005)
+          Positioned(
+            left: 0,
+            top: bandTop,
+            width: s.width,
+            height: ch,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: monthRowAlpha,
+                child: Transform.scale(
+                  scale: starRowScale,
+                  child: d.starRow,
+                ),
+              ),
+            ),
+          ),
+        // 3. Surrounding month rows glide cleanly away attached to the opening edges.
+        if (otherAlpha > 0.005) ...[
+          for (var r = 0; r < 6; r++)
+            if (r != d.star)
+              Positioned(
+                left: 0,
+                top: gy + r * ch + (r < d.star ? topShift : bottomShift),
+                width: s.width,
+                height: ch,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: otherAlpha,
+                    child: d.otherRows[r],
+                  ),
+                ),
+              ),
+        ],
+        // 4. Month lunar & weekday header glides upward with the top month rows.
+        if (monthHeadAlpha > 0.005) ...[
+          Positioned(
+            left: 0,
+            right: 0,
+            top: topShift,
+            height: _lunarH,
+            child: IgnorePointer(child: Opacity(opacity: monthHeadAlpha, child: d.lunar)),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: _lunarH + topShift,
+            height: _wdH,
+            child: IgnorePointer(child: Opacity(opacity: monthHeadAlpha, child: d.weekdays)),
+          ),
+        ],
       ],
     );
   }
@@ -614,7 +709,9 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   Widget _weekDayMorph(BuildContext context, Size s, double t) {
     final ws = store.weekStartsOn;
     final lang = store.lang;
-    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final bg = theme.scaffoldBackgroundColor;
     final weekW = s.width > contentMaxWidth ? contentMaxWidth : s.width;
     final weekX = (s.width - weekW) / 2 + 8;
     final rowW = weekW - 16;
@@ -628,12 +725,11 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
         day: RepaintBoundary(
           child: SizedBox(width: s.width, height: s.height, child: DayView(memory: _scrolls, store: store, onOpenObs: _openObs, onOpenDay: _openDay)),
         ),
-        head: WeekHead(start: start, lang: lang, isThisWeek: weekStartOf(DateTime.now(), ws) == start),
+        head: RepaintBoundary(
+          child: WeekHead(start: start, lang: lang, isThisWeek: weekStartOf(DateTime.now(), ws) == start),
+        ),
       );
     });
-    final full = Rect.fromLTWH(0, 0, s.width, s.height);
-    final shrink = 1 - _smooth(t * 2);
-    final grow = _smooth(t * 2 - 1);
 
     // Zooming in from the week list scrolls just enough to show the whole day that grows.
     // At t = 0 the shift is the real scroll position, so pinching back returns to it.
@@ -646,45 +742,93 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       shift = from + (to - from) * _smooth(t / 0.3);
     }
 
-    final tiles = <Widget>[];
-    for (var i = 0; i < 7; i++) {
-      final row = Rect.fromLTWH(weekX, weekHeadH + i * weekDayH - shift, rowW, weekDayH);
-      if (i == d.star) continue;
-      final dy = i < d.star ? -t * row.bottom : t * (s.height - row.top);
-      tiles.add(
-        Positioned(
-          left: row.left,
-          top: row.top,
-          width: row.width,
-          height: row.height,
-          child: Transform.translate(offset: Offset(0, dy), child: d.rows[i]),
-        ),
-      );
-    }
+    // True parallel container transform: the selected day card expands smoothly
+    // into the full Day timeline while neighboring rows stay glued to its top and
+    // bottom edges — zero blank gap, zero shrink-to-zero box, zero aspect warping.
+    final e = _smooth(t);
     final row = Rect.fromLTWH(weekX, weekHeadH + d.star * weekDayH - shift, rowW, weekDayH);
+    final full = Rect.fromLTWH(0, 0, s.width, s.height);
+    final cardRect = Rect.lerp(row, full, e)!;
+    final insetV = 3.0 * (1 - e);
+    final visualRect = Rect.fromLTRB(cardRect.left, cardRect.top + insetV, cardRect.right, cardRect.bottom - insetV);
+    final radius = 16.0 * (1 - e);
+
+    final topShift = cardRect.top - row.top;
+    final bottomShift = cardRect.bottom - row.bottom;
+    final otherAlpha = (1 - e * 0.78).clamp(0.0, 1.0);
+    final rowAlpha = (1 - _smooth(t / 0.42)).clamp(0.0, 1.0);
+    final dayAlpha = _smooth((t - 0.06) / 0.50);
+
+    final starIso = isoOf(addDays(d.start, d.star));
+    final isSelected = starIso == store.selected;
+    final baseCardBg = isSelected
+        ? Color.alphaBlend(cs.primaryContainer.withValues(alpha: 0.35), bg)
+        : cs.surfaceContainerLow;
+    final cardBg = Color.lerp(baseCardBg, bg, _smooth(t / 0.55))!;
+
     return Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.hardEdge,
       children: [
-        ...tiles,
-        Positioned(left: weekX, right: weekX, top: -t * weekHeadH - shift, height: weekHeadH, child: d.head),
+        // 1. Neighboring week rows ride directly against the expanding card edges.
+        if (otherAlpha > 0.005) ...[
+          for (var i = 0; i < 7; i++)
+            if (i != d.star)
+              Positioned(
+                left: weekX,
+                top: weekHeadH + i * weekDayH - shift + (i < d.star ? topShift : bottomShift),
+                width: rowW,
+                height: weekDayH,
+                child: IgnorePointer(
+                  child: Opacity(opacity: otherAlpha, child: d.rows[i]),
+                ),
+              ),
+          Positioned(
+            left: weekX,
+            right: weekX,
+            top: -shift + topShift,
+            height: weekHeadH,
+            child: IgnorePointer(child: Opacity(opacity: otherAlpha, child: d.head)),
+          ),
+        ],
+        // 2. Continuously expanding card container with both views cross-fading at real scale.
         Positioned.fromRect(
-          rect: Rect.lerp(row, full, t)!,
-          child: ColoredBox(
-            color: bg,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (shrink > 0.001)
-                  Transform.scale(
-                    scale: shrink,
-                    child: FittedBox(
-                      fit: BoxFit.fill,
-                      child: SizedBox(width: rowW, height: weekDayH, child: d.rows[d.star]),
+          rect: visualRect,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: ColoredBox(
+              color: cardBg,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (dayAlpha > 0.005)
+                    OverflowBox(
+                      alignment: Alignment.topCenter,
+                      minWidth: s.width,
+                      maxWidth: s.width,
+                      minHeight: s.height,
+                      maxHeight: s.height,
+                      child: Transform.translate(
+                        offset: Offset(0, (1 - e) * 14),
+                        child: Opacity(opacity: dayAlpha, child: d.day),
+                      ),
                     ),
-                  ),
-                if (grow > 0.001) Transform.scale(scale: grow, child: FittedBox(fit: BoxFit.fill, child: d.day)),
-              ],
+                  if (rowAlpha > 0.005)
+                    IgnorePointer(
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minWidth: rowW,
+                        maxWidth: rowW,
+                        minHeight: weekDayH,
+                        maxHeight: weekDayH,
+                        child: Transform.translate(
+                          offset: Offset(0, -insetV),
+                          child: Opacity(opacity: rowAlpha, child: d.rows[d.star]),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1270,20 +1414,24 @@ class _WeekMorphData {
   const _WeekMorphData({
     required this.weekStart,
     required this.star,
-    required this.starCells,
+    required this.starDayIndex,
+    required this.starRow,
     required this.otherRows,
     required this.dayRows,
     required this.head,
     required this.weekdays,
+    required this.lunar,
   });
 
   final DateTime weekStart;
   final int star;
-  final List<Widget> starCells;
+  final int starDayIndex;
+  final Widget starRow;
   final List<Widget> otherRows;
   final List<Widget> dayRows;
   final Widget head;
   final Widget weekdays;
+  final Widget lunar;
 }
 
 class _DayMorphData {
