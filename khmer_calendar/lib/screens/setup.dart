@@ -745,6 +745,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final tint = Color.alphaBlend(cs.primary.withValues(alpha: 0.16), theme.scaffoldBackgroundColor);
     return Material(
       type: MaterialType.transparency,
       child: AbsorbPointer(
@@ -752,8 +753,8 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
           animation: _controller,
           builder: (context, _) {
             final v = _controller.value;
-            final cover = Curves.easeInOut.transform(const Interval(0, 0.22).transform(v));
-            final uncover = Curves.easeInOutCubic.transform(const Interval(0.78, 1).transform(v));
+            final cover = Curves.easeInOut.transform(const Interval(0, 0.24).transform(v));
+            final uncover = Curves.easeInOutCubic.transform(const Interval(0.76, 1).transform(v));
             final pop = Curves.easeOutBack.transform(const Interval(0.10, 0.40).transform(v));
             final popShown = const Interval(0.10, 0.25).transform(v);
             final text = Curves.easeOutCubic.transform(const Interval(0.28, 0.55).transform(v));
@@ -761,7 +762,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
             return Stack(
               fit: StackFit.expand,
               children: [
-                ColoredBox(color: theme.scaffoldBackgroundColor.withValues(alpha: cover * (1 - uncover))),
+                ColoredBox(color: tint.withValues(alpha: cover * (1 - uncover))),
                 Opacity(
                   opacity: 1 - leave,
                   child: Transform.scale(
