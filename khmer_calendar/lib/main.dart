@@ -117,8 +117,6 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
   late final GoRouter router;
   bool _floatingPick = false;
 
-  /// Set once at launch. A first launch goes straight to setup, which loads the
-  /// assets itself when it finishes.
   bool? _returning;
   String _visualSig = '';
 

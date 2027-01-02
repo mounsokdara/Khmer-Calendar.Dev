@@ -2,9 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// The one place for links: detecting, styling and opening them.
 
-/// A bare web address, without the punctuation that ends a sentence.
 const urlPattern = r'(?:https?://|\bwww\.)(?:\([^\s()]*\)|[^\s<>()\[\]`"])+(?<![.,;:!?*_\x27])';
 
 final _url = RegExp(urlPattern, caseSensitive: false);
@@ -16,11 +14,9 @@ Future<void> openExternal(String url) async {
   } catch (_) {}
 }
 
-/// Builds tappable spans and owns their recognizers.
 mixin LinkSpans<T extends StatefulWidget> on State<T> {
   final _taps = <TapGestureRecognizer>[];
 
-  /// Call at the start of build, before making new spans.
   void clearLinks() {
     for (final t in _taps) {
       t.dispose();
@@ -34,7 +30,6 @@ mixin LinkSpans<T extends StatefulWidget> on State<T> {
     super.dispose();
   }
 
-  /// [label] opening [url], or plain text when [url] is not a web or mail address.
   TextSpan linkSpan(String label, String url) {
     var target = url.trim();
     if (!_openable.hasMatch(target)) return TextSpan(text: label);
@@ -49,7 +44,6 @@ mixin LinkSpans<T extends StatefulWidget> on State<T> {
     );
   }
 
-  /// [text] with every address in it made tappable.
   List<InlineSpan> linkSpans(String text) {
     final out = <InlineSpan>[];
     var at = 0;
@@ -63,7 +57,6 @@ mixin LinkSpans<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// Use in place of [Text] wherever the content may hold a link.
 class LinkText extends StatefulWidget {
   const LinkText(this.data, {super.key, this.style});
 

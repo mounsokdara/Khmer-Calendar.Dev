@@ -16,9 +16,7 @@
   <meta name="twitter:title" content="ប្រតិទិនខ្មែរ">
   <meta name="twitter:description" content="Khmer lunar calendar, holy days, holidays, weather, and reminders.">
   <meta name="twitter:image" content="https://khmercalendar.pages.dev/og.jpg">
-  <!-- Light mode -->
   <meta name="theme-color" content="#9a3b38" media="(prefers-color-scheme: light)">
-  <!-- Dark mode -->
   <meta name="theme-color" content="#9a3b38" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
   <meta name="mobile-web-app-capable" content="yes">
@@ -32,7 +30,6 @@
   <style>
     html, body { height: 100%; margin: 0; background: #9a3b38; color: #fff; font-family: "Kantumruy Pro", system-ui, sans-serif; }
     @font-face { font-family: "Kantumruy Pro"; src: url("assets/assets/fonts/KantumruyPro.ttf"); font-display: swap; }
-    /* Fixed and on top, so nothing Flutter draws before its first frame shows through. */
     .boot { position: fixed; inset: 0; z-index: 2147483647; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; background: linear-gradient(var(--boot-angle, 155deg), #d9786c 0%, #9a3b38 42%, #5c1a1c 78%, #3a0f14 100%); }
     .boot i { position: absolute; border-radius: 50%; }
     .boot i.top { top: -80px; right: -90px; width: 280px; height: 280px; background: rgba(255,180,160,.28); }
@@ -42,7 +39,6 @@
     .boot-icon img { width: 96px; height: 96px; border-radius: 22px; }
     .boot h1 { margin: 28px 0 0; font-size: 30px; line-height: 1.25; font-weight: 700; }
     .boot p { margin: 8px 0 0; font-size: 15px; font-weight: 500; color: rgba(255,255,255,.78); }
-    /* Same motion as Flutter's indeterminate LinearProgressIndicator. */
     .boot-bar { position: relative; height: 4px; margin-top: 36px; border-radius: 99px; background: rgba(255,255,255,.28); overflow: hidden; }
     .boot-bar span { position: absolute; top: 0; bottom: 0; background: #fff; left: 0; right: 100%; }
     .boot-bar span.one { animation: head1 1.8s infinite, tail1 1.8s infinite; }
@@ -67,16 +63,13 @@
   </div>
   <script>
     (function () {
-      // Corner to corner gradient, like the one on the Dart splash.
       var angle = 180 - Math.atan(window.innerWidth / window.innerHeight) * 180 / Math.PI;
       document.getElementById('boot').style.setProperty('--boot-angle', angle + 'deg');
-      // Same language rule as resolveLang in lib/i18n.dart.
       var pref = 'auto';
       try {
         var saved = JSON.parse(JSON.parse(localStorage.getItem('flutter.khmer-calendar-v4')));
         if (saved && saved.langPref) pref = saved.langPref;
       } catch (_) {}
-      // Dynamic meta theme-color manager (defaults to brand red #9a3b38).
       var defaultThemeColor = '#9a3b38';
       var themeState = null;
       var darkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -153,8 +146,6 @@
   </script>
   <script>
     (function () {
-      // iPhone Safari has no Vibration API. Recent iOS plays a light haptic when an
-      // <input switch> is toggled, so a hidden switch clicked from a tap gives a tick.
       function isIosTouch() {
         var ua = navigator.userAgent || '';
         var ipadOs = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;

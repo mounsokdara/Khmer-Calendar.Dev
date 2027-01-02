@@ -45,7 +45,6 @@ public class PermissionManager
       throws PermissionUndefinedException {
     List<String> permissions = getLocationPermissionsFromManifest(context);
 
-    // If target is before Android M, permission is always granted
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
       return LocationPermission.always;
     }
@@ -93,7 +92,6 @@ public class PermissionManager
       return;
     }
 
-    // Before Android M, requesting permissions was not needed.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
       resultCallback.onResult(LocationPermission.always);
       return;

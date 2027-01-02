@@ -33,7 +33,6 @@ public class GeolocatorLocationService extends Service {
   private final String WAKELOCK_TAG = "GeolocatorLocationService:Wakelock";
   private final String WIFILOCK_TAG = "GeolocatorLocationService:WifiLock";
   private final LocalBinder binder = new LocalBinder(this);
-  // Service is foreground
   private boolean isForeground = false;
   private int connectedEngines = 0;
   private int listenerCount = 0;

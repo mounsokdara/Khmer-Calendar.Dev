@@ -52,7 +52,6 @@ class SkeletonBox extends StatelessWidget {
   }
 }
 
-// Placeholder rows with a title and a subtitle line, for lists that are still loading.
 class SkeletonList extends StatelessWidget {
   const SkeletonList({super.key, this.rows = 6});
 

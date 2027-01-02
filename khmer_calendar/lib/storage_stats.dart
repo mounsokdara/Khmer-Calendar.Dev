@@ -62,8 +62,6 @@ Future<int> clearAppCache() async {
   return freed;
 }
 
-/// Removes every key the app saved in SharedPreferences: settings, events,
-/// haptics mode, the release-notes cache and older storage versions.
 Future<void> clearAllStoredPrefs() async {
   try {
     final prefs = await SharedPreferences.getInstance();

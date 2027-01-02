@@ -71,8 +71,6 @@ public class GeolocationManager
       Context context,
       boolean forceAndroidLocationManager,
       @Nullable LocationOptions locationOptions) {
-    // Khmer Calendar fork: the Google Play Services (fused) backend was removed for F-Droid,
-    // so the plain Android LocationManager is always used.
     return new LocationManagerClient(context, locationOptions);
   }
 

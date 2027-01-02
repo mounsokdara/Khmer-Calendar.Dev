@@ -3,11 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// The iPhone like open and close: a page grows out of a small rect to fill the
-/// screen and shrinks back into it. Used by startup, the end of setup and Weather.
 const Curve scaleOpenCurve = Cubic(0.4, 0, 0.2, 1);
 
-/// Scales a full screen page so it covers [window].
 Matrix4 windowMatrix(Rect window, Size size) {
   if (size.isEmpty) return Matrix4.identity();
   final scale = math.max(window.width / size.width, window.height / size.height);
@@ -15,7 +12,6 @@ Matrix4 windowMatrix(Rect window, Size size) {
   return Matrix4.diagonal3Values(scale, scale, 1)..setTranslationRaw(shift.dx, shift.dy, 0);
 }
 
-/// Where [OpenWindow] currently draws the app. Null means full screen.
 final openWindow = ValueNotifier<Rect?>(null);
 
 class OpenWindow extends StatelessWidget {
@@ -25,7 +21,6 @@ class OpenWindow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<Rect?>(
         valueListenable: openWindow,
-        // Keeps the app as its own layer, so scaling it does not repaint it every frame.
         child: RepaintBoundary(child: child),
         builder: (context, window, child) => Transform(
           transform: window == null ? Matrix4.identity() : windowMatrix(window, MediaQuery.sizeOf(context)),
@@ -34,8 +29,6 @@ class OpenWindow extends StatelessWidget {
       );
 }
 
-/// Exposes the current parallel animation state (`isOpening` / `isClosing`)
-/// to widgets inside a [ScaleOpenCard] page.
 class ScaleOpenScope extends InheritedWidget {
   const ScaleOpenScope({
     super.key,
@@ -61,15 +54,8 @@ class ScaleOpenScope extends InheritedWidget {
       isOpening != old.isOpening || isClosing != old.isClosing || animation != old.animation;
 }
 
-/// The newest page opened for each group.
 final _openPages = <Object, _ScaleOpenRoute>{};
 
-/// The [closed] item stretching from [from] to fill the screen, then giving way
-/// to [child].
-///
-/// While [isOpening], everything inside [child] stays interactive like normal UI.
-/// While [isClosing], inner interaction is disabled and tapping the shrinking
-/// widget itself calls [onTapWhileClosing] so it acts as a button.
 class _Morph extends StatelessWidget {
   const _Morph({
     required this.from,
@@ -136,10 +122,6 @@ class _Morph extends StatelessWidget {
   }
 }
 
-/// A list item that grows into a full size [page] and shrinks back into its
-/// place. Its spot in the list stays empty while the page is up. Every page runs
-/// its own parallel animation: while opening, everything inside is interactive;
-/// while closing, tapping the shrinking widget acts as a button to reopen it.
 class ScaleOpenCard extends StatefulWidget {
   const ScaleOpenCard({super.key, required this.group, required this.page, required this.closed});
   final Object group;
@@ -175,7 +157,6 @@ class _ScaleOpenCardState extends State<ScaleOpenCard> {
   void _open() {
     final active = _route;
     if (active != null && active.isActive) {
-      // Tapping the same card while it is closing smoothly reopens it in place.
       active.open();
       return;
     }
@@ -197,8 +178,6 @@ class _ScaleOpenCardState extends State<ScaleOpenCard> {
     _route = route;
     navigator.push<void>(route);
 
-    // Keep the list card visible until the pushed route has painted at least one frame
-    // and begun moving away from its slot, so it never blinks out on tap.
     final anim = route.parallelAnimation;
     if (anim != null) {
       var painted = false;
@@ -385,13 +364,10 @@ class _ScaleOpenRoute extends PageRouteBuilder<void> {
     );
   }
 
-  /// No barrier, so taps outside the moving window reach the list underneath.
   @override
   Widget buildModalBarrier() => const SizedBox.shrink();
 }
 
-/// Lets flows like Setup finish hand straight off to the shared [ScaleOpenBoot]
-/// parallel open animation instead of hard-coding a separate splash transition.
 class ScaleOpenBootScope extends InheritedWidget {
   const ScaleOpenBootScope({super.key, required this.play, required super.child});
   final void Function({Duration fadeIn, Duration hold}) play;
@@ -403,8 +379,6 @@ class ScaleOpenBootScope extends InheritedWidget {
   bool updateShouldNotify(ScaleOpenBootScope old) => play != old.play;
 }
 
-/// Keeps [cover] up until [ready], then grows [icon] from the spot [cover] marks
-/// with the key into [child]. The cover hides its own icon while [away].
 class ScaleOpenBoot extends StatefulWidget {
   const ScaleOpenBoot({super.key, required this.ready, required this.cover, required this.icon, required this.child});
   final bool ready;
@@ -449,8 +423,6 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with TickerProviderStateM
     _beginOpen(_playGen);
   }
 
-  /// Cross-fades [cover] in over [fadeIn], holds for [hold], then runs the
-  /// shared parallel icon-to-app [_Morph] animation.
   void _play({Duration fadeIn = Duration.zero, Duration hold = Duration.zero}) {
     if (!mounted) return;
     final gen = ++_playGen;
@@ -494,7 +466,6 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with TickerProviderStateM
   }
 
   void _beginOpen(int gen) {
-    // One frame later the cover is laid out, so the icon has a place.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || gen != _playGen) return;
       final box = _icon.currentContext?.findRenderObject() as RenderBox?;
@@ -532,8 +503,6 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with TickerProviderStateM
             animation: _controller,
             child: RepaintBoundary(child: widget.child),
             builder: (context, child) => _Morph(
-              // Empty until the icon has a place, so nothing flashes over the cover.
-              // Keep unclipped while the cover is still fading in on top.
               from: covering && !_fadingIn ? _from ?? Rect.zero : Offset.zero & MediaQuery.sizeOf(context),
               open: covering && !_fadingIn ? scaleOpenCurve.transform(_controller.value) : 1,
               radius: 32,

@@ -44,7 +44,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   final _scrolls = ScrollMemory();
   final _zoom = ZoomController();
 
-  // Where the years list was before a pinch started moving it.
   double? _yearsFrom;
 
   late final AnimationController _reveal = AnimationController(
@@ -249,8 +248,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
     });
   }
 
-  // Zooming in from the years list scrolls until the month that grows is on screen.
-  // The scroll follows the pinch, so pinching back returns to where it was.
   double? _yearsOffsetAt(Size s, DateTime month, double t) {
     final now = _yearsKey.currentState?.scrollOffset;
     if (store.calView != 'years' || now == null) return now;
@@ -288,7 +285,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
               child: IgnorePointer(child: frame),
             );
           }
-          // When opening, keep inner UI interactive like normal UI.
           if (scope.isOpening) return frame;
         }
         return IgnorePointer(child: frame);
@@ -576,10 +572,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       );
     });
 
-    // True parallel expansion: the selected week band opens smoothly to fill the
-    // screen while surrounding month rows ride its top/bottom edges out of view.
-    // The real Week day cards glide in simultaneously — no shrink-to-zero gap,
-    // no diagonal flying numbers, and no aspect-ratio distortion.
     final e = _smooth(t);
     final bandTop = gy + d.star * ch;
     final bandBottom = bandTop + ch;
@@ -602,7 +594,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       fit: StackFit.expand,
       clipBehavior: Clip.hardEdge,
       children: [
-        // 1. Opening Week view clipped precisely to the parting week band.
         Positioned(
           left: 0,
           right: 0,
@@ -651,7 +642,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
             ),
           ),
         ),
-        // 2. Outgoing selected month row cross-fades cleanly in place without shrinking.
         if (monthRowAlpha > 0.005)
           Positioned(
             left: 0,
@@ -668,7 +658,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
               ),
             ),
           ),
-        // 3. Surrounding month rows glide cleanly away attached to the opening edges.
         if (otherAlpha > 0.005) ...[
           for (var r = 0; r < 6; r++)
             if (r != d.star)
@@ -685,7 +674,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                 ),
               ),
         ],
-        // 4. Month lunar & weekday header glides upward with the top month rows.
         if (monthHeadAlpha > 0.005) ...[
           Positioned(
             left: 0,
@@ -731,8 +719,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       );
     });
 
-    // Zooming in from the week list scrolls just enough to show the whole day that grows.
-    // At t = 0 the shift is the real scroll position, so pinching back returns to it.
     var shift = _weekShift * _nearStart(t);
     if (store.calView == 'week') {
       final from = _weekShift;
@@ -742,9 +728,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       shift = from + (to - from) * _smooth(t / 0.3);
     }
 
-    // True parallel container transform: the selected day card expands smoothly
-    // into the full Day timeline while neighboring rows stay glued to its top and
-    // bottom edges — zero blank gap, zero shrink-to-zero box, zero aspect warping.
     final e = _smooth(t);
     final row = Rect.fromLTWH(weekX, weekHeadH + d.star * weekDayH - shift, rowW, weekDayH);
     final full = Rect.fromLTWH(0, 0, s.width, s.height);
@@ -770,7 +753,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
       fit: StackFit.expand,
       clipBehavior: Clip.hardEdge,
       children: [
-        // 1. Neighboring week rows ride directly against the expanding card edges.
         if (otherAlpha > 0.005) ...[
           for (var i = 0; i < 7; i++)
             if (i != d.star)
@@ -791,7 +773,6 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
             child: IgnorePointer(child: Opacity(opacity: otherAlpha, child: d.head)),
           ),
         ],
-        // 2. Continuously expanding card container with both views cross-fading at real scale.
         Positioned.fromRect(
           rect: visualRect,
           child: ClipRRect(

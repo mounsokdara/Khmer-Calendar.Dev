@@ -52,13 +52,6 @@ class StreamHandlerImpl implements EventChannel.StreamHandler {
     this.activity = activity;
   }
 
-  /**
-   * Registers this instance as event stream handler on the given {@code messenger}.
-   *
-   * <p>Stops any previously started and unstopped calls.
-   *
-   * <p>This should be cleaned with {@link #stopListening} once the messenger is disposed of.
-   */
   void startListening(Context context, BinaryMessenger messenger) {
     if (channel != null) {
       Log.w(TAG, "Setting a event call handler before the last was disposed.");
@@ -70,11 +63,6 @@ class StreamHandlerImpl implements EventChannel.StreamHandler {
     this.context = context;
   }
 
-  /**
-   * Clears this instance from listening to method calls.
-   *
-   * <p>Does nothing if {@link #startListening} hasn't been called, or if we're already stopped.
-   */
   void stopListening() {
     if (channel == null) {
       Log.d(TAG, "Tried to stop listening when no MethodChannel had been initialized.");

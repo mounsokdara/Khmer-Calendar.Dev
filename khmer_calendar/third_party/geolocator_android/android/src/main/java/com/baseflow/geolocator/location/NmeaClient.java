@@ -112,7 +112,6 @@ public class NmeaClient {
       Calendar expiryDate = Calendar.getInstance();
       expiryDate.add(Calendar.SECOND, -5);
       if (lastNmeaMessageTime != null && lastNmeaMessageTime.before(expiryDate)) {
-        // do not use MSL for old altitude values
         return;
       }
 
@@ -120,8 +119,6 @@ public class NmeaClient {
         String[] tokens = lastNmeaMessage.split(",");
         String type = tokens[0];
 
-        // Parse altitude above sea level, Detailed description of NMEA string here
-        // http://aprs.gids.nl/nmea/#gga
         if (lastNmeaMessage.trim().matches("^\\$..GGA.*$") && tokens.length > 9) {
           if (!tokens[9].isEmpty()) {
             double mslAltitude = Double.parseDouble(tokens[9]);

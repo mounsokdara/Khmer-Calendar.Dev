@@ -104,9 +104,6 @@ class _SetupPageState extends State<SetupPage> {
     if (page == 'done') WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _syncBeforeSummary(); });
   }
 
-  /// Re-checks OS permissions (calendar included) so a toggle revoked outside
-  /// the wizard reads correctly on the summary page, instead of only being
-  /// caught silently in [_finish].
   Future<void> _syncBeforeSummary() => _run(() async {
         await keepOnlyGranted(store);
         if (phoneCalendarSupported && _calendarPerm && !await calendarAllowed() && mounted) {
@@ -354,7 +351,6 @@ class _SetupPageState extends State<SetupPage> {
 
   Widget _group(List<Widget> children) => SegmentedGroup(filled: false, children: [for (var i = 0; i < children.length; i++) _Rise(index: i, direction: direction, child: children[i])]);
 
-  /// Grows and fades [child] in when [open], and shrinks it away when closed.
   Widget _expand(bool open, Widget child) => TweenAnimationBuilder<double>(
         tween: Tween<double>(end: open ? 1 : 0),
         duration: _turn(context),
@@ -881,7 +877,6 @@ class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderState
     if (mounted) widget.onDone();
   }
 
-  /// Delay asset decoding briefly so frame 1 of the fly-in runs uncontested.
   Future<void> _load() async {
     await Future<void>.delayed(const Duration(milliseconds: 180));
     if (!mounted) return;
@@ -900,8 +895,6 @@ class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderState
     final boot = ScaleOpenBootScope.maybeOf(context);
     _hasBoot = boot != null;
     widget.onEnter();
-    // Delegate the splash reveal and icon-to-Calendar parallel open to the
-    // single shared ScaleOpenBoot widget instead of hard-coding it here.
     boot?.play(
       fadeIn: const Duration(milliseconds: 320),
       hold: const Duration(milliseconds: 520),
@@ -911,8 +904,6 @@ class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderState
   void _tick() {
     final ms = _controller.value * _totalMs;
 
-    // Pause cleanly at the end of the hold only if assets are still loading,
-    // keeping a gentle breathing halo so the pause feels alive.
     if (!_loaded && ms >= _holdEnd && _controller.isAnimating) {
       _controller.stop();
       _controller.value = _holdEnd / _totalMs;
@@ -925,7 +916,6 @@ class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderState
       _pulse.stop();
     }
 
-    // Once the checkmark has morphed into the app icon, hand off to ScaleOpenBoot.
     if (!_handoffScheduled && ms >= _morphEnd) {
       _handoffScheduled = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -959,8 +949,6 @@ class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderState
     final bg = theme.scaffoldBackgroundColor;
     final textWidth = math.min(size.width - 40, 420.0);
 
-    // Explicitly pull styles from ThemeData — never DefaultTextStyle.of(context),
-    // which in a root OverlayEntry is Flutter's giant yellow-underlined fallback style.
     final bodyStyle = (theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14)).copyWith(
       color: cs.onSurfaceVariant,
       height: 1.5,
@@ -1098,7 +1086,6 @@ class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderState
             );
 
             final faded = overlayAlpha >= 1 ? content : Opacity(opacity: overlayAlpha, child: content);
-            // During the handoff/opening phase, let touches pass straight through.
             if (isOpening && !isClosing) return IgnorePointer(ignoring: true, child: faded);
             return AbsorbPointer(child: faded);
           },

@@ -29,10 +29,6 @@ import io.flutter.plugin.common.MethodChannel;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Translates incoming Geolocator MethodCalls into well formed Java function calls for {@link
- * GeolocationManager}.
- */
 class MethodCallHandlerImpl implements MethodChannel.MethodCallHandler {
 
   private static final String TAG = "MethodCallHandlerImpl";
@@ -96,13 +92,6 @@ class MethodCallHandlerImpl implements MethodChannel.MethodCallHandler {
     }
   }
 
-  /**
-   * Registers this instance as a method call handler on the given {@code messenger}.
-   *
-   * <p>Stops any previously started and unstopped calls.
-   *
-   * <p>This should be cleaned with {@link #stopListening} once the messenger is disposed of.
-   */
   void startListening(Context context, BinaryMessenger messenger) {
     if (channel != null) {
       Log.w(TAG, "Setting a method call handler before the last was disposed.");
@@ -114,11 +103,6 @@ class MethodCallHandlerImpl implements MethodChannel.MethodCallHandler {
     this.context = context;
   }
 
-  /**
-   * Clears this instance from listening to method calls.
-   *
-   * <p>Does nothing if {@link #startListening} hasn't been called, or if we're already stopped.
-   */
   void stopListening() {
     if (channel == null) {
       Log.d(TAG, "Tried to stop listening when no MethodChannel had been initialized.");
@@ -199,13 +183,6 @@ class MethodCallHandlerImpl implements MethodChannel.MethodCallHandler {
             result.error(errorCode.toString(), errorCode.toDescription(), null));
   }
 
-  /**
-   * Retrieves the current position.
-   *
-   * <p>Listens to location updates until it receives a location or encounters an error.
-   *
-   * <p>To manually cancel this request, call {@link #onCancelGetCurrentPosition}.
-   */
   private void onGetCurrentPosition(MethodCall call, MethodChannel.Result result) {
     try {
       if (!permissionManager.hasPermission(context)) {
@@ -263,9 +240,6 @@ class MethodCallHandlerImpl implements MethodChannel.MethodCallHandler {
         });
   }
 
-  /**
-   * Cancels a request for the current position that was initiated with {@link #onGetCurrentPosition}.
-   */
   private void onCancelGetCurrentPosition(MethodCall call, MethodChannel.Result result) {
     @SuppressWarnings("unchecked")
     Map<String, Object> arguments = (Map<String, Object>) call.arguments;

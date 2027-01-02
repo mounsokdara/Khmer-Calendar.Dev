@@ -8,8 +8,6 @@ typedef ZoomPeek = String? Function(int steps);
 
 typedef MorphBuilder = Widget Function(BuildContext context, Size size, int lower, double t);
 
-/// Exposes the current parallel animation state (`isOpening` / `isClosing`)
-/// for widgets inside a [ZoomSwitcher] transition.
 class ZoomScope extends InheritedWidget {
   const ZoomScope({
     super.key,

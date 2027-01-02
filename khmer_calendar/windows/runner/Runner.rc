@@ -28,7 +28,7 @@ BEGIN
     "\0"
 END
 
-#endif    // APSTUDIO_INVOKED
+#endif
 
 IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 
@@ -77,8 +77,8 @@ BEGIN
     END
 END
 
-#endif    // English (United States) resources
+#endif
 
 #ifndef APSTUDIO_INVOKED
 
-#endif    // not APSTUDIO_INVOKED
+#endif

@@ -8,10 +8,8 @@ class SplashPage extends StatefulWidget {
   const SplashPage({super.key, required this.store, this.iconKey, this.hideIcon = false});
   final AppStore store;
 
-  /// Marks the icon, so the app can open out of it.
   final Key? iconKey;
 
-  /// True while the icon is away, growing into the app.
   final bool hideIcon;
 
   @override
@@ -20,9 +18,6 @@ class SplashPage extends StatefulWidget {
 
 class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateMixin {
   late final AnimationController _drift;
-  /// Three keyframes (not a single lerp) so the far layer drifts out, eases
-  /// through a second resting point, then eases back: a slow, ambient loop
-  /// instead of a back-and-forth bounce.
   static final Animatable<Offset> _farDrift = TweenSequence<Offset>([
     TweenSequenceItem(
       weight: 1,
@@ -38,8 +33,6 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     ),
   ]);
 
-  /// The near layer covers more ground over the same beats, which is what
-  /// actually reads as parallax (the two circles drift at different rates).
   static final Animatable<Offset> _nearDrift = TweenSequence<Offset>([
     TweenSequenceItem(
       weight: 1,
@@ -63,9 +56,6 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
-    // A separate, looping controller for the ambient motion: it keeps the
-    // background gently alive for as long as the splash is on screen,
-    // instead of being squeezed into (and capped by) the load time.
     _drift = AnimationController(vsync: this, duration: const Duration(milliseconds: 5400))..repeat();
   }
 
@@ -92,7 +82,6 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
             ),
             child: SizedBox.expand(),
           ),
-          // Far layer: smaller drift, so it reads as further back.
           Positioned(
             top: -80,
             right: -90,
@@ -108,8 +97,6 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
               ),
             ),
           ),
-          // Near layer: bigger drift than the far one, in a different phase,
-          // so the two never move in lockstep. That gap is the parallax.
           Positioned(
             bottom: -100,
             left: -110,

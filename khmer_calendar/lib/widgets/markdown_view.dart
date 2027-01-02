@@ -2,11 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'links.dart';
 
-/// Small reusable Markdown renderer: headings, bullet and numbered lists, rules,
-/// code blocks, bold, italic, inline code and clickable links.
-///
-/// Set [joinWrappedLines] for hard-wrapped documents such as license files.
-/// Leave it off for release notes, where every line break is meant.
 class MarkdownView extends StatefulWidget {
   const MarkdownView(this.data, {super.key, this.style, this.joinWrappedLines = false});
 
@@ -38,7 +33,6 @@ class _MarkdownViewState extends State<MarkdownView> with LinkSpans {
     caseSensitive: false,
   );
 
-  // Lines at least this long are treated as hard-wrapped, so the next one continues them.
   static const _wrapWidth = 55;
 
   @override
@@ -56,7 +50,7 @@ class _MarkdownViewState extends State<MarkdownView> with LinkSpans {
 
   List<_Block> _parse(List<String> lines) {
     final out = <_Block>[];
-    var open = false; // the last block can still take a wrapped line
+    var open = false;
     var inCode = false;
     var lastLength = 0;
 
@@ -93,7 +87,6 @@ class _MarkdownViewState extends State<MarkdownView> with LinkSpans {
       }
       final bullet = _bullet.firstMatch(line);
       final numbered = _numbered.firstMatch(line);
-      // A wrapped sentence may start with "1991. " or "- ", which is not a list.
       if (!wraps && bullet != null) {
         add(_Block(_Kind.item, bullet.group(2)!, marker: '\u2022', level: bullet.group(1)!.length >= 2 ? 1 : 0),
             canContinue: true);
@@ -172,7 +165,6 @@ class _MarkdownViewState extends State<MarkdownView> with LinkSpans {
       } else if (italic != null) {
         out.add(TextSpan(style: const TextStyle(fontStyle: FontStyle.italic), children: _spans(italic)));
       } else if (m.group(6) != null) {
-        // Documents keep the address visible; release notes show only the link text.
         if (widget.joinWrappedLines) {
           plain('${m.group(6)} (');
           out.add(linkSpan(_unescape(m.group(7)!), _unescape(m.group(7)!)));

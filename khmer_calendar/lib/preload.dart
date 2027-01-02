@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Loads every bundled asset once. A file that fails is left to load when used.
 Future<void> preloadAssets(BuildContext context) async {
   try {
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
