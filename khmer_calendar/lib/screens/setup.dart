@@ -14,6 +14,7 @@ import '../reminders.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../weather.dart';
+import '../widgets/open_window.dart';
 import '../widgets/overlay_page.dart';
 import '../widgets/package_downloads.dart';
 import '../widgets/scheme_chips.dart';
@@ -76,6 +77,9 @@ class _SetupPageState extends State<SetupPage> {
   bool busy = false;
   bool finished = false;
   int holidays = 0;
+  BuildContext? _iconSpot;
+  BuildContext? _titleSpot;
+  BuildContext? _subSpot;
 
   AppStore get store => widget.store;
 
@@ -211,7 +215,6 @@ class _SetupPageState extends State<SetupPage> {
           _enterCalendar();
           return;
         }
-        setState(() => finished = true);
         _showFinishOverlay();
       });
 
@@ -223,6 +226,20 @@ class _SetupPageState extends State<SetupPage> {
     }
     final theme = Theme.of(context);
     final ui = store.lang;
+    Rect? spot(BuildContext? at) {
+      if (at == null || !at.mounted) return null;
+      final box = at.findRenderObject();
+      return box is RenderBox && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null;
+    }
+
+    final icon = spot(_iconSpot);
+    final title = spot(_titleSpot);
+    final sub = spot(_subSpot);
+    if (icon == null || title == null || sub == null) {
+      _enterCalendar();
+      return;
+    }
+    setState(() => finished = true);
     late final OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => Theme(
@@ -230,6 +247,9 @@ class _SetupPageState extends State<SetupPage> {
         child: _FinishOverlay(
           title: t(ui, 'setupDoneTitle'),
           sub: t(ui, 'setupDoneSub'),
+          iconFrom: icon,
+          titleFrom: title,
+          subFrom: sub,
           onEnter: () {
             if (mounted) _enterCalendar();
           },
@@ -286,26 +306,46 @@ class _SetupPageState extends State<SetupPage> {
 
   Widget _group(List<Widget> children) => SegmentedGroup(filled: false, children: [for (var i = 0; i < children.length; i++) _Rise(index: i, direction: direction, child: children[i])]);
 
+  Widget _away(double y, Widget child) => AnimatedSlide(
+        offset: Offset(0, finished ? y : 0),
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeInCubic,
+        child: child,
+      );
+
   Widget _inset(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
 
   Widget _heading(BuildContext context, IconData icon, String title, String? sub) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final hero = icon == Icons.check;
+    Widget mark(void Function(BuildContext) keep, Widget child) => !hero
+        ? child
+        : Visibility(
+            visible: !finished,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: Builder(builder: (at) {
+              keep(at);
+              return child;
+            }),
+          );
     return _inset(Column(
       children: [
         const SizedBox(height: 8),
-        TweenAnimationBuilder<double>(
+        mark((at) => _iconSpot = at, TweenAnimationBuilder<double>(
           tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0.3, end: 1),
           duration: const Duration(milliseconds: 550),
           curve: Curves.easeOutBack,
           builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
           child: CircleAvatar(radius: 34, backgroundColor: cs.primaryContainer, child: Icon(icon, size: 34, color: cs.onPrimaryContainer)),
-        ),
+        )),
         const SizedBox(height: 14),
-        Text(title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+        mark((at) => _titleSpot = at, Text(title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center)),
         if (sub != null) ...[
           const SizedBox(height: 8),
-          Text(sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5)),
+          mark((at) => _subSpot = at, Text(sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5))),
         ],
         const SizedBox(height: 18),
       ],
@@ -509,7 +549,7 @@ class _SetupPageState extends State<SetupPage> {
     final cs = Theme.of(context).colorScheme;
     return [
       _heading(context, Icons.check, t(ui, 'setupDoneTitle'), t(ui, 'setupDoneSub')),
-      _group([
+      _away(3, _group([
         SegmentedTile(
           leading: const Icon(Icons.translate),
           title: t(ui, 'language'),
@@ -530,7 +570,7 @@ class _SetupPageState extends State<SetupPage> {
               },
               onTap: () => _open(s.id),
             ),
-      ]),
+      ])),
     ];
   }
 
@@ -635,7 +675,7 @@ class _SetupPageState extends State<SetupPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _inset(_progress(context, ui)),
+                    _away(-4, _inset(_progress(context, ui))),
                     Expanded(
                       child: ClipRect(
                         child: AnimatedSwitcher(
@@ -665,7 +705,7 @@ class _SetupPageState extends State<SetupPage> {
                         padding: EdgeInsets.only(bottom: 10),
                         child: Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))),
                       ),
-                    _inset(_footer(ui)),
+                    _away(4, _inset(_footer(ui))),
                   ],
                 ),
               ),
@@ -702,9 +742,20 @@ class _Rise extends StatelessWidget {
 }
 
 class _FinishOverlay extends StatefulWidget {
-  const _FinishOverlay({required this.title, required this.sub, required this.onEnter, required this.onDone});
+  const _FinishOverlay({
+    required this.title,
+    required this.sub,
+    required this.iconFrom,
+    required this.titleFrom,
+    required this.subFrom,
+    required this.onEnter,
+    required this.onDone,
+  });
   final String title;
   final String sub;
+  final Rect iconFrom;
+  final Rect titleFrom;
+  final Rect subFrom;
   final VoidCallback onEnter;
   final VoidCallback onDone;
 
@@ -713,8 +764,9 @@ class _FinishOverlay extends StatefulWidget {
 }
 
 class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProviderStateMixin {
-  static const double _enterAt = 0.62;
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000));
+  static const double _enterAt = 0.36;
+  static const double _openAt = 0.58;
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
   bool _entered = false;
 
   @override
@@ -726,7 +778,22 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
     });
   }
 
+  Rect _iconRect(Size size) {
+    final v = _controller.value;
+    final fly = Curves.easeInOutCubic.transform(const Interval(0, 0.36).transform(v));
+    final grow = Curves.easeOutBack.transform(const Interval(0.34, 0.56).transform(v));
+    final center = Offset.lerp(widget.iconFrom.center, Offset(size.width / 2, size.height / 2 - 60), fly)!;
+    return Rect.fromCircle(center: center, radius: widget.iconFrom.width / 2 * (1 + 0.6 * grow));
+  }
+
+  double get _open => Curves.easeInOutCubicEmphasized.transform(const Interval(_openAt, 1).transform(_controller.value));
+
+  Rect _window(Size size) => Rect.lerp(_iconRect(size), Offset.zero & size, _open)!;
+
   void _tick() {
+    if (_controller.value >= _enterAt) {
+      openWindow.value = _controller.isCompleted ? null : _window(MediaQuery.sizeOf(context));
+    }
     if (_entered || _controller.value < _enterAt) return;
     _entered = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => widget.onEnter());
@@ -734,6 +801,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
 
   @override
   void dispose() {
+    openWindow.value = null;
     _controller.removeListener(_tick);
     _controller.dispose();
     super.dispose();
@@ -743,6 +811,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final size = MediaQuery.sizeOf(context);
     final tint = Color.alphaBlend(cs.primary.withValues(alpha: 0.16), theme.scaffoldBackgroundColor);
     return Material(
       type: MaterialType.transparency,
@@ -751,54 +820,78 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
           animation: _controller,
           builder: (context, _) {
             final v = _controller.value;
-            final cover = Curves.easeInOutCubic.transform(const Interval(0, 0.28).transform(v));
-            final uncover = Curves.easeInOutCubic.transform(const Interval(0.76, 1).transform(v));
-            final pop = Curves.easeOutBack.transform(const Interval(0.10, 0.40).transform(v));
-            final text = Curves.easeOutCubic.transform(const Interval(0.14, 0.48).transform(v));
-            return FractionalTranslation(
-              translation: Offset(0, 1 - cover - uncover),
-              child: ColoredBox(
-                color: tint,
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Transform.translate(
-                        offset: Offset(0, 90 * (1 - pop) - 60 * uncover),
-                        child: Transform.rotate(
-                          angle: -0.8 * (1 - pop),
-                          child: Transform.scale(
-                            scale: pop,
-                            child: CircleAvatar(
-                              radius: 44,
-                              backgroundColor: cs.primary,
-                              child: Icon(Icons.check, size: 48, color: cs.onPrimary),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Transform.translate(
-                        offset: Offset(0, 160 * (1 - text) - 30 * uncover),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 32),
-                          child: Column(
-                            children: [
-                              Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
-                              const SizedBox(height: 8),
-                              Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+            final open = _open;
+            final icon = _iconRect(size);
+            final window = _window(size);
+            final radius = window.shortestSide / 2 * (1 - open);
+            final fly = Curves.easeInOutCubic.transform(const Interval(0.04, 0.42).transform(v));
+            final iconShown = 1 - const Interval(0, 0.35).transform(open);
+            final textLeft = 1 - const Interval(0, 0.5).transform(open);
+            final middle = Offset(size.width / 2, size.height / 2 - 60);
+            Widget flying(Rect from, double below, Widget child) {
+              final to = Offset(size.width / 2, middle.dy + below + from.height / 2);
+              final center = Offset.lerp(from.center, to, fly)! + Offset(0, 120 * open);
+              return Positioned(
+                left: center.dx - from.width / 2 - 1,
+                top: center.dy - from.height / 2,
+                width: from.width + 2,
+                child: Transform.scale(scale: textLeft, child: child),
+              );
+            }
+
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (v >= _enterAt - 0.04)
+                  CustomPaint(
+                    painter: _CoverPainter(
+                      window: window,
+                      radius: radius,
+                      color: Color.lerp(theme.scaffoldBackgroundColor, tint, const Interval(_openAt, 0.75).transform(v))!,
+                      hole: v >= _openAt,
+                    ),
                   ),
-                ),
-              ),
+                flying(widget.titleFrom, 56, Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center)),
+                flying(widget.subFrom, 100, Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5))),
+                if (iconShown > 0)
+                  Positioned.fromRect(
+                    rect: open > 0 ? window : icon,
+                    child: Opacity(
+                      opacity: iconShown,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color.lerp(cs.primaryContainer, cs.primary, fly),
+                          borderRadius: BorderRadius.circular(open > 0 ? radius : icon.width / 2),
+                        ),
+                        child: Icon(Icons.check, size: icon.width / 2, color: Color.lerp(cs.onPrimaryContainer, cs.onPrimary, fly)),
+                      ),
+                    ),
+                  ),
+              ],
             );
           },
         ),
       ),
     );
   }
+}
+
+class _CoverPainter extends CustomPainter {
+  const _CoverPainter({required this.window, required this.radius, required this.color, required this.hole});
+  final Rect window;
+  final double radius;
+  final Color color;
+  final bool hole;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size);
+    if (hole) path.addRRect(RRect.fromRectAndRadius(window, Radius.circular(radius)));
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_CoverPainter old) => old.window != window || old.radius != radius || old.color != color || old.hole != hole;
 }

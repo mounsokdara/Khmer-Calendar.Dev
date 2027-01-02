@@ -36,6 +36,7 @@ import 'store.dart';
 import 'widgets/stroke_text.dart';
 import 'theme.dart';
 import 'windows_native.dart';
+import 'widgets/open_window.dart';
 
 final store = AppStore();
 
@@ -180,7 +181,7 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
                 )),
         ShellRoute(
           builder: (ctx, state, child) =>
-              AppShell(store: widget.store, child: child),
+              OpenWindow(child: AppShell(store: widget.store, child: child)),
           routes: [
             GoRoute(
                 path: '/day',
