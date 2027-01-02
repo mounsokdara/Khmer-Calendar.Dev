@@ -76,6 +76,9 @@ class _SetupPageState extends State<SetupPage> {
   void didUpdateWidget(covariant SetupPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.stage != oldWidget.stage) direction = widget.stage >= oldWidget.stage ? 1 : -1;
+    if (page == 'done' && oldWidget.stage != widget.stage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _syncBeforeSummary(); });
+    }
   }
   bool busy = false;
   bool finished = false;
@@ -90,7 +93,13 @@ class _SetupPageState extends State<SetupPage> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStore);
+    if (page == 'done') WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _syncBeforeSummary(); });
   }
+
+  /// Re-checks OS permissions (calendar included) so a toggle revoked outside
+  /// the wizard reads correctly on the summary page, instead of only being
+  /// caught silently in [_finish].
+  Future<void> _syncBeforeSummary() => _run(() => keepOnlyGranted(store));
 
   @override
   void dispose() {
