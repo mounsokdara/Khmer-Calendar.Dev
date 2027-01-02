@@ -82,6 +82,7 @@ class _SetupPageState extends State<SetupPage> {
   }
   bool busy = false;
   bool finished = false;
+  bool _calendarPerm = false;
   int holidays = 0;
   BuildContext? _iconSpot;
   BuildContext? _titleSpot;
@@ -93,13 +94,24 @@ class _SetupPageState extends State<SetupPage> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStore);
+    _calendarPerm = widget.store.phoneCalOn;
+    if (phoneCalendarSupported && _calendarPerm) {
+      calendarAllowed().then((allowed) {
+        if (mounted && !allowed) setState(() => _calendarPerm = false);
+      });
+    }
     if (page == 'done') WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _syncBeforeSummary(); });
   }
 
   /// Re-checks OS permissions (calendar included) so a toggle revoked outside
   /// the wizard reads correctly on the summary page, instead of only being
   /// caught silently in [_finish].
-  Future<void> _syncBeforeSummary() => _run(() => keepOnlyGranted(store));
+  Future<void> _syncBeforeSummary() => _run(() async {
+        await keepOnlyGranted(store);
+        if (phoneCalendarSupported && _calendarPerm && !await calendarAllowed() && mounted) {
+          setState(() => _calendarPerm = false);
+        }
+      });
 
   @override
   void dispose() {
@@ -201,7 +213,27 @@ class _SetupPageState extends State<SetupPage> {
         if (mounted) showGpsSnack(context, store.lang, store.locationOn ? result : GpsResult.denied);
       });
 
-  Future<void> _setCalendar(bool v) => _run(() => togglePhoneCalendar(context, store, v));
+  Future<void> _setCalendarPerm(bool v) => _run(() async {
+        if (!v) {
+          setState(() => _calendarPerm = false);
+          store.setPhonePrefs(on: false);
+          await refreshPhoneEvents(store);
+          return;
+        }
+        final ok = await ensureCalendar(context, store);
+        if (!mounted) return;
+        if (ok) {
+          setState(() => _calendarPerm = true);
+          store.setPhonePrefs(on: true);
+          await refreshPhoneEvents(store);
+        }
+        if (mounted) showPermSnack(context, store.lang, 'calendar', ok);
+      });
+
+  Future<void> _setShowPhoneEvents(bool v) => _run(() async {
+        await togglePhoneCalendar(context, store, v);
+        if (mounted && v && store.phoneCalOn) setState(() => _calendarPerm = true);
+      });
 
   Future<void> _addHolidays() => _run(() async {
         if (!await ensureCalendar(context, store) || !mounted) return;
@@ -279,7 +311,7 @@ class _SetupPageState extends State<SetupPage> {
 
   bool? _enabled(String id) => switch (id) {
         'notify' => store.notifyOn,
-        'calendar' => store.phoneCalOn,
+        'calendar' => _calendarPerm || store.phoneCalOn,
         'background' => store.backgroundOn,
         'auto' => store.autoLaunchOn,
         'location' => store.locationOn || store.weatherCities.isNotEmpty,
@@ -430,17 +462,20 @@ class _SetupPageState extends State<SetupPage> {
       case 'calendar':
         return [
           _group([
-            _switch(Icons.visibility_outlined, t(ui, 'phoneShow'), store.phoneCalOn, _setCalendar, subtitle: t(ui, 'phoneShowSub')),
+            _switch(Icons.calendar_month_outlined, t(ui, 'setupAllowCalendar'), _calendarPerm, _setCalendarPerm, subtitle: t(ui, 'permCalendarSub')),
           ]),
           _expand(
-            store.phoneCalOn,
+            _calendarPerm,
             Padding(
-              padding: const EdgeInsets.only(top: 7),
+              padding: const EdgeInsets.only(top: 12),
               child: Column(
                 children: [
                   _group([
-                    _switch(Icons.widgets_outlined, t(ui, 'phoneInWidget'), store.phoneInWidget, (v) => store.setPhonePrefs(inWidget: v)),
-                    _switch(Icons.wb_sunny_outlined, t(ui, 'phoneInReminder'), store.phoneInReminder, (v) => store.setPhonePrefs(inReminder: v), subtitle: t(ui, 'phoneInReminderSub')),
+                    _switch(Icons.visibility_outlined, t(ui, 'phoneShow'), store.phoneCalOn, _setShowPhoneEvents, subtitle: t(ui, 'phoneShowSub')),
+                    if (store.phoneCalOn) ...[
+                      _switch(Icons.widgets_outlined, t(ui, 'phoneInWidget'), store.phoneInWidget, (v) => store.setPhonePrefs(inWidget: v)),
+                      _switch(Icons.wb_sunny_outlined, t(ui, 'phoneInReminder'), store.phoneInReminder, (v) => store.setPhonePrefs(inReminder: v), subtitle: t(ui, 'phoneInReminderSub')),
+                    ],
                   ]),
                   const SizedBox(height: 12),
                   _inset(
