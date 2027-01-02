@@ -320,6 +320,7 @@ class _SetupPageState extends State<SetupPage> {
           const SizedBox(height: 12),
           Center(
             child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(shape: const RoundedRectangleBorder()),
               onPressed: busy ? null : _addHolidays,
               icon: Icon(holidays > 0 ? Icons.check : Icons.event_available_outlined),
               label: Text(t(ui, 'phoneHolidayAdd')),
@@ -343,6 +344,7 @@ class _SetupPageState extends State<SetupPage> {
           const SizedBox(height: 12),
           Center(
             child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(shape: const RoundedRectangleBorder()),
               onPressed: busy ? null : () => showAddCitySheet(context, store: store, onAdded: () {}),
               icon: const Icon(Icons.location_city),
               label: Text(t(ui, 'setupPickCity')),
