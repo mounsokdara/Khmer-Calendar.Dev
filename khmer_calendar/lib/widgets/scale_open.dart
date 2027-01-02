@@ -36,52 +36,91 @@ class OpenWindow extends StatelessWidget {
 /// The newest page opened for each group.
 final _openPages = <Object, Route<void>>{};
 
-/// Opens [page] out of the widget that owns [context], and closes back into it.
-/// Every page runs its own animation, so several can move at the same time.
-/// A new page in the same [group] closes the one before it.
-Future<void> pushScaleOpen(BuildContext context, {required Widget page, Object? group}) {
-  final navigator = Navigator.of(context, rootNavigator: true);
-  final box = context.findRenderObject()! as RenderBox;
-  final from = box.localToGlobal(Offset.zero, ancestor: navigator.context.findRenderObject()) & box.size;
-  final previous = _openPages[group];
-  if (previous != null && previous.isCurrent) navigator.pop();
-  final route = _ScaleOpenRoute(
-      transitionDuration: const Duration(milliseconds: 450),
-      reverseTransitionDuration: const Duration(milliseconds: 380),
-      pageBuilder: (_, _, _) => page,
-      transitionsBuilder: (context, animation, _, child) {
-        if (MediaQuery.disableAnimationsOf(context)) return child;
-        return AnimatedBuilder(
-          animation: animation,
-          child: RepaintBoundary(child: child),
-          builder: (context, child) {
-            final size = MediaQuery.sizeOf(context);
-            final open = scaleOpenCurve.transform(animation.value);
-            final window = Rect.lerp(from, Offset.zero & size, open)!;
-            return ClipRRect(
-              clipper: _WindowClip(window, 16 * (1 - open)),
-              child: Opacity(
-                opacity: (animation.value * 4).clamp(0.0, 1.0),
-                child: Transform(transform: windowMatrix(window, size), child: child),
-              ),
-            );
-          },
-        );
-      },
-  );
-  if (group != null) {
+/// A list item that grows into a full size [page] and shrinks back into its
+/// place. Its spot in the list stays empty while the page is up. Every page runs
+/// its own animation, and a new one in the same [group] closes the one before.
+class ScaleOpenCard extends StatefulWidget {
+  const ScaleOpenCard({super.key, required this.group, required this.page, required this.closed});
+  final Object group;
+  final Widget page;
+  final Widget Function(VoidCallback open) closed;
+
+  @override
+  State<ScaleOpenCard> createState() => _ScaleOpenCardState();
+}
+
+class _ScaleOpenCardState extends State<ScaleOpenCard> {
+  bool _away = false;
+
+  void _open() {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final box = context.findRenderObject()! as RenderBox;
+    final from = box.localToGlobal(Offset.zero, ancestor: navigator.context.findRenderObject()) & box.size;
+    final previous = _openPages[widget.group];
+    if (previous != null && previous.isCurrent) navigator.pop();
+    final route = _ScaleOpenRoute(page: widget.page, card: widget.closed(() {}), from: from);
+    final group = widget.group;
     _openPages[group] = route;
+    setState(() => _away = true);
     route.completed.whenComplete(() {
       if (_openPages[group] == route) _openPages.remove(group);
+      if (mounted) setState(() => _away = false);
     });
+    navigator.push<void>(route);
   }
-  return navigator.push<void>(route);
+
+  @override
+  Widget build(BuildContext context) => Visibility(
+        visible: !_away,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: widget.closed(_open),
+      );
 }
 
 class _ScaleOpenRoute extends PageRouteBuilder<void> {
-  _ScaleOpenRoute({required super.pageBuilder, required super.transitionsBuilder, super.transitionDuration, super.reverseTransitionDuration});
+  _ScaleOpenRoute({required Widget page, required Widget card, required Rect from})
+      : super(
+          transitionDuration: const Duration(milliseconds: 450),
+          reverseTransitionDuration: const Duration(milliseconds: 380),
+          pageBuilder: (_, _, _) => page,
+          transitionsBuilder: (context, animation, _, child) {
+            if (MediaQuery.disableAnimationsOf(context)) return child;
+            return AnimatedBuilder(
+              animation: animation,
+              child: RepaintBoundary(child: child),
+              builder: (context, child) {
+                final size = MediaQuery.sizeOf(context);
+                final open = scaleOpenCurve.transform(animation.value);
+                // The card stretches with the window, then gives way to the page.
+                final cardShown = 1 - const Interval(0.1, 0.6).transform(open);
+                return Stack(
+                  children: [
+                    Positioned.fromRect(
+                      rect: Rect.lerp(from, Offset.zero & size, open)!,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12 * (1 - open)),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Opacity(
+                              opacity: 1 - cardShown,
+                              child: FittedBox(fit: BoxFit.cover, alignment: Alignment.topCenter, child: SizedBox.fromSize(size: size, child: child)),
+                            ),
+                            if (cardShown > 0) IgnorePointer(child: Opacity(opacity: cardShown, child: card)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        );
 
-  /// No barrier, so taps outside the moving window reach the page underneath.
+  /// No barrier, so taps outside the moving window reach the list underneath.
   @override
   Widget buildModalBarrier() => const SizedBox.shrink();
 }

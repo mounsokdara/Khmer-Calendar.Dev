@@ -11,6 +11,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../weather.dart';
 import '../widgets/overlay_page.dart';
+import '../widgets/scale_open.dart';
 import '../widgets/swipe_delete.dart';
 import 'weather/add_city_sheet.dart';
 import 'weather/city_card.dart';
@@ -168,15 +169,17 @@ class _WeatherPageState extends State<WeatherPage> {
                                 behavior: SnackBarBehavior.floating,
                               );
                             },
-                            child: Builder(
-                              builder: (card) => CityCard(
+                            child: ScaleOpenCard(
+                              group: CityDetailPage,
+                              page: CityDetailPage(lang: lang, city: city, snap: snap),
+                              closed: (open) => CityCard(
                                 city: city,
                                 snap: snap,
                                 error: err != null,
                                 lang: lang,
                                 onOpen: () {
                                   pushWeatherList(widget.store, _cache, selectId: id);
-                                  _openCity(card, city, snap);
+                                  open();
                                 },
                               ),
                             ),
@@ -205,7 +208,4 @@ class _WeatherPageState extends State<WeatherPage> {
     showGpsSnack(context, widget.store.lang, r);
     if (r == GpsResult.added || r == GpsResult.already) await _refresh();
   }
-
-  Future<void> _openCity(BuildContext card, City city, WeatherSnap? snap) =>
-      openCityDetail(card, lang: widget.store.lang, city: city, snap: snap);
 }

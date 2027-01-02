@@ -6,18 +6,8 @@ import '../../i18n.dart';
 import '../../theme.dart';
 import '../../weather.dart';
 import '../../widgets/overlay_page.dart';
-import '../../widgets/scale_open.dart';
 import 'cloud_photo.dart';
 import 'weather_icons.dart';
-
-Future<void> openCityDetail(
-  BuildContext context, {
-  required Lang lang,
-  required City city,
-  required WeatherSnap? snap,
-}) {
-  return pushScaleOpen(context, group: CityDetailPage, page: CityDetailPage(lang: lang, city: city, snap: snap));
-}
 
 class CityDetailPage extends StatefulWidget {
   const CityDetailPage({super.key, required this.lang, required this.city, required this.snap});
