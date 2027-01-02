@@ -344,15 +344,24 @@ class _SetupPageState extends State<SetupPage> {
           _group([_switch(Icons.rocket_launch_outlined, t(ui, 'setupAllowAutoLaunch'), store.autoLaunchOn, _setAuto, subtitle: t(ui, 'autoLaunchSub'))]),
         ];
       case 'location':
-        final names = _cityNames(ui);
         return [
           _group([
             _switch(Icons.my_location, t(ui, 'setupAllowGps'), store.locationOn, _setLocation, subtitle: t(ui, 'permLocationSub')),
+            for (final id in store.weatherCities)
+              if (cityById(id) case final city?)
+                SegmentedTile(
+                  leading: const Icon(Icons.location_city),
+                  title: ui == Lang.km ? city.name : city.nameEn,
+                  trailing: IconButton(
+                    tooltip: t(ui, 'delete'),
+                    icon: const Icon(Icons.close),
+                    onPressed: busy ? null : () => store.removeWeatherCity(id),
+                  ),
+                ),
             SegmentedTile(
-              leading: const Icon(Icons.location_city),
-              title: t(ui, 'setupPickCity'),
-              subtitle: names.isEmpty ? null : names,
-              trailing: const Icon(Icons.add_circle_outline),
+              leading: const Icon(Icons.add_location_alt_outlined),
+              title: t(ui, 'addCity'),
+              trailing: const Icon(Icons.add),
               onTap: busy ? null : () => showAddCitySheet(context, store: store, onAdded: () {}),
             ),
           ]),
