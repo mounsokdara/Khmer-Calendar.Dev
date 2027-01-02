@@ -144,10 +144,7 @@ class _ClearPageState extends State<ClearPage> {
     });
     await _finish(lang);
   }
-
-  // On Android the home-screen widgets and scheduled alarms keep their data in
-  // native storage. An empty payload through updateWidget clears it: with every
-  // notify flag off, NotifyKit.sync cancels the native alarms.
+  
   Future<void> _wipeNativeData() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
