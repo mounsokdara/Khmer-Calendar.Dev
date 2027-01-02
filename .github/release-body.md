@@ -58,6 +58,3 @@
 - Windows uninstaller closes the app first and removes its autostart entry
 - Clear all data no longer leaves a blank screen
 
-## Removed:
-- "Run setup again" option
-- "Choose your steps" in setup
