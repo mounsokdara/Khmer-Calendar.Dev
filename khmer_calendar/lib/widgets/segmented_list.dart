@@ -9,13 +9,40 @@ class SegmentedGroup extends StatelessWidget {
     super.key,
     required this.children,
     this.padding = const EdgeInsets.symmetric(horizontal: 16),
+    this.filled = true,
   });
   final List<Widget> children;
   final EdgeInsetsGeometry padding;
+  final bool filled;
+
+  static const _gap = 7.0;
+  static const _big = 26.0;
+  static const _small = 6.0;
+  static BorderRadius radiusFor(int index, int count) {
+    if (count <= 1) return BorderRadius.circular(_big);
+    if (index == 0) {
+      return const BorderRadius.only(
+        topLeft: Radius.circular(_big),
+        topRight: Radius.circular(_big),
+        bottomLeft: Radius.circular(_small),
+        bottomRight: Radius.circular(_small),
+      );
+    }
+    if (index == count - 1) {
+      return const BorderRadius.only(
+        topLeft: Radius.circular(_small),
+        topRight: Radius.circular(_small),
+        bottomLeft: Radius.circular(_big),
+        bottomRight: Radius.circular(_big),
+      );
+    }
+    return BorderRadius.circular(_small);
+  }
 
   @override
   Widget build(BuildContext context) {
     if (children.isEmpty) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
     return Center(
       child: ConstrainedBox(
         constraints: listBoxConstraints(),
@@ -23,7 +50,15 @@ class SegmentedGroup extends StatelessWidget {
           padding: padding,
           child: Column(
             children: [
-              for (final child in children) Material(type: MaterialType.transparency, child: child),
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const SizedBox(height: _gap),
+                Material(
+                  color: filled ? cs.surfaceContainerHigh : Colors.transparent,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(borderRadius: radiusFor(i, children.length)),
+                  child: children[i],
+                ),
+              ],
             ],
           ),
         ),
