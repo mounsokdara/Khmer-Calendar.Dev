@@ -5,9 +5,8 @@
 - Today widget editor
 - Day view
 - Phone calendar (Android)
-- Events with location, reminders and repeat
+- Events with location, repeat and several reminders
 - Task end time and repeat
-- Chinese festivals in every year
 - Update reminder
 - Portable mode and new uninstaller (Windows)
 - F-Droid build
@@ -34,27 +33,21 @@
 - Pinch zoom keeps the growing month or day on screen
 - Loading placeholders for weather photos and licenses
 - Web loading screen matches the app splash
-- Vibration option only shows on devices that can vibrate
 - Clear all data also resets language, setup, reminders and widgets
 - Smooth animation when switching between calendar views
-- Clearer reminder and notification text
 - Windows uninstaller shows progress and clear results
-- Sound on iPhone web works better (the silent switch still mutes it)
+- New web sound player
 
 ## Fixed:
 - Wrong Khmer New Year, Entering Vassa, ASEAN Day and equinox dates in some years
-- Anniversaries showing before their first year
 - Wrong holiday status in some years
 - Events list vanishing while pinching on wide screens
 - Events year button not following the scroll
-- Alt + scroll moving the page
 - Web loading screen zoomed out on phones
-- Double Start menu shortcut and uninstall leftovers (Windows)
+- Double Start menu shortcut (Windows)
 - No warning when saving a task with an empty title
-- In-app update works with version names like 1.0.5.1
+- In-app update accepts version names with more than four parts
 - Khmer months, festivals and New Year dates stay in the right season in every year
 - Red strip under the navigation bar on the web app
 - Browser theme color matches the app
-- Windows uninstaller closes the app first and removes its autostart entry
-- Clear all data no longer leaves a blank screen
-
+- Windows uninstaller removes the autostart entry
