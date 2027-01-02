@@ -16,7 +16,7 @@ Future<void> openCityDetail(
   required City city,
   required WeatherSnap? snap,
 }) {
-  return pushScaleOpen(context, page: CityDetailPage(lang: lang, city: city, snap: snap));
+  return pushScaleOpen(context, group: CityDetailPage, page: CityDetailPage(lang: lang, city: city, snap: snap));
 }
 
 class CityDetailPage extends StatefulWidget {

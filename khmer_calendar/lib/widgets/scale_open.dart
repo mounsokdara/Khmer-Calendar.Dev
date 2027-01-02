@@ -33,13 +33,19 @@ class OpenWindow extends StatelessWidget {
       );
 }
 
+/// The newest page opened for each group.
+final _openPages = <Object, Route<void>>{};
+
 /// Opens [page] out of the widget that owns [context], and closes back into it.
-Future<void> pushScaleOpen(BuildContext context, {required Widget page}) {
+/// Every page runs its own animation, so several can move at the same time.
+/// A new page in the same [group] closes the one before it.
+Future<void> pushScaleOpen(BuildContext context, {required Widget page, Object? group}) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final box = context.findRenderObject()! as RenderBox;
   final from = box.localToGlobal(Offset.zero, ancestor: navigator.context.findRenderObject()) & box.size;
-  return navigator.push<void>(
-    PageRouteBuilder<void>(
+  final previous = _openPages[group];
+  if (previous != null && previous.isCurrent) navigator.pop();
+  final route = _ScaleOpenRoute(
       transitionDuration: const Duration(milliseconds: 450),
       reverseTransitionDuration: const Duration(milliseconds: 380),
       pageBuilder: (_, _, _) => page,
@@ -62,8 +68,22 @@ Future<void> pushScaleOpen(BuildContext context, {required Widget page}) {
           },
         );
       },
-    ),
   );
+  if (group != null) {
+    _openPages[group] = route;
+    route.completed.whenComplete(() {
+      if (_openPages[group] == route) _openPages.remove(group);
+    });
+  }
+  return navigator.push<void>(route);
+}
+
+class _ScaleOpenRoute extends PageRouteBuilder<void> {
+  _ScaleOpenRoute({required super.pageBuilder, required super.transitionsBuilder, super.transitionDuration, super.reverseTransitionDuration});
+
+  /// No barrier, so taps outside the moving window reach the page underneath.
+  @override
+  Widget buildModalBarrier() => const SizedBox.shrink();
 }
 
 /// Keeps [cover] up until [ready], then opens [child] out of the widget that
