@@ -579,9 +579,6 @@ class _SetupPageState extends State<SetupPage> {
   @override
   Widget build(BuildContext context) {
     final ui = store.lang;
-    if (finished) {
-      return _FinishBurst(title: t(ui, 'setupDoneTitle'), sub: t(ui, 'setupDoneSub'), onDone: _enterCalendar);
-    }
     final List<Widget> body;
     if (page == 'language') {
       body = [
@@ -594,7 +591,7 @@ class _SetupPageState extends State<SetupPage> {
       final step = _stepsFor(ui).where((s) => s.id == page).firstOrNull;
       body = step == null ? const [] : _stepBody(context, step, ui);
     }
-    return PopScope(
+    final setupPage = PopScope(
       canPop: page == 'language' && !fromSummary,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !busy) _move(-1);
@@ -650,6 +647,24 @@ class _SetupPageState extends State<SetupPage> {
           ),
         ),
       ),
+    );
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
+        IgnorePointer(
+          ignoring: finished,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: finished ? 0 : 1),
+            duration: finished && !reduceMotion ? const Duration(milliseconds: 380) : Duration.zero,
+            curve: Curves.easeOut,
+            child: setupPage,
+            builder: (context, shown, child) => Opacity(opacity: shown, child: child),
+          ),
+        ),
+        if (finished) _FinishBurst(title: t(ui, 'setupDoneTitle'), sub: t(ui, 'setupDoneSub'), onDone: _enterCalendar),
+      ],
     );
   }
 }
@@ -709,6 +724,7 @@ class _FinishBurstState extends State<_FinishBurst> with SingleTickerProviderSta
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: Center(
         child: AnimatedBuilder(
           animation: _controller,
