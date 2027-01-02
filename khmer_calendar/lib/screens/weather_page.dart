@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../custom_components/slide_snackbar.dart';
 import '../home_screen.dart';
 import '../i18n.dart';
 import '../location.dart';
@@ -158,7 +159,15 @@ class _WeatherPageState extends State<WeatherPage> {
                             context: context,
                             key: 'wx-$id',
                             lang: lang,
-                            onDelete: () => store.removeWeatherCity(id),
+                            onDelete: () {
+                              final name = lang == Lang.km ? city.name : city.nameEn;
+                              store.removeWeatherCity(id);
+                              SlideSnackBar.show(
+                                context,
+                                message: t(lang, 'cityRemoved').replaceAll('{name}', name),
+                                behavior: SnackBarBehavior.floating,
+                              );
+                            },
                             child: CityCard(
                               city: city,
                               snap: snap,
