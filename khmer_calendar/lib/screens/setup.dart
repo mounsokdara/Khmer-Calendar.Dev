@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show BoxHeightStyle;
 
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
@@ -25,6 +24,7 @@ import '../widgets/scheme_chips.dart';
 import '../widgets/segmented_list.dart';
 import 'more.dart';
 import 'more/phone_calendar_page.dart';
+import 'splash.dart';
 import 'weather/add_city_sheet.dart';
 
 class _Step {
@@ -290,6 +290,7 @@ class _SetupPageState extends State<SetupPage> {
       builder: (_) => Theme(
         data: theme,
         child: _FinishOverlay(
+          store: store,
           oldTitle: t(ui, 'setupReadyTitle'),
           oldSub: t(ui, 'setupReadySub'),
           title: t(ui, 'setupDoneTitle'),
@@ -817,6 +818,7 @@ class _Rise extends StatelessWidget {
 
 class _FinishOverlay extends StatefulWidget {
   const _FinishOverlay({
+    required this.store,
     required this.oldTitle,
     required this.oldSub,
     required this.title,
@@ -827,6 +829,7 @@ class _FinishOverlay extends StatefulWidget {
     required this.onEnter,
     required this.onDone,
   });
+  final AppStore store;
   final String oldTitle;
   final String oldSub;
   final String title;
@@ -841,158 +844,367 @@ class _FinishOverlay extends StatefulWidget {
   State<_FinishOverlay> createState() => _FinishOverlayState();
 }
 
-class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProviderStateMixin {
-  static const double _enterAt = 0.34;
-  static const double _openAt = 0.46;
-  static const int _totalMs = _moveMs + _holdMs + _openMs;
-  static const int _holdMs = 2700;
-  static const int _moveMs = 552;
-  static const int _openMs = 900;
-  /// The calendar is built while nothing moves, so its first frame cannot stutter the animation.
-  static const int _enterMs = 1600;
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: _totalMs));
+class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderStateMixin {
+  static const int _flyMs = 620;
+  static const int _holdMs = 880;
+  static const int _morphMs = 520;
+  static const int _splashMs = 620;
+  static const int _openMs = 480;
+
+  static const int _holdEnd = _flyMs + _holdMs;
+  static const int _morphEnd = _holdEnd + _morphMs;
+  static const int _splashEnd = _morphEnd + _splashMs;
+  static const int _totalMs = _splashEnd + _openMs;
+
+  static const int _enterMs = 950;
+  static const int _splashMountMs = _morphEnd - 220;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: _totalMs),
+  );
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  final _splashIconKey = GlobalKey();
+  Rect? _splashIconRect;
   bool _entered = false;
   bool _loaded = false;
+  bool _splashMeasured = false;
+  bool _splashMounted = false;
+  Widget? _splashLayer;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_tick);
-    _play();
+    _controller.forward().whenComplete(_finish);
     _load();
   }
 
-  void _play() => _controller.forward().whenComplete(() {
-        if (mounted) widget.onDone();
-      });
+  void _finish() {
+    if (!_controller.isCompleted) return;
+    openWindow.value = null;
+    if (mounted) widget.onDone();
+  }
 
-  /// Assets load behind the check. The app opens only once they are in, and a
-  /// slow connection never holds it for more than 20 seconds.
+  /// Delay asset decoding briefly so frame 1 of the fly-in runs uncontested.
   Future<void> _load() async {
-    await preloadAssets(context).timeout(const Duration(seconds: 20), onTimeout: () {});
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    if (!mounted) return;
+    await preloadAssets(context).timeout(const Duration(seconds: 15), onTimeout: () {});
     if (!mounted) return;
     _loaded = true;
-    if (!_controller.isAnimating && !_controller.isCompleted) _play();
+    _pulse.stop();
+    if (!_controller.isAnimating && !_controller.isCompleted) {
+      _controller.forward().whenComplete(_finish);
+    }
   }
 
-  /// Timeline of the fly and open motion, paused at [_openAt] so the new text can be read.
-  double get _v {
-    final ms = _controller.value * _totalMs;
-    if (ms < _moveMs) return _openAt * ms / _moveMs;
-    if (ms < _moveMs + _holdMs) return _openAt;
-    return _openAt + (1 - _openAt) * (ms - _moveMs - _holdMs) / _openMs;
+  void _measureSplashIcon() {
+    if (_splashMeasured) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _splashMeasured) return;
+      final box = _splashIconKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box != null && box.hasSize) {
+        _splashMeasured = true;
+        _splashIconRect = box.localToGlobal(Offset.zero, ancestor: context.findRenderObject()) & box.size;
+      }
+    });
   }
-
-  Rect _iconRect(Size size) {
-    final v = _v;
-    final fly = Curves.easeInOutCubic.transform(const Interval(0, 0.38).transform(v));
-    final grow = Curves.easeOutBack.transform(const Interval(0.22, _openAt).transform(v));
-    final center = Offset.lerp(widget.iconFrom.center, Offset(size.width / 2, size.height / 2 - 60), fly)!;
-    return Rect.fromCircle(center: center, radius: widget.iconFrom.width / 2 * (1 + 0.6 * grow));
-  }
-
-  double get _open => scaleOpenCurve.transform(const Interval(_openAt, 1).transform(_v));
-
-  Rect _window(Size size) => Rect.lerp(_iconRect(size), Offset.zero & size, _open)!;
 
   void _tick() {
-    // Wait at the end of the pause, where nothing is moving.
-    if (!_loaded && _controller.value * _totalMs >= _moveMs + _holdMs) _controller.stop();
-    if (_v >= _enterAt) {
-      openWindow.value = _controller.isCompleted ? null : _window(MediaQuery.sizeOf(context));
+    final ms = _controller.value * _totalMs;
+
+    // Quietly mount Calendar behind the overlay while holding at "You're all set".
+    if (!_entered && ms >= _enterMs) {
+      _entered = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onEnter();
+      });
     }
-    if (_entered || _controller.value * _totalMs < _enterMs) return;
-    _entered = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onEnter());
+
+    // Mount SplashPage slightly before it fades in so its first frame never stutters.
+    if (!_splashMounted && ms >= _splashMountMs) {
+      _splashMounted = true;
+      _splashLayer = RepaintBoundary(
+        child: SplashPage(store: widget.store, iconKey: _splashIconKey, hideIcon: true),
+      );
+      _measureSplashIcon();
+    }
+
+    // Pause cleanly at the end of the hold only if assets are still loading,
+    // keeping a gentle breathing halo so the pause feels alive.
+    if (!_loaded && ms >= _holdEnd && _controller.isAnimating) {
+      _controller.stop();
+      _controller.value = _holdEnd / _totalMs;
+      if (!_pulse.isAnimating) _pulse.repeat();
+    }
+
+    // Keep the breathing pulse alive only during hold.
+    if (ms >= _flyMs && ms < _holdEnd && !_pulse.isAnimating && !_controller.isCompleted) {
+      _pulse.repeat();
+    } else if (ms >= _morphEnd && _pulse.isAnimating) {
+      _pulse.stop();
+    }
+
+    // Drive the GPU-composited OpenWindow reveal during the final icon-to-app zoom.
+    if (ms >= _splashEnd) {
+      final p = ((ms - _splashEnd) / _openMs).clamp(0.0, 1.0);
+      final open = scaleOpenCurve.transform(p);
+      final size = MediaQuery.sizeOf(context);
+      final from = _targetIconRect(size);
+      openWindow.value = _controller.isCompleted ? null : Rect.lerp(from, Offset.zero & size, open)!;
+    }
   }
+
+  Rect _targetIconRect(Size size) =>
+      _splashIconRect ?? Rect.fromCenter(center: Offset(size.width / 2, size.height / 2 - 58), width: 128, height: 128);
+
+  double _seg(double ms, double start, double end) => ((ms - start) / (end - start)).clamp(0.0, 1.0);
 
   @override
   void dispose() {
     openWindow.value = null;
     _controller.removeListener(_tick);
     _controller.dispose();
+    _pulse.dispose();
     super.dispose();
   }
+
+  Widget _buildCachedText(String text, TextStyle style, double width) => RepaintBoundary(
+        child: SizedBox(
+          width: width,
+          child: Text(text, textAlign: TextAlign.center, style: style),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final size = MediaQuery.sizeOf(context);
-    final tint = Color.alphaBlend(cs.primary.withValues(alpha: 0.16), theme.scaffoldBackgroundColor);
+    final bg = theme.scaffoldBackgroundColor;
+    final textWidth = math.min(size.width - 40, 420.0);
+    final oldTitleStyle = DefaultTextStyle.of(context).style.merge(theme.textTheme.headlineSmall);
+    final oldSubStyle = DefaultTextStyle.of(context).style.merge(TextStyle(color: cs.onSurfaceVariant, height: 1.5));
+
+    final oldTitleWidget = _buildCachedText(widget.oldTitle, oldTitleStyle, math.max(widget.titleFrom.width + 4, textWidth));
+    final oldSubWidget = _buildCachedText(widget.oldSub, oldSubStyle, math.max(widget.subFrom.width + 4, textWidth));
+    final newTitleWidget = _buildCachedText(widget.title, oldTitleStyle, textWidth);
+    final newSubWidget = _buildCachedText(widget.sub, oldSubStyle, textWidth);
+
+    final appIconArtwork = RepaintBoundary(
+      child: Image.asset(
+        'assets/icons/icon-512.png',
+        width: 96,
+        height: 96,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => const Icon(Icons.calendar_month, size: 64, color: Color(0xFF9A3B38)),
+      ),
+    );
+
+    final holdCenter = Offset(size.width / 2, size.height / 2 - 58);
+
     return Material(
       type: MaterialType.transparency,
       child: AbsorbPointer(
         child: AnimatedBuilder(
-          animation: _controller,
+          animation: Listenable.merge([_controller, _pulse]),
           builder: (context, _) {
-            final v = _v;
-            final open = _open;
-            final icon = _iconRect(size);
-            final window = _window(size);
-            final radius = window.shortestSide / 2 * (1 - open);
-            final fly = Curves.easeInOutCubic.transform(const Interval(0.04, 0.42).transform(v));
-            final iconShown = 1 - const Interval(0, 0.22).transform(open);
-            final textLeft = 1 - const Interval(0, 0.5).transform(open);
-            final middle = Offset(size.width / 2, size.height / 2 - 60);
-            Widget flying(Rect from, double below, Widget child) {
-              final to = Offset(size.width / 2, middle.dy + below + from.height / 2);
-              final center = Offset.lerp(from.center, to, fly)! + Offset(0, 120 * open);
-              final width = math.max(from.width + 2, math.min(size.width - 32, 420.0));
-              return Positioned(
-                key: ValueKey(below),
-                left: center.dx - width / 2,
-                top: center.dy - from.height / 2,
-                width: width,
-                child: Transform.scale(scale: textLeft, child: child),
-              );
+            final ms = _controller.value * _totalMs;
+
+            // Phase progress values
+            final bgIn = Curves.easeOut.transform(_seg(ms, 0, 220));
+            final fly = Curves.easeInOutCubicEmphasized.transform(_seg(ms, 0, 560));
+            final grow = Curves.easeOutBack.transform(_seg(ms, 180, _flyMs));
+            final morph = Curves.easeInOutCubicEmphasized.transform(_seg(ms, _holdEnd, _morphEnd));
+            final splashIn = Curves.easeOutCubic.transform(_seg(ms, _morphEnd, _morphEnd + 380));
+            final splashAlign = Curves.easeInOutCubicEmphasized.transform(_seg(ms, _morphEnd, _morphEnd + 340));
+            final openRaw = _seg(ms, _splashEnd, _totalMs);
+            final open = scaleOpenCurve.transform(openRaw);
+
+            // Text transitions (GPU-composited fade + slide, zero per-letter layout)
+            final oldOut = Curves.easeIn.transform(_seg(ms, 0, 200));
+            final newIn = Curves.easeOutCubic.transform(_seg(ms, 220, 580));
+            final newOut = Curves.easeInCubic.transform(_seg(ms, _holdEnd, _holdEnd + 260));
+            final newAlpha = (newIn * (1 - newOut)).clamp(0.0, 1.0);
+            final newDy = (1 - newIn) * 20 + newOut * 16;
+
+            // Hero icon rect across all phases
+            final checkDiameter = widget.iconFrom.width + (116.0 - widget.iconFrom.width) * grow.clamp(0.0, 1.12);
+            final checkCenter = Offset.lerp(widget.iconFrom.center, holdCenter, fly)!;
+            final checkRect = Rect.fromCenter(center: checkCenter, width: checkDiameter, height: checkDiameter);
+            final iconSquareRect = Rect.fromCenter(center: holdCenter, width: 128, height: 128);
+            final targetRect = _targetIconRect(size);
+
+            Rect heroRect;
+            if (ms < _holdEnd) {
+              heroRect = checkRect;
+            } else if (ms < _morphEnd) {
+              heroRect = Rect.lerp(checkRect, iconSquareRect, morph)!;
+            } else if (ms < _splashEnd) {
+              heroRect = Rect.lerp(iconSquareRect, targetRect, splashAlign)!;
+            } else {
+              heroRect = Rect.lerp(targetRect, Offset.zero & size, open)!;
             }
 
+            final heroRadius = ms < _holdEnd
+                ? heroRect.shortestSide / 2
+                : ms < _morphEnd
+                    ? (heroRect.shortestSide / 2) + (32.0 - heroRect.shortestSide / 2) * morph
+                    : 32.0 * (1 - open);
+
+            final checkBg = Color.lerp(cs.primaryContainer, cs.primary, fly)!;
+            final heroBg = ms < _holdEnd ? checkBg : Color.lerp(checkBg, Colors.white, morph)!;
+            final checkFg = Color.lerp(cs.onPrimaryContainer, cs.onPrimary, fly)!;
+            final checkAlpha = (1 - _seg(morph, 0.0, 0.55)).clamp(0.0, 1.0);
+            final artAlpha = Curves.easeOutCubic.transform(_seg(morph, 0.22, 0.92));
+            final heroFadeOut = 1 - Curves.easeOut.transform(_seg(openRaw, 0.0, 0.30));
+
+            // Halo pulse during hold
+            final haloFade = (1 - morph) * _seg(ms, 260, 520);
+            final pulseT = _pulse.value;
+            final haloScale = 1.0 + 0.34 * Curves.easeOut.transform(pulseT);
+            final haloAlpha = (0.28 * (1 - pulseT) * haloFade).clamp(0.0, 1.0);
+
+            final splashLayer = _splashLayer;
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (v >= _enterAt - 0.04)
-                  CustomPaint(
-                    painter: _CoverPainter(
-                      window: window,
-                      radius: radius,
-                      color: Color.lerp(theme.scaffoldBackgroundColor, tint, const Interval(_openAt, 0.8).transform(v))!,
-                      hole: v >= _openAt,
+                // 1. Clean opaque setup background (stops once splash fully covers or opens)
+                if (splashIn < 1 && openRaw == 0)
+                  bgIn >= 1
+                      ? ColoredBox(color: bg)
+                      : Opacity(opacity: bgIn, child: ColoredBox(color: bg)),
+
+                // 2. Warm Splash backdrop (pre-laid out invisibly, fades in during Phase D, peels open in Phase E)
+                if (splashLayer != null && open < 1)
+                  splashIn <= 0
+                      ? Visibility(
+                          visible: false,
+                          maintainSize: true,
+                          maintainAnimation: true,
+                          maintainState: true,
+                          child: splashLayer,
+                        )
+                      : openRaw > 0
+                          ? ClipPath(
+                              clipper: _HoleClipper(window: heroRect, radius: heroRadius),
+                              child: splashLayer,
+                            )
+                          : splashIn >= 1
+                              ? splashLayer
+                              : Opacity(
+                                  opacity: splashIn,
+                                  child: Transform.scale(
+                                    scale: 1.04 - 0.04 * splashIn,
+                                    child: splashLayer,
+                                  ),
+                                ),
+
+                // 3. Old setup summary title & subtitle fading swiftly out of the checkmark's path
+                if (oldOut < 1) ...[
+                  Positioned(
+                    left: (size.width - math.max(widget.titleFrom.width + 4, textWidth)) / 2,
+                    top: widget.titleFrom.top + 12 * oldOut,
+                    child: Opacity(opacity: 1 - oldOut, child: oldTitleWidget),
+                  ),
+                  Positioned(
+                    left: (size.width - math.max(widget.subFrom.width + 4, textWidth)) / 2,
+                    top: widget.subFrom.top + 12 * oldOut,
+                    child: Opacity(opacity: 1 - oldOut, child: oldSubWidget),
+                  ),
+                ],
+
+                // 4. "You're all set" title & subtitle gliding in below the checkmark
+                if (newAlpha > 0)
+                  Positioned(
+                    left: (size.width - textWidth) / 2,
+                    top: holdCenter.dy + 76 + newDy,
+                    child: Opacity(
+                      opacity: newAlpha,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          newTitleWidget,
+                          const SizedBox(height: 10),
+                          newSubWidget,
+                        ],
+                      ),
                     ),
                   ),
-                flying(
-                  widget.titleFrom,
-                  56,
-                  _FlipLetters(
-                    animation: _controller,
-                    totalMs: _totalMs,
-                    from: widget.oldTitle,
-                    to: widget.title,
-                    fromWidth: widget.titleFrom.width + 2,
-                    style: DefaultTextStyle.of(context).style.merge(theme.textTheme.headlineSmall),
-                  ),
-                ),
-                flying(
-                  widget.subFrom,
-                  100,
-                  _FlipLetters(
-                    animation: _controller,
-                    totalMs: _totalMs,
-                    from: widget.oldSub,
-                    to: widget.sub,
-                    fromWidth: widget.subFrom.width + 2,
-                    style: DefaultTextStyle.of(context).style.merge(TextStyle(color: cs.onSurfaceVariant, height: 1.5)),
-                  ),
-                ),
-                if (iconShown > 0)
+
+                // 5. Subtle breathing halo behind the checkmark during the celebratory hold
+                if (haloAlpha > 0.01)
                   Positioned.fromRect(
-                    rect: open > 0 ? window : icon,
+                    rect: heroRect,
+                    child: IgnorePointer(
+                      child: Transform.scale(
+                        scale: haloScale,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: cs.primary.withValues(alpha: haloAlpha),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                // 6. Hero morphing badge: Checkmark circle -> Khmer Calendar App Icon -> Expanding window
+                if (heroFadeOut > 0)
+                  Positioned.fromRect(
+                    rect: heroRect,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: Color.lerp(cs.primaryContainer, cs.primary, fly)!.withValues(alpha: iconShown),
-                        borderRadius: BorderRadius.circular(open > 0 ? radius : icon.width / 2),
+                        color: heroBg.withValues(alpha: heroFadeOut),
+                        borderRadius: BorderRadius.circular(heroRadius),
+                        boxShadow: morph > 0 && openRaw == 0
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.28 * morph),
+                                  blurRadius: 36 * morph,
+                                  offset: Offset(0, 14 * morph),
+                                ),
+                                if (splashIn > 0)
+                                  BoxShadow(
+                                    color: Colors.white.withValues(alpha: 0.12 * splashIn),
+                                    spreadRadius: 8 * splashIn,
+                                  ),
+                              ]
+                            : null,
                       ),
-                      child: Icon(Icons.check, size: icon.width / 2, color: Color.lerp(cs.onPrimaryContainer, cs.onPrimary, fly)!.withValues(alpha: iconShown)),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (checkAlpha > 0)
+                            Opacity(
+                              opacity: (checkAlpha * heroFadeOut).clamp(0.0, 1.0),
+                              child: Transform.scale(
+                                scale: 1 - 0.35 * morph,
+                                child: Icon(
+                                  Icons.check_rounded,
+                                  size: heroRect.shortestSide * 0.5,
+                                  color: checkFg,
+                                ),
+                              ),
+                            ),
+                          if (artAlpha > 0)
+                            Opacity(
+                              opacity: (artAlpha * heroFadeOut).clamp(0.0, 1.0),
+                              child: Transform.scale(
+                                scale: 0.72 + 0.28 * artAlpha,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(22 * (1 - open)),
+                                  child: appIconArtwork,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -1004,136 +1216,17 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
   }
 }
 
-class _CoverPainter extends CustomPainter {
-  const _CoverPainter({required this.window, required this.radius, required this.color, required this.hole});
+class _HoleClipper extends CustomClipper<Path> {
+  const _HoleClipper({required this.window, required this.radius});
   final Rect window;
   final double radius;
-  final Color color;
-  final bool hole;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final frame = RRect.fromRectAndRadius(window, Radius.circular(radius));
-    final path = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(Offset.zero & size);
-    if (hole) path.addRRect(frame);
-    canvas.drawPath(path, Paint()..color = color);
-  }
+  Path getClip(Size size) => Path()
+    ..fillType = PathFillType.evenOdd
+    ..addRect(Offset.zero & size)
+    ..addRRect(RRect.fromRectAndRadius(window, Radius.circular(radius)));
 
   @override
-  bool shouldRepaint(_CoverPainter old) => old.window != window || old.radius != radius || old.color != color || old.hole != hole;
-}
-
-/// Flips [from] into [to] one letter after another.
-class _FlipLetters extends StatefulWidget {
-  const _FlipLetters({required this.animation, required this.totalMs, required this.from, required this.to, required this.fromWidth, required this.style});
-  final Animation<double> animation;
-  final int totalMs;
-  final String from;
-  final String to;
-  final double fromWidth;
-  final TextStyle style;
-
-  @override
-  State<_FlipLetters> createState() => _FlipLettersState();
-}
-
-class _FlipLettersState extends State<_FlipLetters> {
-  // A Khmer letter keeps its subscripts and vowels, so it still shapes correctly.
-  static final _letter = RegExp(r'[\u1780-\u17B3](?:\u17D2[\u1780-\u17B3]|[\u17B4-\u17D1\u17D3\u17DD])*|.', unicode: true, dotAll: true);
-  List<(TextPainter, Offset)>? _from;
-  List<(TextPainter, Offset)>? _to;
-  double _width = 0;
-  double _height = 0;
-
-  /// Lays each letter out once, at its place in the whole paragraph.
-  List<(TextPainter, Offset)> _layout(String text, double wrap, TextScaler scaler) {
-    final whole = TextPainter(text: TextSpan(text: text, style: widget.style), textAlign: TextAlign.center, textDirection: TextDirection.ltr, textScaler: scaler)
-      ..layout(minWidth: wrap, maxWidth: wrap);
-    final letters = <(TextPainter, Offset)>[];
-    for (final match in _letter.allMatches(text)) {
-      final boxes = whole.getBoxesForSelection(TextSelection(baseOffset: match.start, extentOffset: match.end), boxHeightStyle: BoxHeightStyle.max);
-      if (boxes.isEmpty || match[0]!.trim().isEmpty) continue;
-      final painter = TextPainter(text: TextSpan(text: match[0], style: widget.style), textDirection: TextDirection.ltr, textScaler: scaler)..layout();
-      letters.add((painter, Offset((_width - wrap) / 2 + boxes.first.left, boxes.first.top)));
-    }
-    _height = math.max(_height, whole.height);
-    whole.dispose();
-    return letters;
-  }
-
-  void _clear() {
-    for (final (painter, _) in [...?_from, ...?_to]) {
-      painter.dispose();
-    }
-    _from = null;
-    _to = null;
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _clear();
-  }
-
-  @override
-  void dispose() {
-    _clear();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        if (_from == null || _width != box.maxWidth) {
-          _clear();
-          _width = box.maxWidth;
-          _height = 0;
-          final scaler = MediaQuery.textScalerOf(context);
-          _from = _layout(widget.from, math.min(widget.fromWidth, _width), scaler);
-          _to = _layout(widget.to, _width, scaler);
-        }
-        return RepaintBoundary(
-          child: CustomPaint(size: Size(_width, _height), painter: _FlipPainter(widget.animation, widget.totalMs, _from!, _to!)),
-        );
-      });
-}
-
-class _FlipPainter extends CustomPainter {
-  _FlipPainter(this.animation, this.totalMs, this.from, this.to) : super(repaint: animation);
-  final Animation<double> animation;
-  final int totalMs;
-  final List<(TextPainter, Offset)> from;
-  final List<(TextPainter, Offset)> to;
-
-  static const _startMs = 200;
-  static const _spanMs = 1100;
-  static const _letterMs = 360;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final ms = animation.value * totalMs;
-    final count = math.max(from.length, to.length);
-    final step = count > 1 ? (_spanMs - _letterMs) / (count - 1) : 0.0;
-    void letters(List<(TextPainter, Offset)> list, bool entering) {
-      for (var i = 0; i < list.length; i++) {
-        final p = Curves.easeInOut.transform(((ms - _startMs - i * step) / _letterMs).clamp(0.0, 1.0));
-        if ((p >= 0.5) != entering) continue;
-        final (painter, at) = list[i];
-        final middle = at.dy + painter.height / 2;
-        canvas.save();
-        canvas.translate(0, middle);
-        canvas.scale(1, math.cos(p * math.pi).abs());
-        canvas.translate(0, -middle);
-        painter.paint(canvas, at);
-        canvas.restore();
-      }
-    }
-
-    letters(from, false);
-    letters(to, true);
-  }
-
-  @override
-  bool shouldRepaint(_FlipPainter old) => old.from != from || old.to != to;
+  bool shouldReclip(_HoleClipper old) => old.window != window || old.radius != radius;
 }
