@@ -202,6 +202,23 @@ Future<void> _openSettingsFor(String kind) async {
   await wait;
 }
 
+Future<void> _browserPermissionDialog(BuildContext ctx, AppStore store, String kind) {
+  return showDialog<void>(
+    context: ctx,
+    builder: (d) => AlertDialog(
+      title: Text(t(store.lang, 'permNotAllowed')),
+      content: Text('${t(store.lang, _kindTitleKey(kind))}\n\n${t(store.lang, 'permBrowserBody')}'),
+      actions: equalDialogActions([
+        FilledButton(
+          onPressed: () => Navigator.pop(d),
+          style: dialogBtnStyle(),
+          child: dlgLabel(t(store.lang, 'ok')),
+        ),
+      ]),
+    ),
+  );
+}
+
 Future<bool> promptIfDenied(
   AppStore store, {
   BuildContext? context,
@@ -212,6 +229,10 @@ Future<bool> promptIfDenied(
   if (!_canGrant(kind)) return true;
   final ctx = context;
   if (ctx == null || !ctx.mounted) return false;
+  if (kIsWeb) {
+    await _browserPermissionDialog(ctx, store, kind);
+    return allowed();
+  }
   final open = await showDialog<bool>(
     context: ctx,
     barrierDismissible: false,

@@ -212,7 +212,36 @@ class _SetupPageState extends State<SetupPage> {
           return;
         }
         setState(() => finished = true);
+        _showFinishOverlay();
       });
+
+  void _showFinishOverlay() {
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) {
+      _enterCalendar();
+      return;
+    }
+    final theme = Theme.of(context);
+    final ui = store.lang;
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => Theme(
+        data: theme,
+        child: _FinishOverlay(
+          title: t(ui, 'setupDoneTitle'),
+          sub: t(ui, 'setupDoneSub'),
+          onEnter: () {
+            if (mounted) _enterCalendar();
+          },
+          onDone: () {
+            entry.remove();
+            entry.dispose();
+          },
+        ),
+      ),
+    );
+    overlay.insert(entry);
+  }
 
   bool? _enabled(String id) => switch (id) {
         'notify' => store.notifyOn,
@@ -591,10 +620,10 @@ class _SetupPageState extends State<SetupPage> {
       final step = _stepsFor(ui).where((s) => s.id == page).firstOrNull;
       body = step == null ? const [] : _stepBody(context, step, ui);
     }
-    final setupPage = PopScope(
-      canPop: page == 'language' && !fromSummary,
+    return PopScope(
+      canPop: !finished && page == 'language' && !fromSummary,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !busy) _move(-1);
+        if (!didPop && !busy && !finished) _move(-1);
       },
       child: Scaffold(
         body: SafeArea(
@@ -648,24 +677,6 @@ class _SetupPageState extends State<SetupPage> {
         ),
       ),
     );
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
-        IgnorePointer(
-          ignoring: finished,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: finished ? 0 : 1),
-            duration: finished && !reduceMotion ? const Duration(milliseconds: 380) : Duration.zero,
-            curve: Curves.easeOut,
-            child: setupPage,
-            builder: (context, shown, child) => Opacity(opacity: shown, child: child),
-          ),
-        ),
-        if (finished) _FinishBurst(title: t(ui, 'setupDoneTitle'), sub: t(ui, 'setupDoneSub'), onDone: _enterCalendar),
-      ],
-    );
   }
 }
 
@@ -692,29 +703,40 @@ class _Rise extends StatelessWidget {
   }
 }
 
-class _FinishBurst extends StatefulWidget {
-  const _FinishBurst({required this.title, required this.sub, required this.onDone});
+class _FinishOverlay extends StatefulWidget {
+  const _FinishOverlay({required this.title, required this.sub, required this.onEnter, required this.onDone});
   final String title;
   final String sub;
+  final VoidCallback onEnter;
   final VoidCallback onDone;
 
   @override
-  State<_FinishBurst> createState() => _FinishBurstState();
+  State<_FinishOverlay> createState() => _FinishOverlayState();
 }
 
-class _FinishBurstState extends State<_FinishBurst> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProviderStateMixin {
+  static const double _enterAt = 0.62;
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000));
+  bool _entered = false;
 
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_tick);
     _controller.forward().whenComplete(() {
       if (mounted) widget.onDone();
     });
   }
 
+  void _tick() {
+    if (_entered || _controller.value < _enterAt) return;
+    _entered = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onEnter());
+  }
+
   @override
   void dispose() {
+    _controller.removeListener(_tick);
     _controller.dispose();
     super.dispose();
   }
@@ -723,51 +745,65 @@ class _FinishBurstState extends State<_FinishBurst> with SingleTickerProviderSta
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Center(
+    return Material(
+      type: MaterialType.transparency,
+      child: AbsorbPointer(
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {
             final v = _controller.value;
-            final pop = Curves.elasticOut.transform(const Interval(0, 0.5).transform(v));
-            final text = Curves.easeOutCubic.transform(const Interval(0.35, 0.7).transform(v));
-            final exit = Curves.easeInCubic.transform(const Interval(0.72, 1).transform(v));
-            return Transform.translate(
-              offset: Offset(0, -40 * exit),
-              child: Transform.scale(
-                scale: 1 - 0.25 * exit,
-                child: Opacity(
-                  opacity: 1 - exit,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Transform.scale(
-                        scale: pop,
-                        child: CircleAvatar(
-                          radius: 44,
-                          backgroundColor: cs.primary,
-                          child: Icon(Icons.check, size: 48, color: cs.onPrimary),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Opacity(
-                        opacity: text,
-                        child: Transform.translate(
-                          offset: Offset(0, 12 * (1 - text)),
-                          child: Column(
-                            children: [
-                              Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
-                              const SizedBox(height: 8),
-                              Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
-                            ],
+            final cover = Curves.easeInOut.transform(const Interval(0, 0.22).transform(v));
+            final uncover = Curves.easeInOutCubic.transform(const Interval(0.78, 1).transform(v));
+            final pop = Curves.easeOutBack.transform(const Interval(0.10, 0.40).transform(v));
+            final popShown = const Interval(0.10, 0.25).transform(v);
+            final text = Curves.easeOutCubic.transform(const Interval(0.28, 0.55).transform(v));
+            final leave = Curves.easeIn.transform(const Interval(0.72, 0.92).transform(v));
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(color: theme.scaffoldBackgroundColor.withValues(alpha: cover * (1 - uncover))),
+                Opacity(
+                  opacity: 1 - leave,
+                  child: Transform.scale(
+                    scale: 1 - 0.06 * leave,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Opacity(
+                            opacity: popShown,
+                            child: Transform.scale(
+                              scale: 0.4 + 0.6 * pop,
+                              child: CircleAvatar(
+                                radius: 44,
+                                backgroundColor: cs.primary,
+                                child: Icon(Icons.check, size: 48, color: cs.onPrimary),
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 20),
+                          Opacity(
+                            opacity: text,
+                            child: Transform.translate(
+                              offset: Offset(0, 14 * (1 - text)),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 32),
+                                child: Column(
+                                  children: [
+                                    Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+                                    const SizedBox(height: 8),
+                                    Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             );
           },
         ),

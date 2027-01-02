@@ -51,9 +51,11 @@ Future<GpsResult> requestNearbyCity(AppStore store) async {
   try {
     final enabled = await Geolocator.isLocationServiceEnabled();
     if (!enabled) {
-      try {
-        await Geolocator.openLocationSettings();
-      } catch (_) {}
+      if (!kIsWeb) {
+        try {
+          await Geolocator.openLocationSettings();
+        } catch (_) {}
+      }
       final again = await Geolocator.isLocationServiceEnabled();
       if (!again) return GpsResult.disabled;
     }
