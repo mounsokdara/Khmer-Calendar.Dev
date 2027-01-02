@@ -963,7 +963,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderState
   Rect _targetIconRect(Size size) =>
       _splashIconRect ?? Rect.fromCenter(center: Offset(size.width / 2, size.height / 2 - 58), width: 128, height: 128);
 
-  double _seg(double ms, double start, double end) => ((ms - start) / (end - start)).clamp(0.0, 1.0);
+  double _seg(double ms, num start, num end) => ((ms - start) / (end - start)).clamp(0.0, 1.0);
 
   @override
   void dispose() {
