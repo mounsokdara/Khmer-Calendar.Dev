@@ -62,7 +62,7 @@ Future<int> clearAppCache() async {
   return freed;
 }
 
-int reminderCount(AppStore store) => store.events.where((e) => (e.reminderDate ?? '').isNotEmpty || e.reminders.isNotEmpty).length;
+int reminderCount(AppStore store) => store.events.where((e) => (e.reminderDate ?? '').isNotEmpty).length;
 
 String formatCount(int n, Lang lang) => lang == Lang.en ? '$n' : khmerNum(n);
 

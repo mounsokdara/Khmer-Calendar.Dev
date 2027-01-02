@@ -5,7 +5,6 @@ import '../custom_components/slide_snackbar.dart';
 import '../dates.dart';
 import '../i18n.dart';
 import '../phone_calendar.dart';
-import '../screens/event_editor.dart';
 import '../store.dart';
 import 'dialog_actions.dart';
 
@@ -24,12 +23,7 @@ void openEvent(BuildContext context, AppStore store, String id) {
     return;
   }
   final ev = store.events.where((e) => e.id == id).firstOrNull;
-  if (ev == null) return;
-  if (ev.isEvent) {
-    showEventEditor(context, store: store, editing: ev);
-  } else {
-    showTaskSheet(context, store: store, editing: ev);
-  }
+  if (ev != null) showTaskSheet(context, store: store, editing: ev);
 }
 
 String _clock(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -102,7 +96,7 @@ Future<void> showTaskSheet(
     useSafeArea: true,
     builder: (ctx) {
       return Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom + MediaQuery.paddingOf(ctx).bottom, left: 20, right: 20, top: 8),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 8),
         child: StatefulBuilder(
           builder: (ctx, setSt) {
             final error = Theme.of(ctx).colorScheme.error;
@@ -237,13 +231,6 @@ Future<void> showTaskSheet(
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: Text(t(lang, 'cancel')),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
                       if (editing != null) ...[
                         Expanded(
                           child: OutlinedButton(
@@ -281,7 +268,7 @@ Future<void> showTaskSheet(
                             child: Text(t(lang, 'delete')),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                       ],
                       Expanded(
                         child: FilledButton(
@@ -304,7 +291,7 @@ Future<void> showTaskSheet(
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 24),
                 ],
               ),
             );

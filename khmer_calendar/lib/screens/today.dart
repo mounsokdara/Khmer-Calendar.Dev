@@ -16,8 +16,6 @@ import '../widgets/overlay_page.dart';
 import '../widgets/sil_mark.dart';
 import '../widgets/swipe_delete.dart';
 import '../widgets/task_sheet.dart';
-import '../widgets/create_button.dart';
-import 'event_editor.dart' show eventStatusKey;
 
 Future<void> showWheelDatePicker(BuildContext context, AppStore store) async {
   final lang = store.lang;
@@ -63,15 +61,6 @@ Future<void> showWheelDatePicker(BuildContext context, AppStore store) async {
   if (picked == null) return;
   store.goToDate(isoOf(DateTime(calendarStartYear + picked[2], picked[1] + 1, picked[0] + 1)));
 }
-
-String _eventLine(CalendarEvent e, Lang lang) => [
-      if (e.allDay == true)
-        t(lang, 'allDay')
-      else
-        [formatTime12(e.startTime ?? ''), formatTime12(e.endTime ?? '')].where((s) => s.isNotEmpty).join(' - '),
-      if (e.location.isNotEmpty) e.location,
-      if (e.status.isNotEmpty) t(lang, eventStatusKey(e.status)),
-    ].join(' · ');
 
 class TodayPage extends StatefulWidget {
   const TodayPage({super.key, required this.store});
@@ -121,7 +110,11 @@ class _TodayPageState extends State<TodayPage> {
                         onPressed: () => showWheelDatePicker(context, store),
                         icon: const Icon(Icons.calendar_month),
                       ),
-                      CreateButton(store: store, date: store.selected),
+                      IconButton(
+                        tooltip: t(lang, 'addTask'),
+                        onPressed: () => showTaskSheet(context, store: store, date: store.selected),
+                        icon: const Icon(Icons.add),
+                      ),
                     ],
                   ),
                 ),
@@ -272,21 +265,18 @@ class _DayPanel extends StatelessWidget {
             onDelete: () => store.deleteEvent(e.id),
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-              leading: e.isEvent
-                  ? SizedBox(width: 48, child: Icon(Icons.event, color: e.color == 0 ? cs.primary : Color(e.color)))
-                  : Checkbox(
-                      value: e.done ?? false,
-                      onChanged: (_) => store.toggleEventDone(e.id),
-                    ),
+              leading: Checkbox(
+                value: e.done ?? false,
+                onChanged: (_) => store.toggleEventDone(e.id),
+              ),
               title: Text(
                 e.title,
                 style: TextStyle(
-                  decoration: e.done == true || e.isCancelled ? TextDecoration.lineThrough : null,
+                  decoration: e.done == true ? TextDecoration.lineThrough : null,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              subtitle: e.isEvent ? Text(_eventLine(e, lang)) : null,
-              onTap: () => openEvent(context, store, e.id),
+              onTap: () => showTaskSheet(context, store: store, editing: e),
             ),
           ),
       for (final e in phone)

@@ -15,14 +15,12 @@ const _epochJulianDay = 2440588;
 bool get phoneCalendarSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 class PhoneCalendarInfo {
-  const PhoneCalendarInfo(this.id, this.name, this.account, this.color, {this.writable = false, this.local = false});
+  const PhoneCalendarInfo(this.id, this.name, this.account, this.color);
 
   final String id;
   final String name;
   final String account;
   final Color color;
-  final bool writable;
-  final bool local;
 }
 
 Future<bool> calendarAllowed() async {
@@ -55,8 +53,6 @@ Future<List<PhoneCalendarInfo>> phoneCalendars() async {
             '${row['name']}',
             '${row['account']}',
             Color(0xFF000000 | ((row['color'] as int? ?? 0) & 0xFFFFFF)),
-            writable: row['writable'] == true,
-            local: row['local'] == true,
           ),
     ];
   } catch (e) {
@@ -165,40 +161,6 @@ Future<bool> sendToPhoneCalendar(CalendarEvent e) async {
         false;
   } catch (e) {
     debugPrint('send to phone failed: $e');
-    return false;
-  }
-}
-
-Map<String, Object> phoneEventData(CalendarEvent e, String calendarId) {
-  final first = fromIso(e.date);
-  var last = fromIso(e.endDate ?? e.date);
-  if (last.isBefore(first)) last = first;
-  final allDay = e.allDay ?? false;
-  final begin = allDay ? DateTime.utc(first.year, first.month, first.day) : _at(first, e.startTime);
-  var end = allDay ? DateTime.utc(last.year, last.month, last.day + 1) : _at(last, e.endTime ?? e.startTime);
-  if (end.isBefore(begin)) end = begin.add(const Duration(hours: 1));
-  const rules = {'daily': 'FREQ=DAILY', 'weekly': 'FREQ=WEEKLY', 'monthly': 'FREQ=MONTHLY', 'yearly': 'FREQ=YEARLY'};
-  return {
-    'calendar': calendarId,
-    'title': e.title,
-    'notes': e.notes ?? '',
-    'location': e.location,
-    'begin': begin.millisecondsSinceEpoch,
-    'end': end.millisecondsSinceEpoch,
-    'allDay': allDay,
-    'rule': rules[e.repeat] ?? '',
-    'status': e.status,
-    'color': e.color,
-    'reminders': [for (final m in e.reminders) allDay ? (m < 480 ? 0 : m - 480) : m],
-  };
-}
-
-Future<bool> saveToPhoneCalendar(CalendarEvent e, String calendarId) async {
-  if (!phoneCalendarSupported) return false;
-  try {
-    return await _channel.invokeMethod<bool>('phoneSave', phoneEventData(e, calendarId)) ?? false;
-  } catch (error) {
-    debugPrint('save to phone failed: $error');
     return false;
   }
 }

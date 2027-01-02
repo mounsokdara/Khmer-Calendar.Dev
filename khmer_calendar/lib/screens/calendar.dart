@@ -21,7 +21,6 @@ import '../widgets/task_sheet.dart';
 import '../widgets/wheel_picker.dart';
 import '../widgets/zoom_switcher.dart';
 import 'calendar_views.dart';
-import '../widgets/create_button.dart';
 
 class CalendarPage extends StatefulWidget {
   const CalendarPage({super.key, required this.store});
@@ -173,9 +172,8 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
   Widget _sideWidget() {
     final cursor = fromIso(store.cursor);
     final items = monthObservances(cursor, store.shownEvents).where((i) => i.kind != Kind.sil).toList();
-    final custom = {for (final e in store.events) if (e.isEvent) e.id};
-    final holidays = items.where((i) => i.kind != Kind.event || custom.contains(i.eventId)).toList();
-    final tasks = items.where((i) => i.kind == Kind.event && !isPhoneEventId(i.eventId) && !custom.contains(i.eventId)).toList();
+    final holidays = items.where((i) => i.kind != Kind.event).toList();
+    final tasks = items.where((i) => i.kind == Kind.event && !isPhoneEventId(i.eventId)).toList();
     final phone = items.where((i) => isPhoneEventId(i.eventId)).toList();
     return _sideList(store.lang, holidays, tasks, phone, store.selected);
   }
@@ -794,7 +792,11 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
                       return _viewMenu(lang, live);
                     },
                   ),
-                  CreateButton(store: store, date: store.selected),
+                  IconButton(
+                    tooltip: t(lang, 'addTask'),
+                    onPressed: () => showTaskSheet(context, store: store, date: store.selected),
+                    icon: const Icon(Icons.add),
+                  ),
                 ],
               ),
             ],
@@ -1226,13 +1228,13 @@ class _DayCell extends StatelessWidget {
                                   width: 64,
                                   margin: const EdgeInsets.only(top: 1),
                                   padding: const EdgeInsets.symmetric(horizontal: 2),
-                                  color: obsColor(context, c).withValues(alpha: 0.18),
+                                  color: dayToneColor(context, colorKind(c)).withValues(alpha: 0.18),
                                   child: Text(
                                     obsTitle(c, store.lang),
                                     textAlign: TextAlign.center,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 8, color: obsColor(context, c)),
+                                    style: TextStyle(fontSize: 8, color: dayToneColor(context, colorKind(c))),
                                   ),
                                 ),
                               ),

@@ -23,8 +23,6 @@ object PhoneCalendar {
             Calendars.CALENDAR_DISPLAY_NAME,
             Calendars.ACCOUNT_NAME,
             Calendars.CALENDAR_COLOR,
-            Calendars.CALENDAR_ACCESS_LEVEL,
-            Calendars.ACCOUNT_TYPE,
         )
         val own = ownCalendarId(context)
         val out = ArrayList<Map<String, Any>>()
@@ -44,8 +42,6 @@ object PhoneCalendar {
                         "name" to (c.getString(1) ?: ""),
                         "account" to (c.getString(2) ?: ""),
                         "color" to c.getInt(3),
-                        "writable" to (c.getInt(4) >= Calendars.CAL_ACCESS_CONTRIBUTOR),
-                        "local" to (c.getString(5) == CalendarContract.ACCOUNT_TYPE_LOCAL),
                     ),
                 )
             }
@@ -154,66 +150,6 @@ object PhoneCalendar {
         val id = ownCalendarId(context) ?: return true
         val uri = asOwner(ContentUris.withAppendedId(Calendars.CONTENT_URI, id))
         return context.contentResolver.delete(uri, null, null) > 0
-    }
-
-    fun saveEvent(context: Context, data: Map<*, *>): Boolean {
-        val calendarId = (data["calendar"] as? String)?.toLongOrNull() ?: return false
-        val title = data["title"] as? String ?: return false
-        val begin = (data["begin"] as? Number)?.toLong() ?: return false
-        val end = (data["end"] as? Number)?.toLong() ?: return false
-        val allDay = data["allDay"] == true
-        val rule = data["rule"] as? String ?: ""
-        val color = (data["color"] as? Number)?.toInt() ?: 0
-        val minutes = (data["reminders"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList()
-        val values = ContentValues().apply {
-            put(Events.CALENDAR_ID, calendarId)
-            put(Events.TITLE, title)
-            put(Events.DESCRIPTION, data["notes"] as? String ?: "")
-            put(Events.EVENT_LOCATION, data["location"] as? String ?: "")
-            put(Events.DTSTART, begin)
-            put(Events.ALL_DAY, if (allDay) 1 else 0)
-            put(Events.EVENT_TIMEZONE, if (allDay) "UTC" else TimeZone.getDefault().id)
-            put(
-                Events.STATUS,
-                when (data["status"]) {
-                    "tentative" -> Events.STATUS_TENTATIVE
-                    "cancelled" -> Events.STATUS_CANCELED
-                    else -> Events.STATUS_CONFIRMED
-                },
-            )
-            if (rule.isEmpty()) {
-                put(Events.DTEND, end)
-            } else {
-                put(Events.RRULE, rule)
-                put(Events.DURATION, if (allDay) "P${(end - begin) / dayMillis}D" else "P${(end - begin) / 1000}S")
-            }
-            if (color != 0 && isLocal(context, calendarId)) put(Events.EVENT_COLOR, color)
-            put(Events.HAS_ALARM, if (minutes.isEmpty()) 0 else 1)
-        }
-        val uri = context.contentResolver.insert(Events.CONTENT_URI, values) ?: return false
-        val eventId = ContentUris.parseId(uri)
-        for (minute in minutes) {
-            context.contentResolver.insert(
-                CalendarContract.Reminders.CONTENT_URI,
-                ContentValues().apply {
-                    put(CalendarContract.Reminders.EVENT_ID, eventId)
-                    put(CalendarContract.Reminders.MINUTES, minute)
-                    put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
-                },
-            )
-        }
-        return true
-    }
-
-    private fun isLocal(context: Context, calendarId: Long): Boolean {
-        context.contentResolver.query(
-            ContentUris.withAppendedId(Calendars.CONTENT_URI, calendarId),
-            arrayOf(Calendars.ACCOUNT_TYPE),
-            null,
-            null,
-            null,
-        )?.use { c -> if (c.moveToFirst()) return c.getString(0) == CalendarContract.ACCOUNT_TYPE_LOCAL }
-        return false
     }
 
     fun insertIntent(title: String, notes: String, begin: Long, end: Long, allDay: Boolean, rule: String): Intent =

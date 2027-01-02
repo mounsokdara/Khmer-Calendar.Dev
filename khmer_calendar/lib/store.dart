@@ -25,11 +25,6 @@ class CalendarEvent {
     this.reminderTime,
     this.done,
     this.repeat = '',
-    this.kind = '',
-    this.location = '',
-    this.status = '',
-    this.color = 0,
-    this.reminders = const [],
   });
 
   String id;
@@ -44,14 +39,6 @@ class CalendarEvent {
   String? reminderTime;
   bool? done;
   String repeat;
-  String kind;
-  String location;
-  String status;
-  int color;
-  List<int> reminders;
-
-  bool get isEvent => kind == 'event';
-  bool get isCancelled => status == 'cancelled';
 
   CalendarEvent copy() => CalendarEvent(
         id: id,
@@ -66,11 +53,6 @@ class CalendarEvent {
         reminderTime: reminderTime,
         done: done,
         repeat: repeat,
-        kind: kind,
-        location: location,
-        status: status,
-        color: color,
-        reminders: List<int>.of(reminders),
       );
 
   Map<String, dynamic> toJson() => {
@@ -86,11 +68,6 @@ class CalendarEvent {
         'reminderTime': reminderTime,
         'done': done,
         if (repeat.isNotEmpty) 'repeat': repeat,
-        if (kind.isNotEmpty) 'kind': kind,
-        if (location.isNotEmpty) 'location': location,
-        if (status.isNotEmpty) 'status': status,
-        if (color != 0) 'color': color,
-        if (reminders.isNotEmpty) 'reminders': reminders,
       };
 
   factory CalendarEvent.fromJson(Map<String, dynamic> j) => CalendarEvent(
@@ -106,11 +83,6 @@ class CalendarEvent {
         reminderTime: j['reminderTime'] as String?,
         done: j['done'] as bool?,
         repeat: j['repeat'] as String? ?? '',
-        kind: j['kind'] as String? ?? '',
-        location: j['location'] as String? ?? '',
-        status: j['status'] as String? ?? '',
-        color: (j['color'] as num?)?.toInt() ?? 0,
-        reminders: [for (final m in (j['reminders'] as List?) ?? const []) if (m is num) m.toInt()],
       );
 }
 

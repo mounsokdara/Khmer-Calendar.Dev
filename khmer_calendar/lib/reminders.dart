@@ -367,7 +367,7 @@ String _dayKey() {
 }
 
 String _reminderSignature(AppStore store) =>
-    '${_dayKey()}|${store.notifyOn}|${store.notifyDaily}|${store.notifySil}|${store.notifyPublic}|${store.notifyOthers}|${store.notifyTasks}|${store.notifyTomorrow}|${store.tomorrowTasks}|${store.tomorrowHolidays}|${store.tomorrowLunar}|${store.backgroundOn}|${store.lang}|${store.phoneSignature}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.reminderDate}:${e.reminderTime}:${e.done}:${e.repeat}:${e.kind}:${e.status}:${e.reminders.join('/')}:${e.isEvent ? '${e.title}:${e.location}:${e.notes}' : ''}').join(',')}';
+    '${_dayKey()}|${store.notifyOn}|${store.notifyDaily}|${store.notifySil}|${store.notifyPublic}|${store.notifyOthers}|${store.notifyTasks}|${store.notifyTomorrow}|${store.tomorrowTasks}|${store.tomorrowHolidays}|${store.tomorrowLunar}|${store.backgroundOn}|${store.lang}|${store.phoneSignature}|${store.events.map((e) => '${e.id}:${e.date}:${e.endDate}:${e.startTime}:${e.reminderDate}:${e.reminderTime}:${e.done}:${e.repeat}').join(',')}';
 
 List<ReminderShot> _pluginPending(List<ReminderShot> shots) {
   final now = DateTime.now();
