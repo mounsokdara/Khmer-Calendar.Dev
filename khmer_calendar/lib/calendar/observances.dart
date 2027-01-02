@@ -18,6 +18,8 @@ class Observance {
     required this.kind,
     this.holidayType,
     this.eventId,
+    this.color = 0,
+    this.cancelled = false,
   });
 
   final String id;
@@ -29,6 +31,8 @@ class Observance {
   final Kind kind;
   final HolidayType? holidayType;
   final String? eventId;
+  final int color;
+  final bool cancelled;
 }
 
 void _capYearCache(Map<Object?, Object?> cache, [int max = 400]) {
@@ -173,6 +177,8 @@ List<Observance> _eventObservancesIn(List<CalendarEvent> events, DateTime window
         subtitleEn: subEn,
         kind: Kind.event,
         eventId: n.id,
+        color: n.color,
+        cancelled: n.isCancelled,
       ));
     }
   }

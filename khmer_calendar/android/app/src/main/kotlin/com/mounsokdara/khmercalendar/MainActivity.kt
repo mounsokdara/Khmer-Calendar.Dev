@@ -131,6 +131,10 @@ open class MainActivity : FlutterActivity() {
                     phoneWork(result) { PhoneCalendar.addHolidays(this, name, items) }
                 }
                 "phoneRemoveHolidays" -> phoneWork(result) { PhoneCalendar.removeHolidays(this) }
+                "phoneSave" -> {
+                    val data = call.arguments as? Map<*, *> ?: emptyMap<String, Any>()
+                    phoneWork(result) { PhoneCalendar.saveEvent(this, data) }
+                }
                 "phoneInsert" -> result.success(
                     openPhone(
                         PhoneCalendar.insertIntent(

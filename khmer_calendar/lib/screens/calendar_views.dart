@@ -882,7 +882,7 @@ class _ObsChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = dayToneColor(context, colorKind(item));
+    final color = obsColor(context, item);
     return Material(
       color: color.withValues(alpha: 0.14),
       borderRadius: BorderRadius.circular(8),
@@ -1350,7 +1350,7 @@ class _DaySlotBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final obs = slot.obs;
-    final color = dayToneColor(context, obs == null ? 'default' : colorKind(obs));
+    final color = obs == null ? dayToneColor(context, 'default') : obsColor(context, obs);
     final ev = slot.event;
     final end = ev.endTime;
     final range = end == null || end.isEmpty ? formatTime12(_hhmm(slot.start)) : '${formatTime12(_hhmm(slot.start))} – ${formatTime12(_hhmm(slot.end))}';
@@ -1381,7 +1381,7 @@ class _DaySlotBlock extends StatelessWidget {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: color,
-                            decoration: ev.done == true ? TextDecoration.lineThrough : null,
+                            decoration: ev.done == true || ev.isCancelled ? TextDecoration.lineThrough : null,
                           ),
                         ),
                         if (box.maxHeight >= 38)

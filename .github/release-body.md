@@ -32,6 +32,11 @@
 - Tasks now have a start date, end date, start time and end time.
 - Repeat daily, weekly, monthly, yearly or by the Khmer lunar date. Reminders follow the repeat.
 
+### Events
+- The add button now opens a list: Task or Event.
+- Events have a title, location with a map button, description, all day, start and end, several reminders, repeat, status and color.
+- On Android an event can be saved into one of your phone calendars instead of the app.
+
 ### Weather
 - A city now opens up as a full screen page with its photo behind light see-through cards.
 - Add city shows a photo preview for each city.
@@ -62,12 +67,13 @@
 - The "GitHub" button text is only visible in the Android app.
 - "Haptics" is now called "Vibrate" and only shows on devices that can vibrate.
 - Web sound has a new player made for iPhone. The silent switch still mutes it.
-- Delete and Save are side by side on the task sheet.
+- The task sheet has Cancel, Delete and Save side by side.
 - Chinese festivals are held every year and the public holiday status is for that year.
 - The portable Windows version will save your settings, reminders and events in the userdata folder adjacent to the app.
 - Switching between calendar views now has an animation.
 
 ## Fixed:
+- Buttons at the bottom of sheets no longer sit behind the Android navigation bar.
 - The first day of the Khmer New Year was a day late in some years (e.g. 2020).
 - The Khmer months and festivals no longer drift out of season in years distant from this one.
 - Vassa starts the day after Asalha Puja. ASEAN Day is on the 8th of August and anniversaries no longer appear prior to their commencement.
