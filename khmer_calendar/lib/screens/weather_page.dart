@@ -27,22 +27,22 @@ class WeatherPage extends StatefulWidget {
 }
 
 class _WeatherPageState extends State<WeatherPage> {
-  final _cache = <String, WeatherSnap>{};
-  final _err = <String, String>{};
+  static final _err = <String, String>{};
+  Map<String, WeatherSnap> get _cache => weatherSnapMem;
   bool _loading = false;
   bool _gpsBusy = false;
 
   @override
   void initState() {
     super.initState();
-    widget.store.addListener(_onStore);
     NetStatus.online.addListener(_onStore);
-    _refresh();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _refresh();
+    });
   }
 
   @override
   void dispose() {
-    widget.store.removeListener(_onStore);
     NetStatus.online.removeListener(_onStore);
     super.dispose();
   }
@@ -73,6 +73,7 @@ class _WeatherPageState extends State<WeatherPage> {
       } catch (_) {
         _err[id] = 'fail';
       }
+      if (mounted) setState(() {});
     }));
     if (mounted) setState(() => _loading = false);
     unawaited(pushWeatherList(widget.store, _cache));
@@ -178,8 +179,8 @@ class _WeatherPageState extends State<WeatherPage> {
                                 error: err != null,
                                 lang: lang,
                                 onOpen: () {
-                                  pushWeatherList(widget.store, _cache, selectId: id);
                                   open();
+                                  unawaited(Future<void>.microtask(() => pushWeatherList(widget.store, _cache, selectId: id)));
                                 },
                               ),
                             ),

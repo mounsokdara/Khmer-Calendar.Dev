@@ -48,23 +48,27 @@ class _Morph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (open >= 1) return child;
     final size = MediaQuery.sizeOf(context);
     final closedShown = 1 - const Interval(0.1, 0.6).transform(open);
+    final childShown = 1 - closedShown;
+    final scaledChild = FittedBox(fit: BoxFit.cover, alignment: Alignment.topCenter, child: SizedBox.fromSize(size: size, child: child));
     return Stack(
       children: [
         Positioned.fromRect(
           rect: Rect.lerp(from, Offset.zero & size, open)!,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(radius * (1 - open)),
-            clipBehavior: open < 1 ? Clip.antiAlias : Clip.none,
+            clipBehavior: Clip.antiAlias,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Opacity(
-                  opacity: 1 - closedShown,
-                  child: FittedBox(fit: BoxFit.cover, alignment: Alignment.topCenter, child: SizedBox.fromSize(size: size, child: child)),
-                ),
-                if (closedShown > 0) IgnorePointer(child: Opacity(opacity: closedShown, child: closed)),
+                if (childShown > 0)
+                  childShown >= 1 ? scaledChild : Opacity(opacity: childShown, child: scaledChild),
+                if (closedShown > 0)
+                  IgnorePointer(
+                    child: closedShown >= 1 ? closed : Opacity(opacity: closedShown, child: closed),
+                  ),
               ],
             ),
           ),
@@ -118,20 +122,26 @@ class _ScaleOpenCardState extends State<ScaleOpenCard> {
 }
 
 class _ScaleOpenRoute extends PageRouteBuilder<void> {
-  _ScaleOpenRoute({required Widget page, required Widget card, required Rect from})
-      : super(
+  _ScaleOpenRoute({required Widget page, required Widget card, required this.from})
+      : _card = RepaintBoundary(child: card),
+        super(
           transitionDuration: const Duration(milliseconds: 450),
           reverseTransitionDuration: const Duration(milliseconds: 380),
           pageBuilder: (_, _, _) => page,
-          transitionsBuilder: (context, animation, _, child) {
-            if (MediaQuery.disableAnimationsOf(context)) return child;
-            return AnimatedBuilder(
-              animation: animation,
-              child: RepaintBoundary(child: child),
-              builder: (context, child) => _Morph(from: from, open: scaleOpenCurve.transform(animation.value), radius: 12, closed: card, child: child!),
-            );
-          },
         );
+
+  final Rect from;
+  final Widget _card;
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedBuilder(
+      animation: animation,
+      child: RepaintBoundary(child: child),
+      builder: (context, child) => _Morph(from: from, open: scaleOpenCurve.transform(animation.value), radius: 12, closed: _card, child: child!),
+    );
+  }
 
   /// No barrier, so taps outside the moving window reach the list underneath.
   @override
@@ -203,7 +213,7 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with SingleTickerProvider
         covering ? widget.cover(_icon, _from != null) : const SizedBox.shrink(),
         AnimatedBuilder(
           animation: _controller,
-          child: widget.child,
+          child: RepaintBoundary(child: widget.child),
           builder: (context, child) => _Morph(
             // Empty until the icon has a place, so nothing flashes over the cover.
             from: covering ? _from ?? Rect.zero : Offset.zero & MediaQuery.sizeOf(context),

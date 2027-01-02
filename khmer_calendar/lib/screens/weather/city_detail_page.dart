@@ -20,33 +20,88 @@ class CityDetailPage extends StatefulWidget {
 }
 
 class _CityDetailPageState extends State<CityDetailPage> {
-  String? _url;
+  static final _schemeMem = <String, ColorScheme>{};
+  static Color? _seedKey;
+  static ColorScheme? _seedScheme;
+
   ColorScheme? _scheme;
+  Animation<double>? _routeAnim;
+  bool _tintStarted = false;
 
   @override
   void initState() {
     super.initState();
+    final cachedUrl = cachedCityPhotoUrl(widget.city);
+    if (cachedUrl != null) _scheme = _schemeMem[cachedUrl];
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_scheme != null || _tintStarted) return;
+    final anim = ModalRoute.of(context)?.animation;
+    if (anim == null || anim.isCompleted) {
+      _startTint();
+      return;
+    }
+    if (_routeAnim != anim) {
+      _routeAnim?.removeStatusListener(_onRouteStatus);
+      _routeAnim = anim;
+      anim.addStatusListener(_onRouteStatus);
+    }
+  }
+
+  void _onRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      _routeAnim?.removeStatusListener(_onRouteStatus);
+      _routeAnim = null;
+      _startTint();
+    }
+  }
+
+  void _startTint() {
+    if (_tintStarted || _scheme != null) return;
+    _tintStarted = true;
     cityPhotoUrl(widget.city).then((u) {
-      if (!mounted) return;
-      _url = u;
-      _tint();
+      if (!mounted || u == null || u.isEmpty) return;
+      final hit = _schemeMem[u];
+      if (hit != null) {
+        setState(() => _scheme = hit);
+        return;
+      }
+      _tint(u);
     });
   }
 
-  Future<void> _tint() async {
-    final url = _url;
-    if (url == null || url.isEmpty) return;
+  Future<void> _tint(String url) async {
     try {
-      final scheme = await ColorScheme.fromImageProvider(provider: NetworkImage(url), brightness: Brightness.dark);
+      final scheme = await ColorScheme.fromImageProvider(
+        provider: ResizeImage(NetworkImage(url), width: 64, height: 64),
+        brightness: Brightness.dark,
+      );
+      _schemeMem[url] = scheme;
       if (mounted) setState(() => _scheme = scheme);
-    } catch (_) {
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _routeAnim?.removeStatusListener(_onRouteStatus);
+    super.dispose();
+  }
+
+  ColorScheme _fallback(Color seed) {
+    if (_seedKey != seed || _seedScheme == null) {
+      _seedKey = seed;
+      _seedScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark);
     }
+    return _seedScheme!;
   }
 
   @override
   Widget build(BuildContext context) {
     final app = Theme.of(context);
-    final base = _scheme ?? ColorScheme.fromSeed(seedColor: app.colorScheme.primary, brightness: Brightness.dark);
+    final base = _scheme ?? _fallback(app.colorScheme.primary);
     final cs = base.copyWith(onSurface: Colors.white, onSurfaceVariant: Colors.white70, primary: Colors.white);
     final lang = widget.lang;
     final km = lang != Lang.en;

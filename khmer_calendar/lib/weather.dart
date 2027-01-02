@@ -164,12 +164,16 @@ const _wikiHeaders = {
 
 final _photoMem = <String, String?>{};
 final _photoJobs = <String, Future<String?>>{};
+final weatherSnapMem = <String, WeatherSnap>{};
 var _photoBusy = 0;
 final _photoWaiting = <Completer<void>>[];
+
+String? cachedCityPhotoUrl(City city) => _photoMem[city.id];
 
 void clearWeatherMemoryCache() {
   _photoMem.clear();
   _photoJobs.clear();
+  weatherSnapMem.clear();
 }
 
 Future<void> _photoSlot() async {
@@ -272,7 +276,7 @@ Future<String?> _photoFromSearch(City city) async {
       'generator': 'search',
       'gsrnamespace': '6',
       'gsrsearch': '$q filetype:bitmap',
-      'gsrlimit': '40',
+      'gsrlimit': '20',
     }));
     final url = _bestCommonsPhoto(j);
     if (url != null) return url;
@@ -295,7 +299,7 @@ Future<String?> _photoFromGeosearch(City city) async {
     'ggsnamespace': '6',
     'ggscoord': '${city.latitude}|${city.longitude}',
     'ggsradius': '10000',
-    'ggslimit': '50',
+    'ggslimit': '25',
   }));
   return _bestCommonsPhoto(j);
 }
