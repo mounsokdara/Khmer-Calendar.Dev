@@ -27,6 +27,7 @@
 - Better layout on wide screens
 - License changed from MIT to AGPL-3.0
 - Step-by-step setup with a summary at the end
+- Setup steps have their own address, so browser and phone back go to the previous step
 - Notification options collapse and expand when notifications are turned on or off
 - Setup finish screen says "You're all set" and closes with an animation
 - Bottom sheets stay above the navigation bar
@@ -55,6 +56,7 @@
 - Red strip under the navigation bar on the web app
 - Browser theme color matches the app
 - Windows uninstaller closes the app first and removes its autostart entry
+- Clear all data no longer leaves a blank screen
 
 ## Removed:
 - "Run setup again" option
