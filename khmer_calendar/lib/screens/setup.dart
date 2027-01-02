@@ -17,6 +17,7 @@ import '../reminders.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../weather.dart';
+import '../widgets/parallel_slide.dart';
 import '../widgets/open_window.dart';
 import '../widgets/overlay_page.dart';
 import '../widgets/package_downloads.dart';
@@ -715,26 +716,15 @@ class _SetupPageState extends State<SetupPage> {
                   children: [
                     _away(-4, _inset(_progress(context, ui))),
                     Expanded(
-                      child: ClipRect(
-                        child: AnimatedSwitcher(
-                          duration: _turn(context),
-                          switchInCurve: Curves.easeInOutCubicEmphasized,
-                          switchOutCurve: Curves.easeInOutCubicEmphasized.flipped,
-                          layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
-                          transitionBuilder: (child, animation) {
-                            final entering = child.key == ValueKey(page);
-                            final from = Offset((entering ? 1.0 : -1.0) * direction, 0);
-                            return IgnorePointer(
-                              ignoring: !entering,
-                              child: SlideTransition(position: Tween<Offset>(begin: from, end: Offset.zero).animate(animation), child: child),
-                            );
-                          },
-                          child: ListView(
-                            key: ValueKey(page),
-                            primary: false,
-                            padding: const EdgeInsets.only(top: 8, bottom: 16),
-                            children: body,
-                          ),
+                      child: ParallelSlide(
+                        pageKey: page,
+                        direction: direction,
+                        duration: _turn(context),
+                        child: ListView(
+                          key: ValueKey(page),
+                          primary: false,
+                          padding: const EdgeInsets.only(top: 8, bottom: 16),
+                          children: body,
                         ),
                       ),
                     ),
