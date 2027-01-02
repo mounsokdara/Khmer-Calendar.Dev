@@ -13,12 +13,14 @@ import '../phone_calendar.dart';
 import '../reminders.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../weather.dart';
 import '../widgets/overlay_page.dart';
 import '../widgets/package_downloads.dart';
 import '../widgets/scheme_chips.dart';
 import '../widgets/segmented_list.dart';
 import 'more.dart';
 import 'more/phone_calendar_page.dart';
+import 'weather/add_city_sheet.dart';
 
 class _Step {
   const _Step(this.id, this.icon, this.name, this.what);
@@ -204,16 +206,24 @@ class _SetupPageState extends State<SetupPage> {
         'calendar' => store.phoneCalOn,
         'background' => store.backgroundOn,
         'auto' => store.autoLaunchOn,
-        'location' => store.locationOn,
+        'location' => store.locationOn || store.weatherCities.isNotEmpty,
         'updates' => store.remindUpdates,
         _ => null,
       };
+
+  String _cityNames(Lang lang) => [
+        for (final id in store.weatherCities)
+          if (cityById(id) case final city?) lang == Lang.km ? city.name : city.nameEn,
+      ].join(', ');
 
   String _themeName(Lang lang) => t(lang, store.theme == 'light' ? 'modeLight' : store.theme == 'dark' ? 'modeDark' : 'modeSystem');
 
   String _status(_Step step, Lang lang) {
     final on = _enabled(step.id);
     switch (step.id) {
+      case 'location':
+        final names = _cityNames(lang);
+        if (names.isNotEmpty) return names;
       case 'look':
         return '${_themeName(lang)} · ${weekdaysFull(lang)[store.weekStartsOn]}';
       case 'sound':
@@ -340,6 +350,33 @@ class _SetupPageState extends State<SetupPage> {
         return [
           _group([
             _switch(Icons.my_location, t(ui, 'setupAllowGps'), store.locationOn, _setLocation, subtitle: t(ui, 'permLocationSub')),
+            for (final id in store.weatherCities)
+              if (cityById(id) case final city?)
+                SegmentedTile(
+                  leading: const Icon(Icons.location_city),
+                  title: ui == Lang.km ? city.name : city.nameEn,
+                  trailing: IconButton(
+                    tooltip: t(ui, 'delete'),
+                    icon: const Icon(Icons.close),
+                    onPressed: busy
+                        ? null
+                        : () {
+                            final name = ui == Lang.km ? city.name : city.nameEn;
+                            store.removeWeatherCity(id);
+                            SlideSnackBar.show(
+                              context,
+                              message: t(ui, 'cityRemoved').replaceAll('{name}', name),
+                              behavior: SnackBarBehavior.floating,
+                            );
+                          },
+                  ),
+                ),
+            SegmentedTile(
+              leading: const Icon(Icons.add_location_alt_outlined),
+              title: t(ui, 'addCity'),
+              trailing: const Icon(Icons.add),
+              onTap: busy ? null : () => showAddCitySheet(context, store: store, onAdded: () {}),
+            ),
           ]),
         ];
       case 'look':
