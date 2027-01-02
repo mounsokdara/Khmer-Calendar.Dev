@@ -308,7 +308,7 @@ class _SetupPageState extends State<SetupPage> {
 
   Widget _away(double y, Widget child) => AnimatedSlide(
         offset: Offset(0, finished ? y : 0),
-        duration: const Duration(milliseconds: 420),
+        duration: const Duration(milliseconds: 300),
         curve: Curves.easeInCubic,
         child: child,
       );
@@ -764,9 +764,9 @@ class _FinishOverlay extends StatefulWidget {
 }
 
 class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProviderStateMixin {
-  static const double _enterAt = 0.36;
-  static const double _openAt = 0.58;
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+  static const double _enterAt = 0.34;
+  static const double _openAt = 0.46;
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
   bool _entered = false;
 
   @override
@@ -780,8 +780,8 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
 
   Rect _iconRect(Size size) {
     final v = _controller.value;
-    final fly = Curves.easeInOutCubic.transform(const Interval(0, 0.36).transform(v));
-    final grow = Curves.easeOutBack.transform(const Interval(0.34, 0.56).transform(v));
+    final fly = Curves.easeInOutCubic.transform(const Interval(0, 0.38).transform(v));
+    final grow = Curves.easeOutBack.transform(const Interval(0.28, 0.50).transform(v));
     final center = Offset.lerp(widget.iconFrom.center, Offset(size.width / 2, size.height / 2 - 60), fly)!;
     return Rect.fromCircle(center: center, radius: widget.iconFrom.width / 2 * (1 + 0.6 * grow));
   }
@@ -825,7 +825,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
             final window = _window(size);
             final radius = window.shortestSide / 2 * (1 - open);
             final fly = Curves.easeInOutCubic.transform(const Interval(0.04, 0.42).transform(v));
-            final iconShown = 1 - const Interval(0, 0.35).transform(open);
+            final iconShown = 1 - const Interval(0, 0.22).transform(open);
             final textLeft = 1 - const Interval(0, 0.5).transform(open);
             final middle = Offset(size.width / 2, size.height / 2 - 60);
             Widget flying(Rect from, double below, Widget child) {
@@ -847,7 +847,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
                     painter: _CoverPainter(
                       window: window,
                       radius: radius,
-                      color: Color.lerp(theme.scaffoldBackgroundColor, tint, const Interval(_openAt, 0.75).transform(v))!,
+                      color: Color.lerp(theme.scaffoldBackgroundColor, tint, const Interval(_openAt, 0.8).transform(v))!,
                       hole: v >= _openAt,
                     ),
                   ),
@@ -885,11 +885,22 @@ class _CoverPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final frame = RRect.fromRectAndRadius(window, Radius.circular(radius));
     final path = Path()
       ..fillType = PathFillType.evenOdd
       ..addRect(Offset.zero & size);
-    if (hole) path.addRRect(RRect.fromRectAndRadius(window, Radius.circular(radius)));
+    if (hole) path.addRRect(frame);
     canvas.drawPath(path, Paint()..color = color);
+    if (!hole) return;
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawRRect(
+      frame.shift(const Offset(0, 6)),
+      Paint()
+        ..color = const Color(0x40000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+    );
+    canvas.restore();
   }
 
   @override
