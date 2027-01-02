@@ -93,7 +93,7 @@ class SegmentedTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final titleColor = (danger ? cs.error : cs.onSurface).withValues(alpha: dim ? 0.38 : 1);
-    final subColor = Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black;
+    final subColor = cs.onSurfaceVariant;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
       minVerticalPadding: 8,
@@ -165,7 +165,7 @@ class SegmentedSwitch extends StatelessWidget {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
       value: value,
