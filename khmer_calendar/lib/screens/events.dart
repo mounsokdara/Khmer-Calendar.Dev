@@ -15,6 +15,7 @@ import '../widgets/swipe_delete.dart';
 import '../widgets/task_sheet.dart';
 import '../widgets/wheel_picker.dart';
 import '../widgets/create_button.dart';
+import '../widgets/event_sheet.dart';
 
 class EventsPage extends StatelessWidget {
   const EventsPage({super.key, required this.store});
@@ -38,6 +39,7 @@ class _EventFilter {
 
 const _eventFilters = [
   _EventFilter('all', 'filterAll', Icons.apps_rounded),
+  _EventFilter('mine', 'filterMine', Icons.event_rounded),
   _EventFilter('holiday', 'filterHoliday', Icons.flag_rounded),
   _EventFilter('other', 'filterOtherHoliday', Icons.celebration_rounded),
   _EventFilter('task', 'filterTask', Icons.task_alt_rounded),
@@ -209,12 +211,18 @@ class _EventsBodyState extends State<_EventsBody> {
     final lang = store.lang;
     final filter = _filterOf(store.lastEventsPane);
     final isTask = filter == 'task';
+    final isList = isTask || filter == 'mine';
     final today = todayIso();
     final now = fromIso(today);
     final tasks = store.events.where((e) => !e.isEvent).toList();
     final current = tasks.where((e) => e.done != true && (e.date.isEmpty || eventNextDate(e, now).compareTo(today) >= 0)).toList();
     final overdue = tasks.where((e) => e.done != true && e.date.isNotEmpty && eventNextDate(e, now).compareTo(today) < 0).toList();
     final done = tasks.where((e) => e.done == true).toList();
+    final custom = store.events.where((e) => e.isEvent).toList();
+    String lastDay(CalendarEvent e) => e.repeat.isEmpty ? (e.endDate ?? e.date) : eventNextDate(e, now);
+    String startKey(CalendarEvent e) => '${eventNextDate(e, now)} ${e.startTime ?? ''}';
+    final upcoming = custom.where((e) => lastDay(e).compareTo(today) >= 0).toList()..sort((a, b) => startKey(a).compareTo(startKey(b)));
+    final past = custom.where((e) => lastDay(e).compareTo(today) < 0).toList()..sort((a, b) => b.date.compareTo(a.date));
     final wide = MediaQuery.sizeOf(context).width >= mediumBreak;
     final xl = MediaQuery.sizeOf(context).width >= xlBreak;
     _viewKeyNow = '$filter-$_anchor';
@@ -226,7 +234,7 @@ class _EventsBodyState extends State<_EventsBody> {
           child: Row(
             children: [
               Expanded(child: Text(t(lang, 'events'), style: Theme.of(context).textTheme.headlineSmall)),
-              if (!isTask)
+              if (!isList)
                 ValueListenableBuilder<int>(
                   valueListenable: _shownYear,
                   builder: (context, shown, _) {
@@ -246,7 +254,7 @@ class _EventsBodyState extends State<_EventsBody> {
                     );
                   },
                 ),
-              if (isTask || filter == 'all')
+              if (isList || filter == 'all')
                 CreateButton(store: store),
             ],
           ),
@@ -254,7 +262,7 @@ class _EventsBodyState extends State<_EventsBody> {
         _filterBar(context, filter),
         const SizedBox(height: 4),
         Expanded(
-          child: !isTask
+          child: !isList
               ? SizedBox.expand(
                   key: _viewBox,
                   child: NotificationListener<ScrollNotification>(
@@ -279,13 +287,18 @@ class _EventsBodyState extends State<_EventsBody> {
               : ListView(
                   padding: centeredPagePadding(MediaQuery.sizeOf(context).width, maxWidth: listMaxWidth, base: const EdgeInsets.only(bottom: 16)),
                   children: [
-                    _taskGroup(context, t(lang, 'overdue'), overdue, true),
-                    _taskGroup(context, t(lang, 'currentTasks'), current, false),
-                    _taskGroup(context, t(lang, 'completed'), done, false),
-                    if (tasks.isEmpty)
+                    if (isTask) ...[
+                      _taskGroup(context, t(lang, 'overdue'), overdue, true),
+                      _taskGroup(context, t(lang, 'currentTasks'), current, false),
+                      _taskGroup(context, t(lang, 'completed'), done, false),
+                    ] else ...[
+                      _eventGroup(context, t(lang, 'upcomingEvents'), upcoming, false),
+                      _eventGroup(context, t(lang, 'pastEvents'), past, true),
+                    ],
+                    if (isTask ? tasks.isEmpty : custom.isEmpty)
                       Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text(t(lang, 'noTasks')),
+                        child: Text(t(lang, isTask ? 'noTasks' : 'noMyEvents')),
                       ),
                   ],
                 ),
@@ -339,6 +352,38 @@ class _EventsBodyState extends State<_EventsBody> {
             showWeekday: true,
             padDay: true,
             onTap: () => _openObs(context, item),
+          ),
+      ],
+    );
+  }
+
+  Widget _eventGroup(BuildContext context, String title, List<CalendarEvent> list, bool past) {
+    if (list.isEmpty) return const SizedBox.shrink();
+    final lang = store.lang;
+    final cs = Theme.of(context).colorScheme;
+    final now = fromIso(todayIso());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionLabel(title, color: past ? cs.onSurfaceVariant : cs.primary),
+        for (final e in list)
+          swipeToDelete(
+            context: context,
+            key: 'mine-${e.id}',
+            confirm: true,
+            lang: lang,
+            onDelete: () => store.deleteEvent(e.id),
+            child: ListTile(
+              leading: Icon(Icons.event, color: e.color == 0 ? cs.primary : Color(e.color)),
+              title: Text(e.title, style: TextStyle(decoration: e.isCancelled ? TextDecoration.lineThrough : null, fontWeight: FontWeight.bold)),
+              subtitle: Text([
+                eventWhenLabel(past ? e.date : eventNextDate(e, now), e.startTime, e.allDay, lang),
+                if (e.repeat.isNotEmpty) t(lang, repeatLabelKey(e.repeat)),
+                if (e.location.isNotEmpty) e.location,
+                if (e.status.isNotEmpty) t(lang, eventStatusKey(e.status)),
+              ].join(' · ')),
+              onTap: () => showEventSheet(context, store: store, editing: e),
+            ),
           ),
       ],
     );

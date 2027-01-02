@@ -57,7 +57,7 @@ class SetupPage extends StatefulWidget {
 
 class _SetupPageState extends State<SetupPage> {
   String page = 'language';
-  final Set<String> skipped = {};
+  int direction = 1;
   bool fromSummary = false;
   bool busy = false;
   int holidays = 0;
@@ -80,26 +80,29 @@ class _SetupPageState extends State<SetupPage> {
     if (mounted) setState(() {});
   }
 
-  List<_Step> get _picked => [for (final s in _stepsFor(store.lang)) if (!skipped.contains(s.id)) s];
-
-  List<String> get _path => ['language', 'choose', for (final s in _picked) s.id, 'done'];
+  List<String> get _path => ['language', for (final s in _stepsFor(store.lang)) s.id, 'done'];
 
   void _move(int by) {
     setState(() {
       if (fromSummary) {
         fromSummary = false;
+        direction = 1;
         page = 'done';
         return;
       }
       final path = _path;
       final next = path.indexOf(page) + by;
-      if (next >= 0 && next < path.length) page = path[next];
+      if (next >= 0 && next < path.length) {
+        direction = by;
+        page = path[next];
+      }
     });
   }
 
   void _open(String id) {
     setState(() {
       fromSummary = true;
+      direction = -1;
       page = id;
     });
   }
@@ -210,7 +213,6 @@ class _SetupPageState extends State<SetupPage> {
 
   String _status(_Step step, Lang lang) {
     final on = _enabled(step.id);
-    if (on != true && skipped.contains(step.id)) return t(lang, 'setupSkipped');
     switch (step.id) {
       case 'location':
         final names = _cityNames(lang);
@@ -233,7 +235,7 @@ class _SetupPageState extends State<SetupPage> {
         onChanged: busy ? null : onChanged,
       );
 
-  Widget _group(List<Widget> children) => SegmentedGroup(children: children);
+  Widget _group(List<Widget> children) => SegmentedGroup(children: [for (var i = 0; i < children.length; i++) _Rise(index: i, child: children[i])]);
 
   Widget _inset(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
 
@@ -243,7 +245,13 @@ class _SetupPageState extends State<SetupPage> {
     return _inset(Column(
       children: [
         const SizedBox(height: 8),
-        CircleAvatar(radius: 34, backgroundColor: cs.primaryContainer, child: Icon(icon, size: 34, color: cs.onPrimaryContainer)),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0.3, end: 1),
+          duration: const Duration(milliseconds: 550),
+          curve: Curves.easeOutBack,
+          builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+          child: CircleAvatar(radius: 34, backgroundColor: cs.primaryContainer, child: Icon(icon, size: 34, color: cs.onPrimaryContainer)),
+        ),
         const SizedBox(height: 14),
         Text(title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
         if (sub != null) ...[
@@ -254,20 +262,6 @@ class _SetupPageState extends State<SetupPage> {
       ],
     ));
   }
-
-  List<Widget> _choose(BuildContext context, Lang ui) => [
-        _heading(context, Icons.checklist, t(ui, 'setupChooseTitle'), t(ui, 'setupChooseSub')),
-        _group([
-          for (final s in _stepsFor(ui))
-            CheckboxListTile(
-              secondary: Icon(s.icon),
-              title: Text(s.name),
-              subtitle: Text(s.what),
-              value: !skipped.contains(s.id),
-              onChanged: (v) => setState(() => v == true ? skipped.remove(s.id) : skipped.add(s.id)),
-            ),
-        ]),
-      ];
 
   List<Widget> _stepBody(BuildContext context, _Step step, Lang ui) => [
         _heading(context, step.icon, step.name, step.what),
@@ -468,33 +462,52 @@ class _SetupPageState extends State<SetupPage> {
     ];
   }
 
+  Duration _turn(BuildContext context) => MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 380);
+
   Widget _progress(BuildContext context, Lang ui) {
     final cs = Theme.of(context).colorScheme;
-    final picked = _picked;
-    final at = picked.indexWhere((s) => s.id == page);
+    final steps = _stepsFor(ui);
+    final at = steps.indexWhere((s) => s.id == page);
+    final turn = _turn(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             Expanded(child: Text(t(ui, 'appName'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700))),
-            if (at >= 0 && !fromSummary) Text('${t(ui, 'setupStep')} ${at + 1} / ${picked.length}', style: TextStyle(color: cs.onSurfaceVariant)),
+            if (at >= 0 && !fromSummary) Text('${t(ui, 'setupStep')} ${at + 1} / ${steps.length}', style: TextStyle(color: cs.onSurfaceVariant)),
           ],
         ),
         const SizedBox(height: 10),
-        if (at >= 0 && !fromSummary)
-          Row(
-            children: [
-              for (var i = 0; i < picked.length; i++)
-                Expanded(
-                  child: Container(
-                    height: 4,
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    decoration: BoxDecoration(color: i <= at ? cs.primary : cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(2)),
-                  ),
+        AnimatedSize(
+          duration: turn,
+          curve: Curves.easeOutCubic,
+          child: at < 0 || fromSummary
+              ? const SizedBox(width: double.infinity)
+              : Row(
+                  children: [
+                    for (var i = 0; i < steps.length; i++)
+                      Expanded(
+                        child: Container(
+                          height: 4,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          alignment: AlignmentDirectional.centerStart,
+                          decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(2)),
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(end: i <= at ? 1 : 0),
+                            duration: turn,
+                            curve: Curves.easeOutCubic,
+                            builder: (context, filled, _) => FractionallySizedBox(
+                              widthFactor: filled,
+                              heightFactor: 1,
+                              child: DecoratedBox(decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(2))),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
+        ),
       ],
     );
   }
@@ -503,24 +516,18 @@ class _SetupPageState extends State<SetupPage> {
     if (page == 'language' || fromSummary) {
       return FilledButton(onPressed: busy ? null : () => _move(1), child: Text(t(ui, fromSummary ? 'ok' : 'setupNext')));
     }
-    final String label;
-    if (page == 'choose') {
-      label = t(ui, 'setupStart');
-    } else if (page == 'done') {
-      label = t(ui, 'setupFinish');
-    } else {
-      label = t(ui, page != 'updates' && _enabled(page) == false ? 'setupSkipStep' : 'setupNext');
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    final label = page == 'done'
+        ? t(ui, 'setupFinish')
+        : t(ui, page != 'updates' && _enabled(page) == false ? 'setupSkipStep' : 'setupNext');
+    return Row(
       children: [
-        if (page == 'choose') TextButton(onPressed: busy ? null : _finish, child: Text(t(ui, 'setupSkipAll'))),
-        Row(
-          children: [
-            Expanded(child: OutlinedButton(onPressed: busy ? null : () => _move(-1), child: Text(t(ui, 'setupBack')))),
-            const SizedBox(width: 10),
-            Expanded(child: FilledButton(onPressed: busy ? null : () => page == 'done' ? _finish() : _move(1), child: Text(label))),
-          ],
+        Expanded(child: OutlinedButton(onPressed: busy ? null : () => _move(-1), child: Text(t(ui, 'setupBack')))),
+        const SizedBox(width: 10),
+        Expanded(
+          child: FilledButton(
+            onPressed: busy ? null : () => page == 'done' ? _finish() : _move(1),
+            child: AnimatedSwitcher(duration: _turn(context), child: Text(label, key: ValueKey(label))),
+          ),
         ),
       ],
     );
@@ -533,10 +540,8 @@ class _SetupPageState extends State<SetupPage> {
     if (page == 'language') {
       body = [
         _heading(context, Icons.translate, t(ui, 'languageTitle'), t(ui, 'welcome')),
-        LangRadios(store: store, uiLang: ui),
+        _Rise(index: 1, child: LangRadios(store: store, uiLang: ui)),
       ];
-    } else if (page == 'choose') {
-      body = _choose(context, ui);
     } else if (page == 'done') {
       body = _done(context, ui);
     } else {
@@ -560,10 +565,30 @@ class _SetupPageState extends State<SetupPage> {
                   children: [
                     _inset(_progress(context, ui)),
                     Expanded(
-                      child: ListView(
-                        key: ValueKey(page),
-                        padding: const EdgeInsets.only(top: 8, bottom: 16),
-                        children: body,
+                      child: ClipRect(
+                        child: AnimatedSwitcher(
+                          duration: _turn(context),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
+                          transitionBuilder: (child, animation) {
+                            final entering = child.key == ValueKey(page);
+                            final from = Offset((entering ? 0.3 : -0.3) * direction, 0);
+                            return IgnorePointer(
+                              ignoring: !entering,
+                              child: FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(position: Tween<Offset>(begin: from, end: Offset.zero).animate(animation), child: child),
+                              ),
+                            );
+                          },
+                          child: ListView(
+                            key: ValueKey(page),
+                            primary: false,
+                            padding: const EdgeInsets.only(top: 8, bottom: 16),
+                            children: body,
+                          ),
+                        ),
                       ),
                     ),
                     if (busy)
@@ -578,6 +603,29 @@ class _SetupPageState extends State<SetupPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Rise extends StatelessWidget {
+  const _Rise({required this.index, required this.child});
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final wait = 120 + 60 * index;
+    final total = wait + 320;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: total),
+      curve: Interval(wait / total, 1, curve: Curves.easeOutCubic),
+      child: child,
+      builder: (context, shown, child) => Opacity(
+        opacity: shown,
+        child: Transform.translate(offset: Offset(0, 20 * (1 - shown)), child: child),
       ),
     );
   }

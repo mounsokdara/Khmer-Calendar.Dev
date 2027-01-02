@@ -18,7 +18,8 @@
 - Day wheel with day, month and year.
 
 ### Setup
-- New step by step setup. Pick the steps you want, read what each one does, then check a summary before you finish.
+- New step by step setup with animations. Each step says what it does and can be skipped, and a summary comes before you finish.
+- Lists are flat now, with no colored cards behind the rows.
 - It asks for notifications and reminder types, phone calendar, background running, auto start, weather location, look and week start, sound, update reminder and widgets. Steps your device cannot use are left out.
 - Run it again from Settings.
 
@@ -34,6 +35,7 @@
 
 ### Events
 - The add button now opens a list: Task or Event.
+- The Events tab has a My events list with every event you made.
 - Events have a title, location with a map button, description, all day, start and end, several reminders, repeat, status and color.
 - On Android an event can be saved into one of your phone calendars instead of the app.
 

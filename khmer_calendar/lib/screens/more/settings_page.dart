@@ -73,15 +73,6 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => context.push('/settings/privacy'),
                   ),
                   SegmentedTile(
-                    leading: const Icon(Icons.checklist),
-                    title: t(lang, 'setupAgain'),
-                    subtitle: t(lang, 'setupAgainSub'),
-                    onTap: () {
-                      store.setSetupDone(false);
-                      context.go('/get-started');
-                    },
-                  ),
-                  SegmentedTile(
                     leading: const Icon(Icons.delete_sweep),
                     title: t(lang, 'clearTitle'),
                     subtitle: t(lang, 'clearSub'),
