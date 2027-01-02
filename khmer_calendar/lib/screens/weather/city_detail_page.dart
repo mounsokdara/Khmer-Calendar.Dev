@@ -6,6 +6,7 @@ import '../../i18n.dart';
 import '../../theme.dart';
 import '../../weather.dart';
 import '../../widgets/overlay_page.dart';
+import '../../widgets/scale_open.dart';
 import 'cloud_photo.dart';
 import 'weather_icons.dart';
 
@@ -39,7 +40,7 @@ class _CityDetailPageState extends State<CityDetailPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_scheme != null || _tintStarted) return;
-    final anim = ModalRoute.of(context)?.animation;
+    final anim = context.getInheritedWidgetOfExactType<ScaleOpenScope>()?.animation ?? ModalRoute.of(context)?.animation;
     if (anim == null || anim.isCompleted) {
       _startTint();
       return;

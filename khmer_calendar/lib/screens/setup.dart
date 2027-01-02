@@ -1010,9 +1010,8 @@ class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderState
 
     return Material(
       type: MaterialType.transparency,
-      child: AbsorbPointer(
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_controller, _pulse]),
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_controller, _pulse]),
           builder: (context, _) {
             final ms = _controller.value * _totalMs;
 
@@ -1070,8 +1069,10 @@ class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderState
             final haloScale = 1.0 + 0.34 * Curves.easeOut.transform(pulseT);
             final haloAlpha = (0.28 * (1 - pulseT) * haloFade).clamp(0.0, 1.0);
 
+            final isOpening = openRaw > 0 && open < 1;
+            final isClosing = false;
             final splashLayer = _splashLayer;
-            return Stack(
+            final overlay = Stack(
               fit: StackFit.expand,
               children: [
                 // 1. Clean opaque setup background (stops once splash fully covers or opens)
@@ -1209,8 +1210,10 @@ class _FinishOverlayState extends State<_FinishOverlay> with TickerProviderState
                   ),
               ],
             );
+            // While opening into Calendar (isOpening), let touches pass through to the live UI.
+            if (isOpening && !isClosing) return IgnorePointer(ignoring: true, child: overlay);
+            return AbsorbPointer(child: overlay);
           },
-        ),
       ),
     );
   }

@@ -33,45 +33,102 @@ class OpenWindow extends StatelessWidget {
       );
 }
 
+/// Exposes the current parallel animation state (`isOpening` / `isClosing`)
+/// to widgets inside a [ScaleOpenCard] page.
+class ScaleOpenScope extends InheritedWidget {
+  const ScaleOpenScope({
+    super.key,
+    required this.isOpening,
+    required this.isClosing,
+    required this.animation,
+    required this.onOpen,
+    required this.onClose,
+    required super.child,
+  });
+
+  final bool isOpening;
+  final bool isClosing;
+  final Animation<double> animation;
+  final VoidCallback onOpen;
+  final VoidCallback onClose;
+
+  static ScaleOpenScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ScaleOpenScope>();
+
+  @override
+  bool updateShouldNotify(ScaleOpenScope old) =>
+      isOpening != old.isOpening || isClosing != old.isClosing || animation != old.animation;
+}
+
 /// The newest page opened for each group.
-final _openPages = <Object, Route<void>>{};
+final _openPages = <Object, _ScaleOpenRoute>{};
 
 /// The [closed] item stretching from [from] to fill the screen, then giving way
 /// to [child].
+///
+/// While [isOpening], everything inside [child] stays interactive like normal UI.
+/// While [isClosing], inner interaction is disabled and tapping the shrinking
+/// widget itself calls [onTapWhileClosing] so it acts as a button.
 class _Morph extends StatelessWidget {
-  const _Morph({required this.from, required this.open, required this.radius, required this.closed, required this.child});
+  const _Morph({
+    required this.from,
+    required this.open,
+    required this.radius,
+    required this.closed,
+    required this.child,
+    this.isOpening = true,
+    this.isClosing = false,
+    this.onTapWhileClosing,
+  });
+
   final Rect from;
   final double open;
   final double radius;
   final Widget closed;
   final Widget child;
+  final bool isOpening;
+  final bool isClosing;
+  final VoidCallback? onTapWhileClosing;
 
   @override
   Widget build(BuildContext context) {
-    if (open >= 1) return child;
+    if (open >= 1 && !isClosing) return child;
     final size = MediaQuery.sizeOf(context);
     final closedShown = 1 - const Interval(0.1, 0.6).transform(open);
     final childShown = 1 - closedShown;
-    final scaledChild = FittedBox(fit: BoxFit.cover, alignment: Alignment.topCenter, child: SizedBox.fromSize(size: size, child: child));
+    final scaledChild = FittedBox(
+      fit: BoxFit.cover,
+      alignment: Alignment.topCenter,
+      child: SizedBox.fromSize(size: size, child: child),
+    );
+    final childLayer = isClosing
+        ? IgnorePointer(child: childShown >= 1 ? scaledChild : Opacity(opacity: childShown, child: scaledChild))
+        : (childShown >= 1 ? scaledChild : Opacity(opacity: childShown, child: scaledChild));
+    final content = ClipRRect(
+      borderRadius: BorderRadius.circular(radius * (1 - open)),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (childShown > 0) childLayer,
+          if (closedShown > 0)
+            IgnorePointer(
+              child: closedShown >= 1 ? closed : Opacity(opacity: closedShown, child: closed),
+            ),
+        ],
+      ),
+    );
     return Stack(
       children: [
         Positioned.fromRect(
           rect: Rect.lerp(from, Offset.zero & size, open)!,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius * (1 - open)),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (childShown > 0)
-                  childShown >= 1 ? scaledChild : Opacity(opacity: childShown, child: scaledChild),
-                if (closedShown > 0)
-                  IgnorePointer(
-                    child: closedShown >= 1 ? closed : Opacity(opacity: closedShown, child: closed),
-                  ),
-              ],
-            ),
-          ),
+          child: isClosing
+              ? GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTapWhileClosing,
+                  child: content,
+                )
+              : content,
         ),
       ],
     );
@@ -80,7 +137,8 @@ class _Morph extends StatelessWidget {
 
 /// A list item that grows into a full size [page] and shrinks back into its
 /// place. Its spot in the list stays empty while the page is up. Every page runs
-/// its own animation, and a new one in the same [group] closes the one before.
+/// its own parallel animation: while opening, everything inside is interactive;
+/// while closing, tapping the shrinking widget acts as a button to reopen it.
 class ScaleOpenCard extends StatefulWidget {
   const ScaleOpenCard({super.key, required this.group, required this.page, required this.closed});
   final Object group;
@@ -98,7 +156,7 @@ class _ScaleOpenCardState extends State<ScaleOpenCard> {
   AnimationStatusListener? _statusListener;
 
   void _detachRoute() {
-    final anim = _route?.animation;
+    final anim = _route?.parallelAnimation;
     if (anim != null) {
       if (_animListener != null) anim.removeListener(_animListener!);
       if (_statusListener != null) anim.removeStatusListener(_statusListener!);
@@ -115,15 +173,24 @@ class _ScaleOpenCardState extends State<ScaleOpenCard> {
 
   void _open() {
     final active = _route;
-    if (active != null && active.isCurrent) return;
+    if (active != null && active.isActive) {
+      // Tapping the same card while it is closing smoothly reopens it in place.
+      active.open();
+      return;
+    }
     final navigator = Navigator.of(context, rootNavigator: true);
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final from = box.localToGlobal(Offset.zero, ancestor: navigator.context.findRenderObject()) & box.size;
     final previous = _openPages[widget.group];
-    if (previous != null && previous.isCurrent) navigator.pop();
+    if (previous != null && previous.isActive) previous.close();
     _detachRoute();
-    final route = _ScaleOpenRoute(page: widget.page, card: widget.closed(() {}), from: from);
+
+    final route = _ScaleOpenRoute(
+      page: widget.page,
+      card: widget.closed(() {}),
+      from: from,
+    );
     final group = widget.group;
     _openPages[group] = route;
     _route = route;
@@ -131,7 +198,7 @@ class _ScaleOpenCardState extends State<ScaleOpenCard> {
 
     // Keep the list card visible until the pushed route has painted at least one frame
     // and begun moving away from its slot, so it never blinks out on tap.
-    final anim = route.animation;
+    final anim = route.parallelAnimation;
     if (anim != null) {
       var painted = false;
       void syncVisibility() {
@@ -176,25 +243,144 @@ class _ScaleOpenCardState extends State<ScaleOpenCard> {
 }
 
 class _ScaleOpenRoute extends PageRouteBuilder<void> {
-  _ScaleOpenRoute({required Widget page, required Widget card, required this.from})
-      : _card = RepaintBoundary(child: card),
+  _ScaleOpenRoute({
+    required Widget page,
+    required Widget card,
+    required this.from,
+  })  : _page = RepaintBoundary(child: page),
+        _card = RepaintBoundary(child: card),
         super(
           opaque: false,
-          transitionDuration: const Duration(milliseconds: 450),
-          reverseTransitionDuration: const Duration(milliseconds: 380),
-          pageBuilder: (_, _, _) => page,
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, _, _) => const SizedBox.shrink(),
         );
 
   final Rect from;
+  final Widget _page;
   final Widget _card;
 
+  AnimationController? _anim;
+  bool _removed = false;
+
+  Animation<double>? get parallelAnimation => _anim;
+
+  bool get isOpening {
+    final s = _anim?.status;
+    return s == AnimationStatus.forward || s == AnimationStatus.completed;
+  }
+
+  bool get isClosing => _anim?.status == AnimationStatus.reverse;
+
   @override
-  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    return AnimatedBuilder(
-      animation: animation,
-      child: RepaintBoundary(child: child),
-      builder: (context, child) => _Morph(from: from, open: scaleOpenCurve.transform(animation.value), radius: 12, closed: _card, child: child!),
+  void install() {
+    super.install();
+    final nav = navigator;
+    if (nav == null) return;
+    _anim = AnimationController(
+      vsync: nav,
+      duration: const Duration(milliseconds: 450),
+      reverseDuration: const Duration(milliseconds: 380),
+    )..addStatusListener(_onStatus);
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_anim?.status == AnimationStatus.dismissed) _removeSelf();
+      });
+    }
+  }
+
+  void _removeSelf() {
+    if (_removed) return;
+    final nav = navigator;
+    if (nav != null && isActive) {
+      _removed = true;
+      nav.removeRoute(this);
+    }
+  }
+
+  void open() {
+    final anim = _anim;
+    if (anim == null || _removed) return;
+    if (MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false) {
+      anim.value = 1;
+      return;
+    }
+    anim.forward();
+  }
+
+  void close() {
+    final anim = _anim;
+    if (anim == null || _removed || isClosing) return;
+    if (MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false) {
+      anim.value = 0;
+      _removeSelf();
+      return;
+    }
+    anim.reverse();
+  }
+
+  @override
+  TickerFuture didPush() {
+    final res = super.didPush();
+    final anim = _anim;
+    if (anim != null) {
+      if (navigator != null && (MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false)) {
+        anim.value = 1;
+      } else {
+        anim.forward();
+      }
+    }
+    return res;
+  }
+
+  @override
+  void dispose() {
+    _anim?.removeStatusListener(_onStatus);
+    _anim?.dispose();
+    _anim = null;
+    super.dispose();
+  }
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    final anim = _anim;
+    if (anim == null) return _page;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) close();
+      },
+      child: AnimatedBuilder(
+        animation: anim,
+        child: _page,
+        builder: (context, child) {
+          final opening = isOpening;
+          final closing = isClosing;
+          final disable = MediaQuery.disableAnimationsOf(context);
+          final scoped = ScaleOpenScope(
+            isOpening: opening,
+            isClosing: closing,
+            animation: anim,
+            onOpen: open,
+            onClose: close,
+            child: child!,
+          );
+          if (disable) return scoped;
+          return _Morph(
+            from: from,
+            open: scaleOpenCurve.transform(anim.value),
+            radius: 12,
+            closed: _card,
+            isOpening: opening,
+            isClosing: closing,
+            onTapWhileClosing: open,
+            child: scoped,
+          );
+        },
+      ),
     );
   }
 
@@ -222,6 +408,9 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with SingleTickerProvider
   Rect? _from;
   bool _started = false;
   bool _done = false;
+
+  bool get isOpening => _controller.status == AnimationStatus.forward || _controller.status == AnimationStatus.completed;
+  bool get isClosing => _controller.status == AnimationStatus.reverse;
 
   @override
   void initState() {
@@ -275,6 +464,8 @@ class _ScaleOpenBootState extends State<ScaleOpenBoot> with SingleTickerProvider
             open: covering ? scaleOpenCurve.transform(_controller.value) : 1,
             radius: 32,
             closed: widget.icon,
+            isOpening: covering ? isOpening : true,
+            isClosing: covering ? isClosing : false,
             child: child!,
           ),
         ),
