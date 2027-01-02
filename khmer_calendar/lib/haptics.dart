@@ -10,6 +10,8 @@ bool _deviceVibrates = false;
 
 bool get hapticsSupported => _deviceVibrates;
 
+bool get hapticsIsNamedHaptics => defaultTargetPlatform == TargetPlatform.iOS;
+
 class Haptics {
   Haptics._();
   static final Haptics instance = Haptics._();

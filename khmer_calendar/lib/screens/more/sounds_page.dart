@@ -11,12 +11,12 @@ import '../../widgets/dialog_actions.dart';
 import '../../widgets/overlay_page.dart';
 
 String soundsAndVibrationTitle(Lang lang) => hapticsSupported
-    ? (lang == Lang.km ? 'សំឡេង និងរំញ័រ' : 'Sounds & Vibrate')
+    ? (lang == Lang.km ? 'សំឡេង និងរំញ័រ' : (hapticsIsNamedHaptics ? 'Sounds & Haptics' : 'Sounds & Vibrate'))
     : (lang == Lang.km ? 'សំឡេង' : 'Sounds');
 String soundsAndVibrationSub(Lang lang) => hapticsSupported
-    ? (lang == Lang.km ? 'សំឡេង និងរំញ័រពេលរំកិលកង់ជ្រើសរើស' : 'Sound and vibrate when scrolling the wheel picker')
+    ? (lang == Lang.km ? 'សំឡេង និងរំញ័រពេលរំកិលកង់ជ្រើសរើស' : (hapticsIsNamedHaptics ? 'Sound and haptics when scrolling the wheel picker' : 'Sound and vibrate when scrolling the wheel picker'))
     : (lang == Lang.km ? 'សំឡេងពេលរំកិលកង់ជ្រើសរើស' : 'Sound when scrolling the wheel picker');
-String hapticsTitle(Lang lang) => lang == Lang.km ? 'រំញ័រ' : 'Vibrate';
+String hapticsTitle(Lang lang) => lang == Lang.km ? 'រំញ័រ' : (hapticsIsNamedHaptics ? 'Haptics' : 'Vibrate');
 String hapticsModeLabel(Lang lang, HapticsMode mode) {
   switch (mode) {
     case HapticsMode.system:
