@@ -366,7 +366,7 @@ class _SetupPageState extends State<SetupPage> {
                             SlideSnackBar.show(
                               context,
                               message: t(ui, 'cityRemoved').replaceAll('{name}', name),
-                              behavior: SnackBarBehavior.fixed,
+                              behavior: SnackBarBehavior.floating,
                             );
                           },
                   ),
