@@ -755,12 +755,18 @@ class _SetupPageState extends State<SetupPage> {
                           switchOutCurve: Curves.easeInOutCubicEmphasized.flipped,
                           layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
                           transitionBuilder: (child, animation) {
-                            final entering = child.key == ValueKey(page);
-                            final from = Offset((entering ? 1.0 : -1.0) * direction, 0);
-                            return IgnorePointer(
-                              ignoring: !entering,
-                              child: SlideTransition(position: Tween<Offset>(begin: from, end: Offset.zero).animate(animation), child: child),
+                            final isOpening = child.key == ValueKey(page);
+                            final isClosing = !isOpening;
+                            final beginScale = isOpening
+                                ? (direction >= 0 ? 0.94 : 1.04)
+                                : (direction >= 0 ? 1.04 : 0.94);
+                            final scale = Tween<double>(begin: beginScale, end: 1.0).animate(animation);
+                            final content = FadeTransition(
+                              opacity: animation,
+                              child: ScaleTransition(scale: scale, child: child),
                             );
+                            if (isOpening && !isClosing) return content;
+                            return IgnorePointer(child: content);
                           },
                           child: ListView(
                             key: ValueKey(page),
@@ -806,7 +812,7 @@ class _Rise extends StatelessWidget {
       child: child,
       builder: (context, shown, child) => Opacity(
         opacity: shown,
-        child: Transform.translate(offset: Offset(36.0 * direction * (1 - shown), 12 * (1 - shown)), child: child),
+        child: Transform.scale(scale: 0.96 + 0.04 * shown, child: child),
       ),
     );
   }

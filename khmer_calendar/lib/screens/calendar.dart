@@ -488,7 +488,7 @@ class _CalendarPageState extends State<CalendarPage> with SingleTickerProviderSt
               child: Align(
                 alignment: Alignment.topCenter,
                 heightFactor: 1 - away,
-                child: Transform.translate(offset: Offset(away * s.width, 0), child: side),
+                child: Opacity(opacity: (1 - away).clamp(0.0, 1.0), child: Transform.scale(scale: 1.0 - 0.04 * away, child: side)),
               ),
             ),
           ],
