@@ -186,16 +186,19 @@ class _SetupPageState extends State<SetupPage> {
         );
       });
 
+  void _enterCalendar() {
+    store.setSetupDone(true);
+    context.go('/calendar');
+  }
+
   Future<void> _finish() => _run(() async {
         await keepOnlyGranted(store);
         if (!mounted) return;
-        if (!MediaQuery.disableAnimationsOf(context)) {
-          setState(() => finished = true);
-          await Future<void>.delayed(const Duration(milliseconds: 1500));
-          if (!mounted) return;
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _enterCalendar();
+          return;
         }
-        store.setSetupDone(true);
-        context.go('/calendar');
+        setState(() => finished = true);
       });
 
   bool? _enabled(String id) => switch (id) {
@@ -559,7 +562,9 @@ class _SetupPageState extends State<SetupPage> {
   @override
   Widget build(BuildContext context) {
     final ui = store.lang;
-    if (finished) return _FinishBurst(title: t(ui, 'setupDoneTitle'), sub: t(ui, 'setupDoneSub'));
+    if (finished) {
+      return _FinishBurst(title: t(ui, 'setupDoneTitle'), sub: t(ui, 'setupDoneSub'), onDone: _enterCalendar);
+    }
     final List<Widget> body;
     if (page == 'language') {
       body = [
@@ -655,10 +660,32 @@ class _Rise extends StatelessWidget {
   }
 }
 
-class _FinishBurst extends StatelessWidget {
-  const _FinishBurst({required this.title, required this.sub});
+class _FinishBurst extends StatefulWidget {
+  const _FinishBurst({required this.title, required this.sub, required this.onDone});
   final String title;
   final String sub;
+  final VoidCallback onDone;
+
+  @override
+  State<_FinishBurst> createState() => _FinishBurstState();
+}
+
+class _FinishBurstState extends State<_FinishBurst> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward().whenComplete(() {
+      if (mounted) widget.onDone();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -666,38 +693,42 @@ class _FinishBurst extends StatelessWidget {
     final cs = theme.colorScheme;
     return Scaffold(
       body: Center(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 1000),
-          curve: Curves.easeOut,
-          builder: (context, v, _) {
-            final text = Curves.easeOutCubic.transform(((v - 0.45) / 0.55).clamp(0.0, 1.0));
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Transform.scale(
-                  scale: Curves.elasticOut.transform(v),
-                  child: CircleAvatar(
-                    radius: 44,
-                    backgroundColor: cs.primary,
-                    child: Icon(Icons.check, size: 48, color: cs.onPrimary),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Opacity(
-                  opacity: text,
-                  child: Transform.translate(
-                    offset: Offset(0, 12 * (1 - text)),
-                    child: Column(
-                      children: [
-                        Text(title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
-                        const SizedBox(height: 8),
-                        Text(sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
-                      ],
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            final v = _controller.value;
+            final pop = Curves.elasticOut.transform(const Interval(0, 0.6).transform(v));
+            final text = Curves.easeOutCubic.transform(const Interval(0.45, 0.8).transform(v));
+            final out = 1 - Curves.easeIn.transform(const Interval(0.85, 1).transform(v));
+            return Opacity(
+              opacity: out,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Transform.scale(
+                    scale: pop,
+                    child: CircleAvatar(
+                      radius: 44,
+                      backgroundColor: cs.primary,
+                      child: Icon(Icons.check, size: 48, color: cs.onPrimary),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 20),
+                  Opacity(
+                    opacity: text,
+                    child: Transform.translate(
+                      offset: Offset(0, 12 * (1 - text)),
+                      child: Column(
+                        children: [
+                          Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+                          const SizedBox(height: 8),
+                          Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             );
           },
         ),
