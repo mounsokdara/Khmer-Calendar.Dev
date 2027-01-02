@@ -794,8 +794,9 @@ class _FinishOverlay extends StatefulWidget {
 class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProviderStateMixin {
   static const double _enterAt = 0.34;
   static const double _openAt = 0.46;
-  static const int _totalMs = 3000;
-  static const int _holdMs = 1800;
+  static const int _totalMs = 3900;
+  static const int _holdMs = 2700;
+  static const int _flipMs = 500;
   late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: _totalMs));
   bool _entered = false;
 
@@ -819,7 +820,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
 
   /// Turns [from] away around its horizontal axis and turns [to] in.
   Widget _flip(int startMs, Widget from, Widget to) {
-    final p = Curves.easeInOutCubic.transform(Interval(startMs / _totalMs, (startMs + 420) / _totalMs).transform(_controller.value));
+    final p = Curves.easeInOutCubic.transform(Interval(startMs / _totalMs, (startMs + _flipMs) / _totalMs).transform(_controller.value));
     final second = p >= 0.5;
     return Transform(
       alignment: Alignment.center,
@@ -908,7 +909,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
                   widget.titleFrom,
                   56,
                   _flip(
-                    120,
+                    200,
                     SizedBox(width: widget.titleFrom.width + 2, child: Text(widget.oldTitle, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center)),
                     Text(widget.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
                   ),
@@ -917,7 +918,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
                   widget.subFrom,
                   100,
                   _flip(
-                    240,
+                    900,
                     SizedBox(width: widget.subFrom.width + 2, child: Text(widget.oldSub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5))),
                     Text(widget.sub, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5)),
                   ),
