@@ -689,6 +689,12 @@ class AppStore extends ChangeNotifier {
     wheelSoundName = null;
     AppSounds.instance.setWheel(defaultWheelSoundId);
     unawaited(clearCustomSound());
+    langPref = 'auto';
+    lang = resolveLang(langPref);
+    IntlHelper.localeName = lang == Lang.km ? 'km' : 'en';
+    setupDone = false;
+    lastTab = TabId.calendar;
     _touch();
+    routerTick.bump();
   }
 }

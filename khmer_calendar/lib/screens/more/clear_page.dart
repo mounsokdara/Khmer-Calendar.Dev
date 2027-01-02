@@ -1,15 +1,22 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../autostart_io.dart' if (dart.library.html) '../../autostart_stub.dart' as autostart;
 import '../../custom_components/slide_snackbar.dart';
+import '../../haptics.dart' show Haptics;
 import '../../home_screen.dart' show syncWeatherWidget;
 import '../../i18n.dart';
+import '../../reminders.dart' show cancelAllReminders;
 import '../../storage_stats.dart';
 import '../../store.dart';
 import '../../widgets/dialog_actions.dart';
 import '../../widgets/overlay_page.dart';
 import '../../widgets/segmented_list.dart';
+
+const _nativeChannel = MethodChannel('khmer.permissions');
 
 class ClearPage extends StatefulWidget {
   const ClearPage({super.key, required this.store});
@@ -138,13 +145,54 @@ class _ClearPageState extends State<ClearPage> {
     await _finish(lang);
   }
 
+  // On Android the home-screen widgets and scheduled alarms keep their data in
+  // native storage. An empty payload through updateWidget clears it: with every
+  // notify flag off, NotifyKit.sync cancels the native alarms.
+  Future<void> _wipeNativeData() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _nativeChannel.invokeMethod<bool>('updateWidget', {
+        'notifyOn': false,
+        'notifyDaily': false,
+        'notifySil': false,
+        'notifyPublic': false,
+        'notifyOthers': false,
+        'notifyReligious': false,
+        'notifyTasks': false,
+        'notify_items': '[]',
+        'sil_days': '',
+        'public_hols': '[]',
+        'religious_hols': '[]',
+        'days': '{}',
+        'marks': '{}',
+        'names': '{}',
+        'month_info': '',
+        'today_items': '[]',
+        'wx_list': '[]',
+        'wx_index': 0,
+        'wx_city': '',
+        'wx_city_en': '',
+        'wx_temp': '',
+        'wx_high': '',
+        'wx_low': '',
+        'wx_label': '',
+        'wx_label_en': '',
+      });
+    } catch (_) {}
+  }
+
   Future<void> _clearAll(Lang lang) async {
     if (!await _ask(lang, 'confirmClearAll') || !mounted) return;
     setState(() => _busy = true);
     await _withProgress(lang, 'clearing', () async {
+      await cancelAllReminders();
+      await _wipeNativeData();
+      await autostart.disableDesktopAutostart();
       _store.resetAppData();
       await clearAppCache();
+      await clearAllStoredPrefs();
       await _store.persist();
+      await Haptics.instance.init();
     });
     await _finish(lang);
   }

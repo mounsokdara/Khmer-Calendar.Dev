@@ -62,6 +62,15 @@ Future<int> clearAppCache() async {
   return freed;
 }
 
+/// Removes every key the app saved in SharedPreferences: settings, events,
+/// haptics mode, the release-notes cache and older storage versions.
+Future<void> clearAllStoredPrefs() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+  } catch (_) {}
+}
+
 int reminderCount(AppStore store) => store.events.where((e) => (e.reminderDate ?? '').isNotEmpty || e.reminders.isNotEmpty).length;
 
 String formatCount(int n, Lang lang) => lang == Lang.en ? '$n' : khmerNum(n);
