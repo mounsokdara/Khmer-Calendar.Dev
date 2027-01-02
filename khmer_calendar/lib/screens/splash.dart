@@ -12,9 +12,8 @@ class SplashPage extends StatefulWidget {
   State<SplashPage> createState() => _SplashPageState();
 }
 
-class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
+class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateMixin {
   late final AnimationController _bar;
-  late final AnimationController _drift;
   String _file = 'fonts/KantumruyPro.ttf';
 
   static const _files = [
@@ -25,46 +24,6 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
     'calendar/chhankitek',
   ];
 
-  /// Three keyframes (not a single lerp) so the far layer drifts out, eases
-  /// through a second resting point, then eases back: a slow, ambient loop
-  /// instead of a back-and-forth bounce.
-  static final Animatable<Offset> _farDrift = TweenSequence<Offset>([
-    TweenSequenceItem(
-      weight: 1,
-      tween: Tween(begin: Offset.zero, end: const Offset(-16, 20)).chain(CurveTween(curve: Curves.easeInOutSine)),
-    ),
-    TweenSequenceItem(
-      weight: 1,
-      tween: Tween(begin: const Offset(-16, 20), end: const Offset(12, -12)).chain(CurveTween(curve: Curves.easeInOutSine)),
-    ),
-    TweenSequenceItem(
-      weight: 1,
-      tween: Tween(begin: const Offset(12, -12), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOutSine)),
-    ),
-  ]);
-
-  /// The near layer covers more ground over the same beats, which is what
-  /// actually reads as parallax (the two circles drift at different rates).
-  static final Animatable<Offset> _nearDrift = TweenSequence<Offset>([
-    TweenSequenceItem(
-      weight: 1,
-      tween: Tween(begin: Offset.zero, end: const Offset(22, -18)).chain(CurveTween(curve: Curves.easeInOutSine)),
-    ),
-    TweenSequenceItem(
-      weight: 1,
-      tween: Tween(begin: const Offset(22, -18), end: const Offset(-18, 14)).chain(CurveTween(curve: Curves.easeInOutSine)),
-    ),
-    TweenSequenceItem(
-      weight: 1,
-      tween: Tween(begin: const Offset(-18, 14), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOutSine)),
-    ),
-  ]);
-
-  static final Animatable<double> _iconFloat = TweenSequence<double>([
-    TweenSequenceItem(weight: 1, tween: Tween(begin: 0.0, end: -8.0).chain(CurveTween(curve: Curves.easeInOutSine))),
-    TweenSequenceItem(weight: 1, tween: Tween(begin: -8.0, end: 0.0).chain(CurveTween(curve: Curves.easeInOutSine))),
-  ]);
-
   @override
   void initState() {
     super.initState();
@@ -73,16 +32,11 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       final i = (_bar.value * (_files.length - 1)).floor().clamp(0, _files.length - 1);
       if (_files[i] != _file) setState(() => _file = _files[i]);
     });
-    // A separate, looping controller for the ambient motion: it keeps the
-    // background gently alive for as long as the splash is on screen,
-    // instead of being squeezed into (and capped by) the load time.
-    _drift = AnimationController(vsync: this, duration: const Duration(milliseconds: 5400))..repeat();
   }
 
   @override
   void dispose() {
     _bar.dispose();
-    _drift.dispose();
     super.dispose();
   }
 
@@ -103,39 +57,6 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
             ),
             child: SizedBox.expand(),
           ),
-          // Far layer: smaller drift, so it reads as further back.
-          Positioned(
-            top: -80,
-            right: -90,
-            child: RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: _drift,
-                builder: (context, child) => Transform.translate(offset: _farDrift.evaluate(_drift), child: child),
-                child: Container(
-                  width: 280,
-                  height: 280,
-                  decoration: const BoxDecoration(color: Color(0x47FFB4A0), shape: BoxShape.circle),
-                ),
-              ),
-            ),
-          ),
-          // Near layer: bigger drift than the far one, in a different phase,
-          // so the two never move in lockstep. That gap is the parallax.
-          Positioned(
-            bottom: -100,
-            left: -110,
-            child: RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: _drift,
-                builder: (context, child) => Transform.translate(offset: _nearDrift.evaluate(_drift), child: child),
-                child: Container(
-                  width: 320,
-                  height: 320,
-                  decoration: const BoxDecoration(color: Color(0x7350141E), shape: BoxShape.circle),
-                ),
-              ),
-            ),
-          ),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 320),
@@ -144,34 +65,28 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    RepaintBoundary(
-                      child: AnimatedBuilder(
-                        animation: _drift,
-                        builder: (context, child) => Transform.translate(offset: Offset(0, _iconFloat.evaluate(_drift)), child: child),
-                        child: Container(
-                          width: 128,
-                          height: 128,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(32),
-                            boxShadow: const [
-                              BoxShadow(color: Color(0x47000000), blurRadius: 40, offset: Offset(0, 18)),
-                              BoxShadow(color: Color(0x1FFFFFFF), spreadRadius: 10),
-                            ],
-                          ),
-                          alignment: Alignment.center,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(22),
-                            child: Image.asset(
-                              'assets/icons/icon-512.png',
-                              width: 96,
-                              height: 96,
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stack) {
-                                return const Icon(Icons.calendar_month, size: 64, color: Color(0xFF9A3B38));
-                              },
-                            ),
-                          ),
+                    Container(
+                      width: 128,
+                      height: 128,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(32),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x47000000), blurRadius: 40, offset: Offset(0, 18)),
+                          BoxShadow(color: Color(0x1FFFFFFF), spreadRadius: 10),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        child: Image.asset(
+                          'assets/icons/icon-512.png',
+                          width: 96,
+                          height: 96,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stack) {
+                            return const Icon(Icons.calendar_month, size: 64, color: Color(0xFF9A3B38));
+                          },
                         ),
                       ),
                     ),

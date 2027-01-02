@@ -11,6 +11,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../weather.dart';
 import '../widgets/overlay_page.dart';
+import '../widgets/parallax_background.dart';
 import '../widgets/swipe_delete.dart';
 import 'weather/add_city_sheet.dart';
 import 'weather/city_card.dart';
@@ -96,7 +97,11 @@ class _WeatherPageState extends State<WeatherPage> {
             },
           );
         }
-        return Column(
+        final cs = Theme.of(context).colorScheme;
+        return ParallaxBackground(
+          farColor: cs.primary.withValues(alpha: 0.10),
+          nearColor: cs.tertiary.withValues(alpha: 0.12),
+          child: Column(
       children: [
         ContentWidth(
           child: Padding(
@@ -186,6 +191,7 @@ class _WeatherPageState extends State<WeatherPage> {
                 ),
         ),
       ],
+          ),
         );
       },
     );
