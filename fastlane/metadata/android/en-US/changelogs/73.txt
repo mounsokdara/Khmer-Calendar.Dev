@@ -11,5 +11,5 @@ Khmer Calendar 1.0.6
 - Haptics is now Vibrate
 - Reworked web sound for iPhone
 - Holiday and New Year date fixes
-- Buttons stay above the navigation bar
+- Bottom sheets now cover the bottom bar
 - App name follows app language

@@ -73,7 +73,7 @@
 - Switching between calendar views now has an animation.
 
 ## Fixed:
-- Buttons at the bottom of sheets no longer sit behind the Android navigation bar.
+- Bottom sheets now open over the app's bottom bar, and their buttons stay clear of the Android navigation bar.
 - The first day of the Khmer New Year was a day late in some years (e.g. 2020).
 - The Khmer months and festivals no longer drift out of season in years distant from this one.
 - Vassa starts the day after Asalha Puja. ASEAN Day is on the 8th of August and anniversaries no longer appear prior to their commencement.

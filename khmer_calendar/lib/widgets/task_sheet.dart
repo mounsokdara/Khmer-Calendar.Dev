@@ -100,6 +100,7 @@ Future<void> showTaskSheet(
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
+    useRootNavigator: true,
     builder: (ctx) {
       return Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom + MediaQuery.paddingOf(ctx).bottom, left: 20, right: 20, top: 8),

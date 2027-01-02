@@ -122,6 +122,7 @@ Future<T?> showAppSheet<T>(
     showDragHandle: true,
     isScrollControlled: scrollControlled,
     useSafeArea: true,
+    useRootNavigator: true,
     constraints: const BoxConstraints(maxWidth: 640),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (context) => SafeArea(top: false, child: Builder(builder: builder)),
