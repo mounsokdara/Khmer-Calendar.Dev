@@ -5,26 +5,18 @@ import '../store.dart';
 import '../theme.dart';
 
 class SplashPage extends StatefulWidget {
-  const SplashPage({super.key, required this.store});
+  const SplashPage({super.key, required this.store, this.iconKey});
   final AppStore store;
+
+  /// Marks the icon, so the app can open out of it.
+  final Key? iconKey;
 
   @override
   State<SplashPage> createState() => _SplashPageState();
 }
 
-class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
-  late final AnimationController _bar;
+class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateMixin {
   late final AnimationController _drift;
-  String _file = 'fonts/KantumruyPro.ttf';
-
-  static const _files = [
-    'fonts/KantumruyPro.ttf',
-    'icons/icon-512.png',
-    'weather/phnom-penh.jpg',
-    'zodiac/rat.svg',
-    'calendar/chhankitek',
-  ];
-
   /// Three keyframes (not a single lerp) so the far layer drifts out, eases
   /// through a second resting point, then eases back: a slow, ambient loop
   /// instead of a back-and-forth bounce.
@@ -68,11 +60,6 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _bar = AnimationController(vsync: this, duration: const Duration(milliseconds: 720))..forward();
-    _bar.addListener(() {
-      final i = (_bar.value * (_files.length - 1)).floor().clamp(0, _files.length - 1);
-      if (_files[i] != _file) setState(() => _file = _files[i]);
-    });
     // A separate, looping controller for the ambient motion: it keeps the
     // background gently alive for as long as the splash is on screen,
     // instead of being squeezed into (and capped by) the load time.
@@ -81,7 +68,6 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    _bar.dispose();
     _drift.dispose();
     super.dispose();
   }
@@ -149,6 +135,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                         animation: _drift,
                         builder: (context, child) => Transform.translate(offset: Offset(0, _iconFloat.evaluate(_drift)), child: child),
                         child: Container(
+                          key: widget.iconKey,
                           width: 128,
                           height: 128,
                           decoration: BoxDecoration(
@@ -188,36 +175,9 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                       style: const TextStyle(color: Color(0xC7FFFFFF), fontSize: 15, fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(height: 36),
-                    // Only this bit needs to rebuild every tick, so it is the
-                    // only bit inside an AnimatedBuilder(animation: _bar) now:
-                    // the rest of the page used to get rebuilt on every frame
-                    // of the bar too, which is the main reason it felt janky.
-                    AnimatedBuilder(
-                      animation: _bar,
-                      builder: (context, _) {
-                        final pct = (_bar.value * 100).round();
-                        return Column(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(99),
-                              child: LinearProgressIndicator(
-                                value: _bar.value.clamp(0.04, 1),
-                                minHeight: 4,
-                                backgroundColor: const Color(0x47FFFFFF),
-                                color: Colors.white,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              _file,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Color(0xB8FFFFFF), fontSize: 12),
-                            ),
-                            Text('$pct%', style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 13, fontWeight: FontWeight.w600)),
-                          ],
-                        );
-                      },
+                    const ClipRRect(
+                      borderRadius: BorderRadius.all(Radius.circular(99)),
+                      child: LinearProgressIndicator(minHeight: 4, backgroundColor: Color(0x47FFFFFF), color: Colors.white),
                     ),
                   ],
                 ),

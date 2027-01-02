@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 /// The iPhone like open and close: a page grows out of a small rect to fill the
-/// screen and shrinks back into it. Used by the end of setup and by Weather.
+/// screen and shrinks back into it. Used by startup, the end of setup and Weather.
 const Curve scaleOpenCurve = Cubic(0.4, 0, 0.2, 1);
 
 /// Scales a full screen page so it covers [window].
@@ -64,6 +64,91 @@ Future<void> pushScaleOpen(BuildContext context, {required Widget page}) {
       },
     ),
   );
+}
+
+/// Keeps [cover] up until [ready], then opens [child] out of the widget that
+/// [cover] marks with the key it is given.
+class ScaleOpenBoot extends StatefulWidget {
+  const ScaleOpenBoot({super.key, required this.ready, required this.cover, required this.child});
+  final bool ready;
+  final Widget Function(Key iconKey) cover;
+  final Widget child;
+
+  @override
+  State<ScaleOpenBoot> createState() => _ScaleOpenBootState();
+}
+
+class _ScaleOpenBootState extends State<ScaleOpenBoot> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+  final _icon = GlobalKey();
+  Rect? _from;
+  bool _started = false;
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(ScaleOpenBoot old) {
+    super.didUpdateWidget(old);
+    _start();
+  }
+
+  void _start() {
+    if (_started || !widget.ready) return;
+    _started = true;
+    // One frame later the cover is laid out, so the icon has a place.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _icon.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || MediaQuery.disableAnimationsOf(context)) {
+        setState(() => _done = true);
+        return;
+      }
+      _from = box.localToGlobal(Offset.zero, ancestor: context.findRenderObject()) & box.size;
+      _controller.forward().whenComplete(() {
+        if (mounted) setState(() => _done = true);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final covering = _started && !_done;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        covering ? widget.cover(_icon) : const SizedBox.shrink(),
+        AnimatedBuilder(
+          animation: _controller,
+          child: widget.child,
+          builder: (context, child) {
+            final size = MediaQuery.sizeOf(context);
+            final open = covering ? scaleOpenCurve.transform(_controller.value) : 1.0;
+            final full = Offset.zero & size;
+            final window = Rect.lerp(_from ?? full, full, open)!;
+            return ClipRRect(
+              clipper: _WindowClip(window, 32 * (1 - open)),
+              clipBehavior: covering ? Clip.antiAlias : Clip.none,
+              child: Opacity(
+                opacity: covering ? (_controller.value * 4).clamp(0.0, 1.0) : 1,
+                child: Transform(transform: windowMatrix(window, size), child: child),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
 }
 
 class _WindowClip extends CustomClipper<RRect> {

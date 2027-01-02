@@ -115,6 +115,7 @@ class KhmerCalendarApp extends StatefulWidget {
 
 class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
   late final GoRouter router;
+  bool _floatingPick = false;
   String _visualSig = '';
 
   @override
@@ -131,6 +132,7 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
         launchRoute != '/splash') {
       widget.store.pendingRoute = launchRoute;
     }
+    _floatingPick = floatingPick;
     router = GoRouter(
       refreshListenable: widget.store.routerTick,
       initialLocation: floatingPick ? launchRoute : '/splash',
@@ -365,7 +367,11 @@ class _KhmerCalendarAppState extends State<KhmerCalendarApp> {
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: systemBarStyle(
                   Theme.of(context), Theme.of(context).colorScheme.surface),
-              child: child ?? const SizedBox.shrink(),
+              child: ScaleOpenBoot(
+                ready: !_floatingPick && s.hydrated,
+                cover: (iconKey) => SplashPage(store: s, iconKey: iconKey),
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
         );
