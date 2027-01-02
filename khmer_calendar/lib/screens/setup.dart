@@ -17,7 +17,7 @@ import '../reminders.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../weather.dart';
-import '../widgets/open_window.dart';
+import '../widgets/scale_open.dart';
 import '../widgets/overlay_page.dart';
 import '../widgets/package_downloads.dart';
 import '../widgets/scheme_chips.dart';
@@ -842,7 +842,7 @@ class _FinishOverlayState extends State<_FinishOverlay> with SingleTickerProvide
     return Rect.fromCircle(center: center, radius: widget.iconFrom.width / 2 * (1 + 0.6 * grow));
   }
 
-  double get _open => const Cubic(0.4, 0, 0.2, 1).transform(const Interval(_openAt, 1).transform(_v));
+  double get _open => scaleOpenCurve.transform(const Interval(_openAt, 1).transform(_v));
 
   Rect _window(Size size) => Rect.lerp(_iconRect(size), Offset.zero & size, _open)!;
 

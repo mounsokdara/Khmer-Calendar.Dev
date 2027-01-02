@@ -6,6 +6,7 @@ import '../../i18n.dart';
 import '../../theme.dart';
 import '../../weather.dart';
 import '../../widgets/overlay_page.dart';
+import '../../widgets/scale_open.dart';
 import 'cloud_photo.dart';
 import 'weather_icons.dart';
 
@@ -15,9 +16,7 @@ Future<void> openCityDetail(
   required City city,
   required WeatherSnap? snap,
 }) {
-  return Navigator.of(context, rootNavigator: true).push<void>(
-    MaterialPageRoute(builder: (_) => CityDetailPage(lang: lang, city: city, snap: snap)),
-  );
+  return pushScaleOpen(context, page: CityDetailPage(lang: lang, city: city, snap: snap));
 }
 
 class CityDetailPage extends StatefulWidget {

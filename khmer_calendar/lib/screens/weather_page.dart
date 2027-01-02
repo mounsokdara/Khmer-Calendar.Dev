@@ -168,15 +168,17 @@ class _WeatherPageState extends State<WeatherPage> {
                                 behavior: SnackBarBehavior.floating,
                               );
                             },
-                            child: CityCard(
-                              city: city,
-                              snap: snap,
-                              error: err != null,
-                              lang: lang,
-                              onOpen: () {
-                                pushWeatherList(widget.store, _cache, selectId: id);
-                                _openCity(city, snap);
-                              },
+                            child: Builder(
+                              builder: (card) => CityCard(
+                                city: city,
+                                snap: snap,
+                                error: err != null,
+                                lang: lang,
+                                onOpen: () {
+                                  pushWeatherList(widget.store, _cache, selectId: id);
+                                  _openCity(card, city, snap);
+                                },
+                              ),
                             ),
                           );
                         },
@@ -204,6 +206,6 @@ class _WeatherPageState extends State<WeatherPage> {
     if (r == GpsResult.added || r == GpsResult.already) await _refresh();
   }
 
-  Future<void> _openCity(City city, WeatherSnap? snap) =>
-      openCityDetail(context, lang: widget.store.lang, city: city, snap: snap);
+  Future<void> _openCity(BuildContext card, City city, WeatherSnap? snap) =>
+      openCityDetail(card, lang: widget.store.lang, city: city, snap: snap);
 }

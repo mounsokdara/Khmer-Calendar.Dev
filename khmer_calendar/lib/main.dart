@@ -36,7 +36,7 @@ import 'store.dart';
 import 'widgets/stroke_text.dart';
 import 'theme.dart';
 import 'windows_native.dart';
-import 'widgets/open_window.dart';
+import 'widgets/scale_open.dart';
 
 final store = AppStore();
 
